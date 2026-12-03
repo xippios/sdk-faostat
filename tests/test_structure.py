@@ -1,0 +1,505 @@
+"""Replay tests of ``list_dimensions`` and ``list_codes``, any dataset's structure and codes.
+
+The fixtures were recorded on 2026-12-03 through the package's client, with the FAO
+account's token. ``tests/fixtures/get_dimensions/`` holds ``get_dimensions``'s answers:
+``QCL``, without a parameter, QCL's four dimensions; ``FS_full``, ``MDDW_full``,
+``PP_full`` and ``EA_full``, recorded with ``full=true``, which the package does not send,
+so a test that replays one names the third kind of conventions §10; and
+``XXX_unknown_domain_500``, an unknown dataset's empty HTTP 500.
+``tests/fixtures/get_code_list/`` holds ``getCodeList``'s: QCL's ``countries`` (210
+codes), ``year`` and ``element`` in French (``element_QCL_fr``), MDDW's ``survey``, FS's
+``year3``, ``area_QCL_no_lists``, recorded with ``show_lists=false``, and the empty HTTP
+500s of an unknown dataset (``area_XXX_unknown_domain_500``), an unknown dimension
+(``xxx_QCL_unknown_dimension_500``) and dimensions that the dataset lacks
+(``item_MDDW_lacking_dimension_500``, ``year_FS_lacking_dimension_500``). The list of
+domains is ``tests/fixtures/get_groupsanddomains/all.json``. Every expected value is read
+from the recordings, never pinned beside them.
+"""
+
+import inspect
+import json
+import re
+from collections.abc import Iterator
+from pathlib import Path
+
+import httpx
+import pytest
+import respx
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from xippios.core import InvalidRequestError, NotFoundError, UpstreamError, matches
+from xippios.core.testing import (
+    Fixture,
+    ReplayFixture,
+    load_fixture,
+    mcp_call,
+    recorded_query,
+    sent_query,
+)
+
+from xippios.faostat import list_codes, list_dimensions, tasks
+from xippios.faostat._client import BASE_URL, auth
+from xippios.faostat.http import router
+from xippios.faostat.mcp import server
+from xippios.faostat.models import (
+    CodeItem,
+    CodeResponse,
+    Dimension,
+    DimensionsResponse,
+    GroupsAndDomainsResponse,
+    Lang,
+)
+
+FIXTURES = Path(__file__).parent / "fixtures"
+OPENAPI = Path(__file__).parents[1] / "docs" / "upstream" / "openapi" / "faostat_openapi.yaml"
+DIMENSIONS = "get_dimensions"
+CODES = "get_code_list"
+DOMAINS = "get_groupsanddomains"
+NOTHING_SENT = "Nothing was sent."
+EMPTY_500 = "with HTTP 500 and no body"
+
+
+def recorded(endpoint: str, case: str) -> Fixture:
+    return load_fixture(FIXTURES / endpoint / f"{case}.json")
+
+
+def recorded_codes(case: str) -> list[CodeItem]:
+    return CodeResponse.model_validate_json(recorded(CODES, case).response.body).data
+
+
+def recorded_dimensions(case: str) -> list[Dimension]:
+    return DimensionsResponse.model_validate_json(recorded(DIMENSIONS, case).response.body).data
+
+
+def dataset_codes() -> set[str]:
+    """The datasets of the recorded list of domains: every row but a subgroup's."""
+    body = recorded(DOMAINS, "all").response.body
+    rows = GroupsAndDomainsResponse.model_validate_json(body).data
+    return {row.domain_code for row in rows if row.subgroup_flag != "1"}
+
+
+def path_of(endpoint: str, case: str) -> str:
+    """The recorded request's path, as an error message names it."""
+    return f"GET {httpx.URL(recorded(endpoint, case).request.url).path}"
+
+
+@pytest.fixture(autouse=True)
+def logged_in(replay_fixture: ReplayFixture) -> Iterator[None]:
+    """Every test logs in through the recorded login, the process's token forgotten around it."""
+    auth.reset()
+    replay_fixture("auth_login", "login")
+    yield
+    auth.reset()
+
+
+# list_dimensions
+
+
+def test_list_dimensions_qcl_answers_its_four_dimensions(replay_fixture: ReplayFixture) -> None:
+    route = replay_fixture(DIMENSIONS, "QCL")
+    result = list_dimensions("QCL")
+    assert route.call_count == 1
+    assert sent_query(route) == recorded_query(recorded(DIMENSIONS, "QCL")) == {}
+    assert result.data == recorded_dimensions("QCL")
+    assert [dimension.id for dimension in result.data] == ["area", "element", "item", "year"]
+    area = result.data[0]
+    assert [part.id for part in area.subdimensions] == ["countries", "regions", "specialgroups"]
+    assert area.subdimensions[0].coding_systems == ["M49", "FAO", "ISO2", "ISO3"]
+    assert result.meta.endpoint == "get_dimensions"
+    assert result.meta.vintage is None
+    assert result.meta.published_at is None
+    assert result.meta.total is None
+    assert result.meta.request == {"lang": "en", "domain_code": "QCL"}
+
+
+def test_list_dimensions_names_no_procedure_parameter(replay_fixture: ReplayFixture) -> None:
+    """The record leads a caller to the id, which filters, never to ``List1Codes``.
+
+    NOT RECORDED: FS's structure was recorded with ``full=true``, which adds ``parameter``
+    and ``options``; served to a request without it, the test shows that the model keeps
+    neither (conventions §10, kind 3).
+    """
+    route = replay_fixture(DIMENSIONS, "FS_full")
+    result = list_dimensions("FS")
+    assert sent_query(route) == {}, "full is never sent"
+    assert [dimension.id for dimension in result.data] == ["area", "element", "item", "year3"]
+    assert [part.id for part in result.data[3].subdimensions] == ["years3"]
+    dumped = json.dumps([dimension.model_dump() for dimension in result.data])
+    assert "parameter" not in dumped
+    assert "List1Codes" not in dumped
+    assert "options" not in dumped
+    assert "parameter" not in Dimension.model_fields
+
+
+def test_list_dimensions_refuses_an_unknown_dataset_by_the_list_of_domains(
+    replay_fixture: ReplayFixture,
+) -> None:
+    structure = replay_fixture(DIMENSIONS, "XXX_unknown_domain_500")
+    domains = replay_fixture(DOMAINS, "all")
+    assert "XXX" not in dataset_codes()
+    with pytest.raises(NotFoundError) as raised:
+        list_dimensions("XXX")
+    assert structure.call_count == 1, "the empty 500 is not tried again"
+    assert domains.call_count == 1
+    message = str(raised.value)
+    assert message.startswith("FAOSTAT has no dataset 'XXX': it answered ")
+    assert f"{path_of(DIMENSIONS, 'XXX_unknown_domain_500')} {EMPTY_500}" in message
+    assert "list of domains, read next, lists no such dataset" in message
+    assert "list_domains lists the datasets (over MCP, the tool faostat_list_domains)" in message
+    assert NOTHING_SENT not in message
+
+
+def test_list_dimensions_keeps_an_empty_500_of_a_listed_dataset_upstreams(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """NOT RECORDED: the recorded empty HTTP 500 of an unknown dataset, served at QCL's
+    structure, as FAOSTAT answers every refusal of the structure alike (conventions §10,
+    kind 3)."""
+    structure = replay_fixture(
+        DIMENSIONS, "XXX_unknown_domain_500", url=f"{BASE_URL}/en/dimensions/QCL"
+    )
+    domains = replay_fixture(DOMAINS, "all")
+    with pytest.raises(UpstreamError) as raised:
+        list_dimensions("QCL")
+    assert (structure.call_count, domains.call_count) == (1, 1)
+    assert raised.value.status == 500
+    assert raised.value.body == ""
+    assert str(raised.value) == (
+        f"FAOSTAT answered GET /api/v1/en/dimensions/QCL {EMPTY_500}, though its list of "
+        "domains, read next, lists the dataset QCL, so the error is FAOSTAT's."
+    )
+
+
+# list_codes
+
+
+def test_list_codes_qcl_countries_answers_its_210_codes(replay_fixture: ReplayFixture) -> None:
+    route = replay_fixture(CODES, "countries_QCL")
+    result = list_codes("QCL", "countries")
+    assert route.call_count == 1
+    assert sent_query(route) == recorded_query(recorded(CODES, "countries_QCL")) == {}
+    assert result.data == recorded_codes("countries_QCL")
+    assert len(result.data) == 210
+    assert all(isinstance(code, CodeItem) for code in result.data)
+    assert result.meta.endpoint == "getCodeList"
+    assert result.meta.vintage is None
+    assert result.meta.published_at is None
+    assert result.meta.total is None
+    assert result.meta.request == {
+        "lang": "en",
+        "domain_code": "QCL",
+        "dimension_id": "countries",
+        "show_lists": True,
+    }
+
+
+@pytest.mark.parametrize(
+    ("domain", "dimension", "case"),
+    [
+        ("MDDW", "survey", "survey_MDDW"),
+        ("FS", "year3", "year3_FS"),
+        ("PP", "month", "month_PP"),
+        ("QCL", "year", "year_QCL"),
+    ],
+)
+def test_list_codes_answers_a_dataset_without_a_packaged_table_as_printed(
+    replay_fixture: ReplayFixture, domain: str, dimension: str, case: str
+) -> None:
+    """FS's ``year3`` codes are one per middle year, ``"20013"`` for ``2001 / 2000-2002``."""
+    replay_fixture(CODES, case)
+    result = list_codes(domain, dimension)
+    printed = json.loads(recorded(CODES, case).response.body)["data"]
+    assert [code.dump_upstream() for code in result.data] == printed
+
+
+def test_list_codes_in_french(replay_fixture: ReplayFixture) -> None:
+    route = replay_fixture(CODES, "element_QCL_fr")
+    result = list_codes("QCL", "element", lang=Lang.FR)
+    assert route.call_count == 1
+    assert result.data == recorded_codes("element_QCL_fr")
+    assert result.meta.request["lang"] == "fr"
+
+
+def test_list_codes_takes_lang_as_text(replay_fixture: ReplayFixture) -> None:
+    replay_fixture(CODES, "element_QCL_fr")
+    result = list_codes("QCL", "element", lang="fr")  # type: ignore[arg-type]
+    assert result.data == recorded_codes("element_QCL_fr")
+
+
+def test_list_codes_without_the_lists_sends_show_lists_false(
+    replay_fixture: ReplayFixture,
+) -> None:
+    route = replay_fixture(CODES, "area_QCL_no_lists", match_params=["show_lists"])
+    result = list_codes("QCL", "area", show_lists=False)
+    assert sent_query(route) == recorded_query(recorded(CODES, "area_QCL_no_lists"))
+    assert result.data == recorded_codes("area_QCL_no_lists")
+    assert all(code.aggregate_type != ">" for code in result.data)
+    with_lists = recorded_codes("area_QCL")
+    assert len(result.data) < len(with_lists)
+    assert result.meta.request["show_lists"] is False
+
+
+def test_list_codes_search_matches_code_and_label(replay_fixture: ReplayFixture) -> None:
+    route = replay_fixture(CODES, "countries_QCL")
+    found = list_codes("QCL", "countries", search="united")
+    expected = [
+        code for code in recorded_codes("countries_QCL") if matches("united", code.code, code.label)
+    ]
+    assert found.data == expected
+    assert found.data
+    assert list_codes("QCL", "countries", search="231").data[0].code == "231"
+    assert route.call_count == 1, "the second search reads the kept list"
+    assert found.meta.request["search"] == "united"
+
+
+def test_list_codes_refuses_an_unknown_lang_before_sending(respx_mock: respx.MockRouter) -> None:
+    with pytest.raises(InvalidRequestError) as raised:
+        list_codes("QCL", "area", lang="de")  # type: ignore[arg-type]
+    assert str(raised.value) == f"lang='de' is not one of 'en', 'fr', 'es'. {NOTHING_SENT}"
+    with pytest.raises(InvalidRequestError, match=NOTHING_SENT):
+        list_dimensions("QCL", lang="EN")  # type: ignore[arg-type]
+    assert not respx_mock.calls
+
+
+def test_list_codes_refuses_an_unknown_dataset_by_the_list_of_domains(
+    replay_fixture: ReplayFixture,
+) -> None:
+    codes = replay_fixture(CODES, "area_XXX_unknown_domain_500")
+    domains = replay_fixture(DOMAINS, "all")
+    structure = replay_fixture(DIMENSIONS, "XXX_unknown_domain_500")
+    with pytest.raises(NotFoundError) as raised:
+        list_codes("XXX", "area")
+    assert (codes.call_count, domains.call_count, structure.call_count) == (1, 1, 0)
+    message = str(raised.value)
+    assert message.startswith("FAOSTAT has no dataset 'XXX': it answered ")
+    assert f"{path_of(CODES, 'area_XXX_unknown_domain_500')} {EMPTY_500}" in message
+    assert "list_domains lists the datasets (over MCP, the tool faostat_list_domains)" in message
+
+
+def test_an_unknown_dataset_is_named_with_the_closest_datasets(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """NOT RECORDED: the recorded empty HTTP 500 of an unknown dataset, served at the code
+    list of ``QCK``, a code one letter off QCL, as FAOSTAT answers every unknown dataset
+    alike (conventions §10, kind 3)."""
+    replay_fixture(CODES, "area_XXX_unknown_domain_500", url=f"{BASE_URL}/en/codes/area/QCK")
+    replay_fixture(DOMAINS, "all")
+    with pytest.raises(NotFoundError, match=r"Did you mean QCL\b"):
+        list_codes("QCK", "area")
+
+
+@pytest.mark.anyio
+async def test_a_subgroup_of_domains_is_no_dataset(replay_fixture: ReplayFixture) -> None:
+    """RN (Land) stands in the list of domains as a subgroup, which no data query reads."""
+    replay_fixture(DOMAINS, "all")
+    assert "RN" not in dataset_codes()
+    refused = await tasks._no_dataset("RN", "GET /api/v1/en/dimensions/RN")
+    assert isinstance(refused, NotFoundError)
+    assert await tasks._no_dataset("QCL", "GET /api/v1/en/dimensions/QCL") is None
+
+
+def test_list_codes_refuses_an_unknown_dimension_by_the_structure(
+    replay_fixture: ReplayFixture,
+) -> None:
+    codes = replay_fixture(CODES, "xxx_QCL_unknown_dimension_500")
+    domains = replay_fixture(DOMAINS, "all")
+    structure = replay_fixture(DIMENSIONS, "QCL")
+    with pytest.raises(NotFoundError) as raised:
+        list_codes("QCL", "xxx")
+    assert (codes.call_count, domains.call_count, structure.call_count) == (1, 1, 1)
+    assert str(raised.value) == (
+        "QCL has no dimension 'xxx': FAOSTAT answered "
+        f"{path_of(CODES, 'xxx_QCL_unknown_dimension_500')} {EMPTY_500}; its list of "
+        "domains, read next, lists the dataset QCL, and the structure of QCL names the "
+        "dimensions area, element, item and year, and their parts countries, regions, "
+        "specialgroups, elements, items, itemsagg and years. "
+        'list_dimensions("QCL") lists them (over MCP, the tool faostat_list_dimensions).'
+    )
+
+
+def test_list_codes_refuses_a_dimension_that_the_dataset_lacks(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """NOT RECORDED: MDDW's structure was recorded with ``full=true``, which the package does
+    not send; the ids are the same without it (conventions §10, kind 3)."""
+    codes = replay_fixture(CODES, "item_MDDW_lacking_dimension_500")
+    replay_fixture(DOMAINS, "all")
+    structure = replay_fixture(DIMENSIONS, "MDDW_full")
+    with pytest.raises(NotFoundError) as raised:
+        list_codes("MDDW", "item")
+    assert (codes.call_count, structure.call_count) == (1, 1)
+    assert sent_query(structure) == {}
+    message = str(raised.value)
+    assert message.startswith("MDDW has no dimension 'item': FAOSTAT answered ")
+    named = [dimension.id for dimension in recorded_dimensions("MDDW_full")]
+    assert f"names the dimensions {', '.join(named[:-1])} and {named[-1]}," in message
+    assert 'list_dimensions("MDDW") lists them' in message
+
+
+def test_list_codes_names_year3_where_fs_lacks_year(replay_fixture: ReplayFixture) -> None:
+    """NOT RECORDED: FS's structure was recorded with ``full=true``, which the package does
+    not send; the ids are the same without it (conventions §10, kind 3)."""
+    replay_fixture(CODES, "year_FS_lacking_dimension_500")
+    replay_fixture(DOMAINS, "all")
+    replay_fixture(DIMENSIONS, "FS_full")
+    with pytest.raises(NotFoundError) as raised:
+        list_codes("FS", "year")
+    assert "FS has no dimension 'year'" in str(raised.value)
+    assert "Did you mean year3, years3?" in str(raised.value)
+
+
+def test_list_codes_keeps_an_empty_500_of_a_listed_dimension_upstreams(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """NOT RECORDED: the recorded empty HTTP 500 of an unknown dimension, served at QCL's
+    ``countries``, which QCL's structure names, as FAOSTAT answers every refusal of a code
+    list alike (conventions §10, kind 3)."""
+    codes = replay_fixture(
+        CODES, "xxx_QCL_unknown_dimension_500", url=f"{BASE_URL}/en/codes/countries/QCL"
+    )
+    domains = replay_fixture(DOMAINS, "all")
+    structure = replay_fixture(DIMENSIONS, "QCL")
+    with pytest.raises(UpstreamError) as raised:
+        list_codes("QCL", "countries")
+    assert (codes.call_count, domains.call_count, structure.call_count) == (1, 1, 1)
+    assert raised.value.status == 500
+    assert raised.value.body == ""
+    assert str(raised.value) == (
+        f"FAOSTAT answered GET /api/v1/en/codes/countries/QCL {EMPTY_500}, though its list "
+        "of domains, read next, lists the dataset QCL and the structure of QCL names "
+        "countries, so the error is FAOSTAT's."
+    )
+
+
+def test_list_codes_keeps_an_empty_500_of_the_structure_too_upstreams(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """NOT RECORDED: the recorded empty HTTP 500s of an unknown dataset, served at QCL's code
+    list and structure, as FAOSTAT answers every refusal of both alike (conventions §10,
+    kind 3)."""
+    replay_fixture(CODES, "area_XXX_unknown_domain_500", url=f"{BASE_URL}/en/codes/area/QCL")
+    replay_fixture(DOMAINS, "all")
+    structure = replay_fixture(
+        DIMENSIONS, "XXX_unknown_domain_500", url=f"{BASE_URL}/en/dimensions/QCL"
+    )
+    with pytest.raises(UpstreamError) as raised:
+        list_codes("QCL", "area")
+    assert structure.call_count == 1, "not tried again"
+    assert raised.value.status == 500
+    assert str(raised.value) == (
+        f"FAOSTAT answered GET /api/v1/en/codes/area/QCL and GET /api/v1/en/dimensions/QCL "
+        f"{EMPTY_500}, though its list of domains, read next, lists the dataset QCL, so the "
+        "error is FAOSTAT's."
+    )
+
+
+@pytest.mark.parametrize("name", ["list_codes", "list_dimensions"])
+@pytest.mark.anyio
+async def test_the_description_states_the_most_a_refused_call_sends(name: str) -> None:
+    """The most a call sends, retries counted (conventions §8): ``list_codes`` the code list,
+    the list of domains and the structure, ``list_dimensions`` the structure and the list of
+    domains, each up to four times, since the empty answer can come at the last try of a
+    request that answered another 5xx before."""
+    tools = {tool.name: tool for tool in await server.list_tools()}
+    described = " ".join((tools[f"faostat_{name}"].description or "").split())
+    most = {"list_codes": "twelve requests at most", "list_dimensions": "eight requests at most"}
+    assert most[name] in described
+    assert "refuses with 401 or 403" in described
+    assert len(described) < 1000
+
+
+@pytest.mark.anyio
+async def test_list_codes_tool_end_to_end(replay_fixture: ReplayFixture) -> None:
+    replay_fixture(CODES, "year3_FS")
+    payload = await mcp_call(
+        server, "faostat_list_codes", {"domain_code": "FS", "dimension_id": "year3"}
+    )
+    assert [row["code"] for row in payload["data"]] == [
+        code.code for code in recorded_codes("year3_FS")
+    ]
+    assert payload["meta"]["request"] == {
+        "lang": "en",
+        "domain_code": "FS",
+        "dimension_id": "year3",
+        "show_lists": True,
+    }
+
+
+@pytest.mark.anyio
+async def test_list_dimensions_tool_end_to_end(replay_fixture: ReplayFixture) -> None:
+    replay_fixture(DIMENSIONS, "QCL")
+    payload = await mcp_call(server, "faostat_list_dimensions", {"domain_code": "QCL"})
+    assert [row["id"] for row in payload["data"]] == ["area", "element", "item", "year"]
+    assert payload["meta"]["endpoint"] == "get_dimensions"
+
+
+@pytest.mark.anyio
+async def test_the_tools_take_lang_as_the_documents_three_values() -> None:
+    schemas = {tool.name: tool.input_schema for tool in await server.list_tools()}
+    for name in ("faostat_list_codes", "faostat_list_dimensions"):
+        assert "lang" in schemas[name]["properties"], name
+    assert '"fr"' in json.dumps(schemas["faostat_list_codes"])
+
+
+def test_list_codes_route_is_a_get(replay_fixture: ReplayFixture) -> None:
+    replay_fixture(CODES, "survey_MDDW")
+    app = FastAPI()
+    app.include_router(router)
+    with TestClient(app) as http:
+        answered = http.get(
+            "/faostat/list_codes",
+            params={"domain_code": "MDDW", "dimension_id": "survey", "search": "angola"},
+        )
+    assert answered.status_code == 200
+    expected = [
+        code.code
+        for code in recorded_codes("survey_MDDW")
+        if matches("angola", code.code, code.label)
+    ]
+    assert [row["code"] for row in answered.json()["data"]] == expected
+    assert expected
+
+
+# Lang
+
+
+def openapi_lang() -> tuple[str, list[str]]:
+    """The default and the values of the document's ``lang`` schema, read from its YAML.
+
+    PyYAML is no dependency of the package, so the block is read by its indentation, as the
+    document is written.
+    """
+    text = OPENAPI.read_text(encoding="utf-8")
+    block = re.search(r"^    lang:\n((?:      .*\n)+)", text, re.MULTILINE)
+    assert block is not None
+    default = re.search(r"^      default: (\w+)$", block[1], re.MULTILINE)
+    values = re.search(r"^      enum:\n((?:      - \w+\n)+)", block[1], re.MULTILINE)
+    assert default is not None
+    assert values is not None
+    return default[1], re.findall(r"- (\w+)", values[1])
+
+
+def test_lang_holds_the_values_of_the_openapi_document() -> None:
+    """``Lang``, written by hand, holds the ``lang`` schema's values in its order, and both
+    tasks take its default (sdk-core ADR-0061, decision 12)."""
+    default, values = openapi_lang()
+    assert [member.value for member in Lang] == values
+    for task in (tasks.list_codes, tasks.list_dimensions):
+        assert inspect.signature(task).parameters["lang"].default == default
+    text = OPENAPI.read_text(encoding="utf-8")
+    code_list = text[text.index("operationId: getCodeList") :]
+    lang_parameter = code_list[: code_list.index("name: dimension_id")]
+    assert "$ref: '#/components/schemas/lang'" in lang_parameter
+
+
+def test_list_dimensions_answers_every_recorded_structure(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """NOT RECORDED: the structures of PP and EA were recorded with ``full=true``, which the
+    package does not send; served without it, the model reads each (conventions §10, kind 3).
+    """
+    for domain in ("PP", "EA"):
+        replay_fixture(DIMENSIONS, f"{domain}_full")
+        result = list_dimensions(domain)
+        assert result.data == recorded_dimensions(f"{domain}_full")
+        assert all(part.label for dimension in result.data for part in dimension.subdimensions)

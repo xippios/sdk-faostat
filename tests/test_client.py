@@ -486,6 +486,60 @@ def test_classify_maps_an_unknown_domain() -> None:
     assert "area=" not in str(error), "no query"
 
 
+EMPTY_500S = [
+    ("get_dimensions", "XXX_unknown_domain_500"),
+    ("get_code_list", "area_XXX_unknown_domain_500"),
+    ("get_code_list", "xxx_QCL_unknown_dimension_500"),
+    ("get_code_list", "item_MDDW_lacking_dimension_500"),
+    ("get_code_list", "year_FS_lacking_dimension_500"),
+]
+"""The structure's and the code lists' refusals, each HTTP 500 with an empty body."""
+
+
+@pytest.mark.parametrize(("endpoint", "case"), EMPTY_500S, ids=[case for _, case in EMPTY_500S])
+def test_classify_maps_an_empty_500_of_the_structure_or_a_code_list(
+    endpoint: str, case: str
+) -> None:
+    """Not found, so core's client ends the retries at the first answer (conventions §6)."""
+    fixture = recorded(endpoint, case)
+    assert fixture.response.status == 500
+    assert not fixture.response.content, "no body"
+    error = classify(response_from_fixture(fixture))
+    assert isinstance(error, NotFoundError)
+    path = httpx.URL(fixture.request.url).path
+    assert str(error) == (
+        f"FAOSTAT answered GET {path} with HTTP 500 and no body, as it answers an unknown "
+        "dataset, an unknown dimension and a dimension that the dataset lacks alike; "
+        "list_domains names the datasets and list_dimensions their dimensions (over MCP, "
+        "the tools faostat_list_domains and faostat_list_dimensions)"
+    )
+
+
+def test_classify_leaves_a_500_with_a_body_at_a_code_list_to_core() -> None:
+    """NOT RECORDED: the recorded empty HTTP 500 of a code list, a body put in it in memory,
+    a form FAOSTAT was not seen to send there (conventions §10, kind 4)."""
+    empty = response_from_fixture(recorded("get_code_list", "xxx_QCL_unknown_dimension_500"))
+    with_body = httpx.Response(
+        500, headers=empty.headers, content=b"Internal Server Error", request=empty.request
+    )
+    assert classify(with_body) is None
+    assert classify(empty) is not None
+
+
+@pytest.mark.anyio
+async def test_classify_maps_the_empty_500_on_one_request_alone(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """The wrapper raises at the first answer: an empty 500 is never asked again."""
+    auth.reset()
+    replay_fixture("auth_login", "login")
+    route = replay_fixture("get_code_list", "item_MDDW_lacking_dimension_500")
+    with pytest.raises(NotFoundError):
+        await api.get_code_list.get_code_list("en", "item", "MDDW")
+    assert route.call_count == 1
+    auth.reset()
+
+
 @pytest.mark.parametrize(("case", "status"), [("unauthorized_401", 401), ("forbidden_403", 403)])
 def test_the_recorded_401_and_403_are_core_auth_error(case: str, status: int) -> None:
     response = response_from_fixture(recorded("get_data", case))
@@ -502,6 +556,8 @@ def test_the_recorded_401_and_403_are_core_auth_error(case: str, status: int) ->
         ("get_data", "QCL_element_5510_empty"),
         ("get_groupsanddomains", "all"),
         ("auth_login", "login"),
+        ("get_dimensions", "QCL"),
+        ("get_code_list", "year3_FS"),
     ],
 )
 def test_classify_lets_every_other_answer_through(endpoint: str, case: str) -> None:

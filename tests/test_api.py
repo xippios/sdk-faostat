@@ -1,4 +1,4 @@
-"""The endpoint wrappers' own tests: ``get_code_list`` and ``datasets_e`` on their recordings.
+"""The endpoint wrappers' own tests: ``get_code_list``, ``get_dimensions`` and ``datasets_e``.
 
 Every wrapper that reads a cached answer returns core's ``Answer``, the parsed answer as
 its ``payload`` beside ``retrieved_at``, never a pair of its own (conventions §6).
@@ -11,6 +11,8 @@ its ``payload`` beside ``retrieved_at``, never a pair of its own (conventions §
 later that day without the account, whole (107,107 bytes, a JSON object the recorder does
 not cut); its body was the snapshot's ``docs/upstream/bulk/datasets_E.json`` byte for byte
 then.
+``tests/fixtures/get_dimensions/QCL.json`` is ``get_dimensions``'s answer for QCL, recorded
+on 2026-12-03 without a parameter.
 """
 
 import json
@@ -36,6 +38,8 @@ from xippios.faostat.models import (
     CodeItem,
     CodeResponse,
     DatasetsCatalogue,
+    Dimension,
+    DimensionsResponse,
     GroupsAndDomainsResponse,
 )
 
@@ -103,6 +107,27 @@ async def test_get_code_list_keeps_upstreams_records(replay_fixture: ReplayFixtu
 def test_code_list_path_quotes_each_segment() -> None:
     assert api.get_code_list.code_list_path("en", "element", "QCL") == "/en/codes/element/QCL"
     assert api.get_code_list.code_list_path("en", "a/b", "Q L") == "/en/codes/a%2Fb/Q%20L"
+
+
+async def test_get_dimensions(replay_fixture: ReplayFixture) -> None:
+    route = replay_fixture("get_dimensions", "QCL")
+    before = datetime.now(UTC)
+    answer = await api.get_dimensions.get_dimensions("en", "QCL")
+    after = datetime.now(UTC)
+    assert route.call_count == 1
+    assert sent_query(route) == {}, "full, datasource and report_code left out"
+    body = load_fixture(FIXTURES / "get_dimensions" / "QCL.json").response.body
+    assert isinstance(answer, Answer)
+    assert answer.payload == DimensionsResponse.model_validate_json(body)
+    assert all(isinstance(dimension, Dimension) for dimension in answer.payload.data)
+    printed = json.loads(body)["data"]
+    assert [dimension.model_dump() for dimension in answer.payload.data] == printed
+    assert_time_between(answer.retrieved_at, before, after)
+
+
+def test_dimensions_path_quotes_the_domain() -> None:
+    assert api.get_dimensions.dimensions_path("en", "QCL") == "/en/dimensions/QCL"
+    assert api.get_dimensions.dimensions_path("fr", "Q/L") == "/fr/dimensions/Q%2FL"
 
 
 async def test_datasets_e(replay_fixture: ReplayFixture, respx_mock: respx.MockRouter) -> None:
