@@ -162,9 +162,9 @@ leaves out the codes that stand for a list of others, those ending `>`. Both ans
 kept for a day, and `lang` takes `en`, `fr` or `es`. The package ships no copy of a list,
 so a look-up needs the account and, once a day, a request (ADR-0001). FAOSTAT answers an
 unknown dataset, an unknown dimension and a dimension that the dataset lacks alike, with
-HTTP 500 and no body; the task then reads the list of domains and the dataset's structure, raises
-`NotFoundError` naming the closest dataset or dimension, and keeps FAOSTAT's answer as an
-`UpstreamError` where both name what was asked.
+HTTP 500 and no body, which raises `NotFoundError`; the task then reads the list of domains
+and the dataset's structure, and names the closest dataset or dimension where they lack what
+was asked.
 
 ### Bulk downloads
 
@@ -213,10 +213,11 @@ every other column of a dataset under its header in `columns`, as MDDW's surveys
 food groups; TCLI's table prints the items' CPC codes, `'01341` for apples.
 
 `parse_bulk_codes(path)` reads the code lists beside that table, the ZIP's other CSV files,
-which differ by dataset: `..._Elements.csv` and `..._Flags.csv`, and beside them
-`..._AreaCodes.csv` and `..._ItemCodes.csv` in RL's ZIP, `..._Indicators.csv` and
-`..._Surveys.csv` in MDDW's. Each row of each list is a `BulkCode`: the list's file name in
-`member`, the columns `area_code`, `m49_code`, `area`, `item_code`, `cpc_code`, `item`,
+a file kind of their own with its own module, `xippios.faostat.parse.bulk_codes`, as the
+table has `xippios.faostat.parse.bulk_csv`. The lists differ by dataset: `..._Elements.csv`
+and `..._Flags.csv`, and beside them `..._AreaCodes.csv` and `..._ItemCodes.csv` in RL's
+ZIP, `..._Indicators.csv` and `..._Surveys.csv` in MDDW's. Each row of each list is a
+`BulkCode`: the list's file name in `member`, the columns `area_code`, `m49_code`, `area`, `item_code`, `cpc_code`, `item`,
 `element_code`, `element`, `flag` and `description`, `None` in a list without them, and every
 other column under its header in `columns`, as MDDW's surveys. Nothing is joined: a caller looks
 a row up by its code, since a list prints a semicolon where the table has a comma in a name
@@ -294,11 +295,11 @@ the value `csv` of `get_data`'s `output_type`
 (https://github.com/xippios/sdk-faostat/issues/72); `List1Codes` to `List9Codes` on
 `get_data`, since FAOSTAT ignores them where another filter stands beside them and refuses
 a query by them alone, and `filters` sends each dimension under its id instead
-(https://github.com/xippios/sdk-faostat/issues/22); and three of `get_dimensions`'s:
-`full`, since it adds only the names of FAOSTAT's procedure (`List1Codes` and on), which
-the data query ignores as filters, and the portal's form options; `report_code`, which
-serves the report tables left out above; and the query's `domain_code`, which repeats the
-path's.
+(https://github.com/xippios/sdk-faostat/issues/22); and three of `get_dimensions`'s,
+which https://github.com/xippios/sdk-faostat/issues/114 holds: `full`, since it adds only
+the names of FAOSTAT's procedure (`List1Codes` and on), which the data query ignores as
+filters, and the portal's form options; `report_code`, which serves the report tables left
+out above; and the query's `domain_code`, which repeats the path's.
 
 ## Upstream terms and attribution
 

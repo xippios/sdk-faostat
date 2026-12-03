@@ -124,11 +124,12 @@ part of one, from ``getCodeList`` (``api.get_code_list``), both in the language 
 ``search`` in Python, as ``list_domains`` does, and sends ``show_lists=false`` only where
 the caller leaves the lists out. FAOSTAT answers an unknown dataset, an unknown dimension
 and a dimension that the dataset lacks alike, with HTTP 500 and no body, which
-``_client.classify`` maps to ``NotFoundError`` without a second try. The task then reads
-the list of domains, whose datasets are its rows but the subgroups, and, for a code list,
-the dataset's structure in English, both through the cache: a dataset or a dimension that
-they lack is ``NotFoundError`` naming the closest and the task that lists them, and where
-both name it the answer stays FAOSTAT's error, ``UpstreamError`` with status 500
+``_client.classify`` maps to ``NotFoundError`` without a second try, the one place that maps
+it (conventions §6), since each answer recorded so is such a refusal. The task then reads the
+list of domains, whose datasets are its rows but the subgroups, and, for a code list, the
+dataset's structure in English, both through the cache, to tell which it refused: a dataset
+or a dimension that they lack is ``NotFoundError`` naming the closest and the task that
+lists them, and where both name it, the error is ``classify``'s, raised as it came
 (conventions §5). ``meta.vintage`` is ``None``, as neither answer carries a release.
 
 The package ships no code list: ``list_codes`` reads the codes of every dataset live, in
@@ -178,7 +179,6 @@ from xippios.core import (
     Result,
     ResultCap,
     ResultMeta,
-    UpstreamError,
     XippiosError,
     check_dest,
     closest,
@@ -423,21 +423,26 @@ def _filters(filters: Mapping[str, Codes | None] | None) -> dict[str, str]:
         if not dimension.strip():
             raise InvalidRequestError(
                 f"filters names a dimension without an id ({dimension!r}): give a "
-                f"dimension's id, as list_dimensions lists them. {NOTHING_SENT}",
+                "dimension's id, as list_dimensions lists them (over MCP, the tool "
+                f"{tool_name(SOURCE, 'list_dimensions')}). {NOTHING_SENT}",
                 source=SOURCE,
             )
         own = dimension.lower()
         if own in SENT_ITSELF:
             if own == COUNT_OPTION:
                 sender = (
-                    f"count_data sends {dimension} itself, and in get_data it would ask for a "
-                    "count in place of the rows"
+                    f"count_data (over MCP, the tool {tool_name(SOURCE, 'count_data')}) sends "
+                    f"{dimension} itself, and with it a data query answers a count in place of "
+                    "the rows"
                 )
             else:
                 argument = (
                     f", by its argument {own}" if own in {*OWN_ARGUMENTS, *PATH_ARGUMENTS} else ""
                 )
-                sender = f"get_data sends {dimension} itself{argument}"
+                sender = (
+                    f"get_data (over MCP, the tool {tool_name(SOURCE, 'get_data')}) sends "
+                    f"{dimension} itself{argument}"
+                )
             raise InvalidRequestError(
                 f"filters[{dimension!r}]: {sender}, so "
                 "filters cannot; filters takes the ids of the other dimensions, as "
@@ -1013,16 +1018,15 @@ async def get_data_async(
 
     Each row has the dataset's columns. Filter by area, item, element and year, and by
     any other dimension's id in filters (list_dimensions names them); with no filter it
-    refuses before any request. Without page_size all matching rows
-    come at once: keep filters narrow, or page. Name a country for TM, EA and FT, whose
-    whole years time out with HTTP 504. Codes are FAO's whatever area_cs and item_cs
-    print. A filter of several codes is checked against the dataset's list first, an
-    empty answer after: a wrong code, year, dimension or system raises
-    InvalidRequestError naming the closest; else meta.names names each code. meta.vintage
-    is the domain's last update, None with a note if unread. A call sends at most
-    twelve requests (structure, code lists, data, release date), each tried up to four
-    times, a login where the process holds no token, and a login and the request again
-    where FAOSTAT refuses with 401 or 403.
+    refuses before any request. Without page_size all matching rows come at once: keep
+    filters narrow, or page. Name a country for TM, EA and FT, whose whole years time out
+    (HTTP 504). Codes are FAO's whatever area_cs and item_cs print. A filter of several
+    codes is checked against its list first, an empty answer after: a wrong code, year,
+    dimension or system raises InvalidRequestError naming the closest; else meta.names
+    names each code. meta.vintage is the domain's last update, else None with a note. A
+    call sends at most twelve requests (structure, code lists, data, release date), each
+    tried up to four times, 48 requests at most, a login where the process holds no token,
+    and a login and the request again where FAOSTAT refuses with 401 or 403.
 
     Args:
         domain_code: The domain's code, as ``list_domains`` lists it, e.g. ``"QCL"`` (Crops
@@ -1197,16 +1201,16 @@ async def get_series_async(
 ) -> Result[list[DataRecord]]:
     """Get a FAOSTAT dataset's yearly series over a year range, filtered as get_data filters.
 
-    One get_data request with the years since to until as its filter: year where the
-    dataset has it, and for FS, which has year3, the codes of its year3 list whose middle
-    year is in the range. With since and until it reads the dataset's structure first, and
-    FS's year3 list, each kept for a day; a dataset with neither year nor year3 refuses
-    them. Without either, every year comes. Give both or neither: one alone, or since after
-    until, is refused before any request. Rows come in upstream's order, area, item, year
-    ascending. Codes are checked and meta is built as get_data does, with since and until
-    in meta.request; a range without a year of the dataset is refused. A call sends at
-    most twelve requests (structure, year3 list, code lists, data, release date), each
-    tried up to four times, a login where the process holds no token, and a login and the
+    One get_data request with the years since to until as its filter: year, or for FS,
+    which has year3, the codes of its year3 list whose middle year is in the range. With
+    since and until it reads the dataset's structure first, and FS's year3 list, each kept
+    for a day; a dataset with neither year nor year3 refuses them. Without either, every
+    year comes. Give both or neither: one alone, or since after until, is refused before
+    any request. Rows keep upstream's order, area, item, year ascending. Codes are checked
+    and meta is built as get_data does, with since and until in meta.request; a range
+    without a year of the dataset is refused. A call sends at most twelve requests
+    (structure, year3 list, code lists, data, release date), each tried up to four times,
+    48 requests at most, a login where the process holds no token, and a login and the
     request again where FAOSTAT refuses with 401 or 403.
 
     Args:
@@ -1239,9 +1243,9 @@ async def get_series_async(
     for dimension in filters or {}:
         if dimension.lower() in SERIES_ARGUMENTS:
             raise InvalidRequestError(
-                f"filters[{dimension!r}]: the years of a series are since and until's, which "
-                "get_series sends as year or as year3, whichever the dataset has; leave "
-                f"{dimension} out of filters. {NOTHING_SENT}",
+                f"filters[{dimension!r}]: the years of a series are since and until's, sent as "
+                f"year or as year3, whichever the dataset has; leave {dimension} out of "
+                f"filters. {NOTHING_SENT}",
                 source=SOURCE,
             )
     language = _member(Lang, lang, "lang")
@@ -1280,17 +1284,17 @@ async def count_data_async(
 ) -> Result[int]:
     """Count the rows of a FAOSTAT query before fetching them, filtered as get_data filters.
 
-    One get_data request with no_records=true, which FAOSTAT answers with the number of rows
-    the query has: data is that whole number, and meta.total repeats it. It takes get_data's
-    filters and null_values, which decide the rows, and refuses before any request where
-    get_data does. The dataset's structure is read first, kept for a day, since a count
-    prints no column to prove a filter's dimension; a filter of several codes is checked
-    against its list before the count, and a count of 0 has each filter's list read: a
-    wrong code, year or dimension raises InvalidRequestError naming the closest, else
-    meta.names names each code. meta.vintage is the domain's last update. A call sends at
-    most twelve requests (structure, code lists, count, release date), each tried up to
-    four times, a login where the process holds no token, and a login and the request
-    again where FAOSTAT refuses with 401 or 403.
+    One get_data request with no_records=true, which FAOSTAT answers with the query's number
+    of rows: data is that whole number, as is meta.total. It takes get_data's filters and
+    null_values, which decide the rows, and refuses before any request where get_data does.
+    The structure is read first, kept for a day, since a count prints no column to prove a
+    filter's dimension; a filter of several codes is checked against its list before the
+    count, and a count of 0 has each filter's list read: a wrong code, year or dimension
+    raises InvalidRequestError naming the closest, else meta.names names each code.
+    meta.vintage is the domain's last update. A call sends at most twelve requests
+    (structure, code lists, count, release date), each tried up to four times, 48 requests
+    at most, a login where the process holds no token, and a login and the request again
+    where FAOSTAT refuses with 401 or 403.
 
     Args:
         domain_code: The domain's code, as ``list_domains`` lists it, e.g. ``"QCL"`` (Crops
@@ -1420,7 +1424,8 @@ def _check_dataset(domain_code: str) -> None:
     if domain_code in NO_SEGMENT:
         raise InvalidRequestError(
             f"domain_code={domain_code!r} names no dataset: give the code of one, as "
-            f"list_domains lists them, e.g. 'QCL' or 'FS'. {NOTHING_SENT}",
+            f"list_domains lists them (over MCP, the tool {tool_name(SOURCE, 'list_domains')}), "
+            f"e.g. 'QCL' or 'FS'. {NOTHING_SENT}",
             source=SOURCE,
         )
 
@@ -1468,16 +1473,6 @@ async def _no_dataset(domain_code: str, asked: str) -> NotFoundError | None:
     )
 
 
-def _upstream_500(asked: str, checked: str) -> UpstreamError:
-    """FAOSTAT's empty HTTP 500 to ``asked`` kept as its error, as ``checked`` names the request."""
-    return UpstreamError(
-        f"FAOSTAT answered {asked} {EMPTY_500}, though {checked}, so the error is FAOSTAT's.",
-        status=500,
-        body="",
-        source=SOURCE,
-    )
-
-
 async def list_dimensions_async(
     domain_code: str, *, lang: Lang = Lang.EN
 ) -> Result[list[Dimension]]:
@@ -1488,12 +1483,11 @@ async def list_dimensions_async(
     element, item and year, PP's month, MDDW's survey, FS's year3 in place of year. Its
     parts are code lists of their own, which list_codes takes too, each with its coding
     systems (M49, FAO, ISO2 and ISO3 for QCL's countries). FAOSTAT answers an unknown
-    dataset with HTTP 500 and no body; the list of domains is then read, and a dataset it
-    lacks raises NotFoundError naming the closest, while for a listed one the error stays
-    FAOSTAT's, UpstreamError. A call sends the structure and, after that answer, the list
-    of domains, each tried up to four times, eight requests at most, a login where the
-    process holds no token, and a login and the request again where FAOSTAT refuses with
-    401 or 403.
+    dataset with HTTP 500 and no body, which raises NotFoundError; the list of domains is
+    then read, and a dataset it lacks is named with the closest. A call sends the structure
+    and, after that answer, the list of domains, each tried up to four times, eight requests
+    at most, a login where the process holds no token, and a login and the request again
+    where FAOSTAT refuses with 401 or 403.
 
     Args:
         domain_code: The dataset's code, as ``list_domains`` lists it, e.g. ``"QCL"``
@@ -1509,7 +1503,9 @@ async def list_dimensions_async(
     except NotFoundError as error:
         asked = _sent(api.get_dimensions.dimensions_path(language.value, domain_code))
         refused = await _no_dataset(domain_code, asked)
-        raise refused or _upstream_500(asked, _dataset_listed(domain_code)) from error
+        if refused is None:
+            raise
+        raise refused from error
     meta = ResultMeta(
         source=SOURCE,
         endpoint=api.get_dimensions.ENDPOINT,
@@ -1547,13 +1543,14 @@ def _no_dimension(
 
 async def _refused_code_list(
     domain_code: str, dimension_id: str, lang: Lang
-) -> NotFoundError | UpstreamError:
-    """What FAOSTAT's empty HTTP 500 to a code list meant, read from the domains and the structure.
+) -> NotFoundError | None:
+    """The dataset or the dimension that FAOSTAT's empty HTTP 500 to a code list refused.
 
     The list of domains first, then the dataset's structure in English, both through the
     client's cache: a dataset that the list lacks, or a dimension that the structure names
-    neither as a dimension nor as a part, is ``NotFoundError``; where both name it, or
-    where the structure is refused alike, FAOSTAT's answer stays its ``UpstreamError``.
+    neither as a dimension nor as a part, is ``NotFoundError`` naming the closest. ``None``
+    where both name it, or where the structure is refused alike: neither read then says more
+    than ``classify``'s ``NotFoundError`` for the code list, which the task raises as it came.
     """
     asked = _sent(api.get_code_list.code_list_path(lang.value, dimension_id, domain_code))
     refused = await _no_dataset(domain_code, asked)
@@ -1562,15 +1559,13 @@ async def _refused_code_list(
     try:
         structure = await api.get_dimensions.get_dimensions(LANG, domain_code)
     except NotFoundError:
-        both = f"{asked} and {_sent(api.get_dimensions.dimensions_path(LANG, domain_code))}"
-        return _upstream_500(both, _dataset_listed(domain_code))
+        return None
     dimensions = structure.payload.data
     known = {dimension.id for dimension in dimensions} | {
         part.id for dimension in dimensions for part in dimension.subdimensions
     }
     if dimension_id in known:
-        checked = f"{_dataset_listed(domain_code)} and the structure of {domain_code} names"
-        return _upstream_500(asked, f"{checked} {dimension_id}")
+        return None
     return _no_dimension(domain_code, dimension_id, asked, dimensions)
 
 
@@ -1589,9 +1584,9 @@ async def list_codes_async(
     codes are one per middle year ("20013", 2001 / 2000-2002), not those the rows print.
     A code ending ">" lists others (5000> World > (List)); show_lists=False leaves those
     out. FAOSTAT answers an unknown dataset, an unknown dimension and one the dataset
-    lacks alike, with HTTP 500 and no body; the list of domains and the dataset's structure
-    are then read, and a dataset or dimension they lack raises NotFoundError naming the
-    closest, else the error stays FAOSTAT's, UpstreamError. A call sends the code list
+    lacks alike, with HTTP 500 and no body, which raises NotFoundError; the list of domains
+    and the dataset's structure are then read, and a dataset or dimension they lack is
+    named with the closest. A call sends the code list
     and, after that answer, those two, each tried up to four times, twelve requests at most,
     a login where the process holds no token, and a login and the request again where
     FAOSTAT refuses with 401 or 403.
@@ -1616,7 +1611,9 @@ async def list_codes_async(
     if dimension_id in NO_SEGMENT:
         raise InvalidRequestError(
             f"dimension_id={dimension_id!r} names no dimension: give the id of one, as "
-            f"list_dimensions lists them, e.g. 'area' or 'countries'. {NOTHING_SENT}",
+            "list_dimensions lists them (over MCP, the tool "
+            f"{tool_name(SOURCE, 'list_dimensions')}), e.g. 'area' or 'countries'. "
+            f"{NOTHING_SENT}",
             source=SOURCE,
         )
     language = _member(Lang, lang, "lang")
@@ -1625,7 +1622,10 @@ async def list_codes_async(
             language.value, dimension_id, domain_code, show_lists=None if show_lists else False
         )
     except NotFoundError as error:
-        raise await _refused_code_list(domain_code, dimension_id, language) from error
+        refused = await _refused_code_list(domain_code, dimension_id, language)
+        if refused is None:
+            raise
+        raise refused from error
     found = [code for code in answer.payload.data if matches(search, code.code, code.label)]
     meta = ResultMeta(
         source=SOURCE,

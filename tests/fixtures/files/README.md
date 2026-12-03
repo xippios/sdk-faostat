@@ -6,7 +6,9 @@ file, or the first rows of one as conventions §10 allows, never typed in by han
 one row here: the release id, the URL, the bytes and sha256 of the full file as upstream
 serves it, and the UTC time it was fetched, with `Z`.
 
-`bulk-csv/` holds the ZIPs `parse_bulk_csv` and `parse_bulk_codes` read, recorded on
+`bulk-csv/` holds the ZIPs `parse_bulk_csv` and `parse_bulk_codes` read, the samples of both
+file kinds that a bulk ZIP holds, its table, `bulk-csv`, and the code lists beside it,
+`bulk-codes`, so no copy of them stands under a `bulk-codes/` of its own. They were recorded on
 2026-10-29 without the account by a one-off recording script, which fetched the catalogue
 and both files: MDDW's whole ZIP, the smallest dataset's, with its four code lists, the
 response body of the recorded exchange
