@@ -271,9 +271,6 @@ exactly tasks.__all__, and tasks_write.__all__ where the package has write tasks
 | `get_groupsanddomains` (`GET /{lang}/groupsanddomains`) | `list_domains(search, section, lang)`, the domains and subgroups with their groups and release dates | `faostat_list_domains` | alpha |
 | `get_dimensions` (`GET /{lang}/dimensions/{domain_code}`) | `list_dimensions(domain_code, lang)`, a dataset's dimensions and their parts | `faostat_list_dimensions` | alpha |
 | `getCodeList` (`GET /{lang}/codes/{dimension_id}/{domain_code}`), any dataset's dimension or part | `list_codes(domain_code, dimension_id, search, show_lists, lang)`, the codes of one dimension | `faostat_list_codes` | alpha |
-| `getCodeList`, `area`, packaged for QCL, TCL, FBS, PP and RL | `list_areas(domain_code, search)`, a domain's area codes | `faostat_list_areas` | alpha |
-| `getCodeList`, `element`, packaged for the same five domains | `list_elements(domain_code, search)`, a domain's element codes, the filter codes | `faostat_list_elements` | alpha |
-| `getCodeList`, `item`, packaged for the same five domains | `list_items(domain_code, search)`, a domain's item codes | `faostat_list_items` | alpha |
 | `production/datasets_E.json` on `bulks-faostat.fao.org`, the bulk downloads' catalogue | `list_bulk_datasets(search)`, the datasets FAOSTAT publishes as files, with sizes and last updates | `faostat_list_bulk_datasets` | alpha |
 | The catalogue's `FileLocation`, a dataset's ZIP on `bulks-faostat.fao.org` | `download_dataset(dataset_code, dest)`, a dataset's ZIP on disk, its normalized CSV read by `parse_bulk_csv` and its code lists by `parse_bulk_codes` | none: a bulk task, Python only, which the adapters skip | alpha |
 

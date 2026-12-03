@@ -249,10 +249,9 @@ lists carried it as before.
 
 Probe: 2026-10-29 and 2026-11-25, `getCodeList` for the dimensions `area`, `element` and
 `item` of QCL, TCL, FBS, PP and RL; samples `tests/fixtures/get_code_list/item_QCL.json`
-and `tests/fixtures/get_code_list/area_QCL.json`, the packaged tables
-`src/xippios/faostat/reference/item_RL.json` and
-`src/xippios/faostat/reference/element_TCL.json`, and the fifteen tables of the reference
-refresh of 2026-11-25 in https://github.com/xippios/sdk-faostat/pull/76.
+and `tests/fixtures/get_code_list/area_QCL.json`, and the fifteen tables of the reference
+refresh of 2026-11-25 in https://github.com/xippios/sdk-faostat/pull/76, RL's item table
+and TCL's element table among them, which the package no longer ships (ADR-0001).
 
 ### The area list holds the countries and the aggregates
 

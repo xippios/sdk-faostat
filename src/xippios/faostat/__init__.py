@@ -9,13 +9,10 @@ from xippios.faostat.tasks import (
     download_dataset,
     get_data,
     get_series,
-    list_areas,
     list_bulk_datasets,
     list_codes,
     list_dimensions,
     list_domains,
-    list_elements,
-    list_items,
 )
 
 __all__ = [
@@ -24,11 +21,8 @@ __all__ = [
     "download_dataset",
     "get_data",
     "get_series",
-    "list_areas",
     "list_bulk_datasets",
     "list_codes",
     "list_dimensions",
     "list_domains",
-    "list_elements",
-    "list_items",
 ]

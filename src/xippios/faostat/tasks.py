@@ -131,16 +131,11 @@ they lack is ``NotFoundError`` naming the closest and the task that lists them, 
 both name it the answer stays FAOSTAT's error, ``UpstreamError`` with status 500
 (conventions §5). ``meta.vintage`` is ``None``, as neither answer carries a release.
 
-``list_areas``, ``list_elements`` and ``list_items`` answer from the package's copies of
-``getCodeList``'s ``codes/<dimension>/<domain>`` for QCL, TCL, FBS, PP and RL
-(``params``; https://github.com/xippios/sdk-faostat/pull/4), without a request, filtered by
-``search`` over code and label, their labels English, as the tables hold them; ``meta`` is
-the packaged file's (``PackagedList.meta``: ``endpoint`` ``getCodeList``, ``retrieved_at``
-the file's ``fetched``, ``vintage`` and ``total`` ``None``; sdk-core ADR-0041); for
-another domain they refuse, naming ``list_codes``. The element tables hold the filter codes,
-and nothing is translated into the codes the rows print, which
-``docs/upstream/OBSERVED.md`` notes as the two element code systems (sdk-core ADR-0028;
-https://github.com/xippios/sdk-faostat/pull/3).
+The package ships no code list: ``list_codes`` reads the codes of every dataset live, in
+place of the copies of five datasets' area, element and item lists that it carried up to
+0.3.0 (ADR-0001). An element list holds the filter codes, and nothing is translated into
+the codes the rows print, which ``docs/upstream/OBSERVED.md`` notes as the two element code
+systems (sdk-core ADR-0028; https://github.com/xippios/sdk-faostat/pull/3).
 
 ``list_bulk_datasets`` answers from the bulk downloads' catalogue, ``datasets_E.json`` on
 ``bulks-faostat.fao.org`` (``api.datasets_e``), fetched without the account and cached for
@@ -193,7 +188,7 @@ from xippios.core import (
     tool_name,
 )
 
-from xippios.faostat import api, params
+from xippios.faostat import api
 from xippios.faostat._client import BASE_URL, FILTER_REFUSAL, SOURCE, client
 from xippios.faostat.models import (
     BulkDataset,
@@ -214,13 +209,10 @@ __all__ = [
     "download_dataset",
     "get_data",
     "get_series",
-    "list_areas",
     "list_bulk_datasets",
     "list_codes",
     "list_dimensions",
     "list_domains",
-    "list_elements",
-    "list_items",
 ]
 
 BULK_TASKS: frozenset[str] = frozenset({"download_dataset"})
@@ -259,23 +251,6 @@ MCP_CAPS: Mapping[str, ResultCap] = {
             "(QCL, crops, production), to see the rest"
         ),
     ),
-    "list_areas": ResultCap(
-        max_rows=1000,
-        paged=True,
-        note=(
-            "pass search, a part of the code or of the label (231, united, africa), to see the rest"
-        ),
-    ),
-    "list_elements": ResultCap(
-        max_rows=1000,
-        paged=True,
-        note="pass search, a part of the code or of the label (2510, production), to see the rest",
-    ),
-    "list_items": ResultCap(
-        max_rows=1000,
-        paged=True,
-        note="pass search, a part of the code or of the label (15, wheat, maize), to see the rest",
-    ),
     "list_codes": ResultCap(
         max_rows=1000,
         paged=True,
@@ -303,14 +278,12 @@ per dimension, since it does not page.
 ``list_domains`` keeps the family's cap too: the 78 rows of its recording fit; the note
 names ``search``.
 
-The three code lists take up to 1,000 rows within the family's 64 KB (sdk-core ADR-0038,
-decision 4), as sdk-eurostat's ``list_codes`` does, so a table an agent needs whole
-comes whole up to the byte bound: a code is about 85 to 110 bytes as compact JSON, and
-of the fifteen packaged tables fourteen fit, the largest QCL's 338 items
-at 32,872 bytes; TCL's 674 items, 66,970 bytes, are cut by the bytes at 657 rows, with
-the note naming ``search``. ``list_codes`` takes the same cap and note, since it serves the
-same records of any dataset; ``list_dimensions`` keeps the family's, a dataset having a
-handful of dimensions.
+``list_codes`` takes up to 1,000 rows within the family's 64 KB (sdk-core ADR-0038,
+decision 4), as sdk-eurostat's ``list_codes`` does, so a list an agent needs whole comes
+whole up to the byte bound: a code is about 85 to 110 bytes as compact JSON, so QCL's 338
+items fit at 32,872 bytes, and TCL's 674 items, 66,970 bytes, are cut by the bytes at 657
+rows, with the note naming ``search``; ``list_dimensions`` keeps the family's, a dataset
+having a handful of dimensions.
 
 ``list_bulk_datasets`` takes a cap of its own, 100 rows and 160 KiB (163,840 bytes), so
 the whole catalogue, which an agent needs to choose a dataset, comes uncut (sdk-core
@@ -318,17 +291,16 @@ ADR-0038): its recording measures 69 datasets and 107,481 bytes as compact JSON,
 dataset 399 to 4,104 bytes, its description the most of it, where the family's 64 KB
 would cut it at 39 rows. The note names ``search`` for a catalogue grown past the bound.
 
-Seven caps are paged, ``ResultCap(paged=True)``, so their tools take ``offset`` and a cut
+Four caps are paged, ``ResultCap(paged=True)``, so their tools take ``offset`` and a cut
 answer's note names the offset to continue with: the next page runs the task again and
-sends nothing new, since the three code lists read packaged tables, ``list_domains``
-and ``list_bulk_datasets`` read answers that the client's cache keeps for five minutes,
-and ``list_codes`` and ``list_dimensions`` answers that it keeps for a day, each far under
-its bound of 8 MiB (sdk-core ADR-0047, as amended). ``get_data`` takes
-none: it pages by FAOSTAT's own ``page_size`` and ``page_number``, which its note names
-(https://github.com/xippios/sdk-faostat/issues/32). ``get_series`` takes none either:
-it takes any number of codes and years, so one answer has no bound of its own and can pass
-the cache's 8 MiB, past which a continuation would send its request again (conventions
-§8; https://github.com/xippios/sdk-faostat/issues/80).
+sends nothing new, since ``list_domains`` and ``list_bulk_datasets`` read answers that the
+client's cache keeps for five minutes, and ``list_codes`` and ``list_dimensions`` answers
+that it keeps for a day, each far under its bound of 8 MiB (sdk-core ADR-0047, as
+amended). ``get_data`` takes none: it pages by FAOSTAT's own ``page_size`` and
+``page_number``, which its note names (https://github.com/xippios/sdk-faostat/issues/32).
+``get_series`` takes none either: it takes any number of codes and years, so one answer
+has no bound of its own and can pass the cache's 8 MiB, past which a continuation would
+send its request again (conventions §8; https://github.com/xippios/sdk-faostat/issues/80).
 """
 
 LANG: Final = Lang.EN.value
@@ -476,14 +448,6 @@ def _filters(filters: Mapping[str, Codes | None] | None) -> dict[str, str]:
         if joined is not None:
             sent[dimension] = joined
     return sent
-
-
-LIST_TASKS: Mapping[str, str] = {
-    "area": "list_areas",
-    "element": "list_elements",
-    "item": "list_items",
-}
-"""The task that lists each packaged dimension's codes, for a refusal to name."""
 
 
 PRINTED: Final = frozenset({"code", "label"})
@@ -1433,120 +1397,6 @@ async def list_domains_async(
 
 
 list_domains = sync(list_domains_async)
-
-
-def _code_list(dimension: str, domain_code: str, search: str | None) -> Result[list[CodeItem]]:
-    """The packaged codes of ``dimension`` in ``domain_code`` that ``search`` keeps, with meta.
-
-    Raises:
-        InvalidRequestError: The package carries no table for ``domain_code``.
-    """
-    if domain_code not in params.DOMAINS:
-        near = closest(domain_code, {code: code for code in params.DOMAINS}, n=1)
-        hint = f" Did you mean {near[0][0]}?" if near else ""
-        raise InvalidRequestError(
-            f"{LIST_TASKS[dimension]} answers for the domains whose code tables the package "
-            f"carries, {', '.join(params.DOMAINS)}, not {domain_code!r}. {NOTHING_SENT}{hint} "
-            f'list_codes("{domain_code}", "{dimension}") lists the codes of any dataset (over '
-            f"MCP, the tool {tool_name(SOURCE, 'list_codes')}).",
-            source=SOURCE,
-        )
-    name = params.table_name(dimension, domain_code)
-    found = [code for code in params.codes(name) if matches(search, code.code, code.label)]
-    request = {
-        "lang": LANG,
-        "dimension_id": dimension,
-        "domain_code": domain_code,
-        "search": search,
-    }
-    return Result(data=found, meta=params.packaged(name).meta(SOURCE, request=request))
-
-
-async def list_areas_async(
-    domain_code: str, *, search: str | None = None
-) -> Result[list[CodeItem]]:
-    """List a FAOSTAT domain's area codes, the codes ``get_data``'s ``area`` filter takes.
-
-    Answered from the package's copy of FAOSTAT's code list ``codes/area/<domain>``
-    (``getCodeList``), without a request, for QCL, TCL, FBS, PP and RL; another domain
-    raises ``InvalidRequestError``. FAO's area codes, each with its label in English: the countries,
-    e.g. ``"231"`` United States of America and ``"79"`` Germany, and the regions and
-    special groups, each as a total and as a list, e.g. ``"5000"`` World + (Total) and
-    ``"5000>"`` World > (List). ``get_data`` refuses a code the domain's list lacks.
-    ``meta.retrieved_at`` is when the package fetched the list; ``meta.vintage`` is
-    empty, as upstream gives the list no release identifier. A code FAOSTAT added since
-    is missing until the package is refreshed.
-
-    Args:
-        domain_code: The domain's code, ``"QCL"`` (Crops and livestock products), ``"TCL"``
-            (trade in crops and livestock products), ``"FBS"`` (Food Balances, 2010-),
-            ``"PP"`` (Producer Prices) or ``"RL"`` (Land Use).
-        search: Text to look for in the code or the label, ignoring case, e.g.
-            ``"united"``, ``"231"`` or ``"africa"``; ``None`` lists every code.
-    """
-    return _code_list("area", domain_code, search)
-
-
-list_areas = sync(list_areas_async)
-
-
-async def list_elements_async(
-    domain_code: str, *, search: str | None = None
-) -> Result[list[CodeItem]]:
-    """List a FAOSTAT domain's element codes, the codes ``get_data``'s ``element`` filter takes.
-
-    Answered from the package's copy of FAOSTAT's code list ``codes/element/<domain>``
-    (``getCodeList``), without a request, for QCL, TCL, FBS, PP and RL; another domain
-    raises ``InvalidRequestError``. Labels in English. These are the codes a query filters
-    by, not the element codes the data rows print: QCL's ``"2510"`` Production Quantity answers rows
-    whose ``element_code`` is ``"5510"`` (Production), a filter with ``5510`` is
-    refused, and nothing is translated between the two. E.g. QCL ``"2510"`` Production
-    Quantity and ``"2312"`` Area harvested, TCL ``"2610"`` Import quantity and ``"2910"``
-    Export quantity, FBS ``"2141"`` Food and ``"664"`` Food supply (kcal/capita/day), PP
-    ``"5532"`` Producer Price (USD/tonne), RL ``"5110"`` Area. ``meta.retrieved_at`` is
-    when the package fetched the list; ``meta.vintage`` is empty, as upstream gives the
-    list no release identifier.
-
-    Args:
-        domain_code: The domain's code, ``"QCL"`` (Crops and livestock products), ``"TCL"``
-            (trade in crops and livestock products), ``"FBS"`` (Food Balances, 2010-),
-            ``"PP"`` (Producer Prices) or ``"RL"`` (Land Use).
-        search: Text to look for in the code or the label, ignoring case, e.g.
-            ``"production"``, ``"2510"`` or ``"export"``; ``None`` lists every code.
-    """
-    return _code_list("element", domain_code, search)
-
-
-list_elements = sync(list_elements_async)
-
-
-async def list_items_async(
-    domain_code: str, *, search: str | None = None
-) -> Result[list[CodeItem]]:
-    """List a FAOSTAT domain's item codes, the codes ``get_data``'s ``item`` filter takes.
-
-    Answered from the package's copy of FAOSTAT's code list ``codes/item/<domain>``
-    (``getCodeList``), without a request, for QCL, TCL, FBS, PP and RL; another domain
-    raises ``InvalidRequestError``. FAO's item codes with their English labels, e.g. QCL ``"15"``
-    Wheat and ``"56"`` Maize (corn), FBS ``"2511"`` Wheat and products, RL ``"6601"``
-    Land area, and the item groups, as totals and as lists, e.g. QCL ``"1717"`` Cereals,
-    primary + (Total) and ``"1717>"`` Cereals, primary > (List). Where upstream prints
-    it, ``parent`` names the group above an item (``"QC>"`` Crops, primary > (List)); a
-    list may name a group twice, as upstream sends it. ``get_data`` refuses a code the
-    domain's list lacks. ``meta.retrieved_at`` is when the package fetched the list;
-    ``meta.vintage`` is empty, as upstream gives the list no release identifier.
-
-    Args:
-        domain_code: The domain's code, ``"QCL"`` (Crops and livestock products), ``"TCL"``
-            (trade in crops and livestock products), ``"FBS"`` (Food Balances, 2010-),
-            ``"PP"`` (Producer Prices) or ``"RL"`` (Land Use).
-        search: Text to look for in the code or the label, ignoring case, e.g.
-            ``"wheat"``, ``"15"`` or ``"cereals"``; ``None`` lists every code.
-    """
-    return _code_list("item", domain_code, search)
-
-
-list_items = sync(list_items_async)
 
 
 EMPTY_500: Final = "with HTTP 500 and no body"

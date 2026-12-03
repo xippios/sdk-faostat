@@ -5,7 +5,7 @@ api_key_env: ''
 core_git_ref: ''
 core_version: 0.5.0
 has_files: true
-has_reference_data: true
+has_reference_data: false
 import_path: faostat
 live_secrets: '[FAOSTAT_USERNAME, FAOSTAT_PASSWORD]'
 shape: source
