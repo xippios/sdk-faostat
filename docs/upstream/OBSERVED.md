@@ -131,11 +131,14 @@ years beside single years: `Year Code` `20002002` with `Year` `2000-2002`, and `
 
 The code list `codes/year3/FS` has codes of its own, 26 of them, one for the year in the
 middle of three: `20013` is "2001 / 2000-2002". As with the elements, the codes of the list
-are not the codes of the rows. A query with a code of that list was not tried.
+are not the codes of the rows, and the codes of the list are those that filter:
+`year3=20013` answers one row, the period `2000-2002`, which prints `Year Code` `20002002`.
 
-Probe: 2026-12-03, `get_dimensions`, `getCodeList` and `get_data`; samples
+Probe: 2026-12-03, `get_dimensions`, `getCodeList` and `get_data`, the query by `20013` sent
+later that day, once; samples
 `tests/fixtures/get_dimensions/FS_full.json`,
 `tests/fixtures/get_code_list/year3_FS.json`,
+`tests/fixtures/get_data/FS_2_21010_year3_20013.json`,
 `tests/fixtures/get_data/FS_2_21010_year_2000_2001_2002.json`,
 `tests/fixtures/get_data/FS_2_21010_year3_2000_2001_2002.json`,
 `tests/fixtures/get_data/FS_2_21010_year3_20002002.json` and, with single years,
