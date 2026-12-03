@@ -561,16 +561,20 @@ class CodeResponse(UpstreamModel):
     data: list[CodeItem]
 
 
-# Lang is written by hand from the OpenAPI document's schema lang, since no endpoint lists
-# the languages; tests/test_structure.py holds it to the document. The adapters publish
-# its docstring as the schema's description.
+# Lang and Section are written by hand from the OpenAPI document's schemas lang and
+# section, since no endpoint lists their values; tests/test_structure.py holds Lang to the
+# document and tests/test_filters.py Section, and tests/test_structure.py holds the fetch date
+# in each docstring to the document's row of docs/upstream/FETCHED.md. The adapters publish
+# each docstring as the schema's description, so it names no file of the repository
+# (conventions §8): what the three sections list, docs/upstream/OBSERVED.md notes with its
+# probe.
 
 
 class Lang(StrEnum):
     """The language of the labels: "en" (English, the default), "fr" (French) or "es" (Spanish).
 
-    The OpenAPI document's ``lang``: "Language of the data retrieved", ``en``, ``fr`` or
-    ``es``, ``en`` the default.
+    The values of ``lang`` in FAOSTAT's OpenAPI document (fetched 2026-11-25), "Language of
+    the data retrieved", ``en`` the default.
     """
 
     EN = "en"
@@ -584,10 +588,10 @@ class Lang(StrEnum):
 class Section(StrEnum):
     """The portal's section a list of domains serves: "download", "browse" or "compare".
 
-    The OpenAPI document's ``section``, "Name code of the FAOSTAT website section":
-    ``download`` lists every domain and subgroup, as a list without the parameter does,
-    ``browse`` leaves the subgroups out, and ``compare`` some datasets too
-    (``docs/upstream/OBSERVED.md``).
+    The values of ``section`` in FAOSTAT's OpenAPI document (fetched 2026-11-25), "Name code
+    of the FAOSTAT website section": ``download`` lists every domain and subgroup, as a list
+    without the parameter does, ``browse`` leaves the subgroups out, and ``compare`` some
+    datasets too.
     """
 
     DOWNLOAD = "download"

@@ -42,7 +42,7 @@ from xippios.core.testing import (
 )
 
 from xippios.faostat import get_data, get_series, tasks
-from xippios.faostat._client import BASE_URL, auth
+from xippios.faostat._client import BASE_URL, auth, config
 from xippios.faostat.mcp import server
 from xippios.faostat.models import CodeResponse, DataResponse
 
@@ -656,14 +656,21 @@ def most_dimensions() -> int:
     return max(len(re.findall(r"`[a-z0-9]+`", row.split("|")[1])) for row in rows)
 
 
-@pytest.mark.parametrize("name", ["get_data", "get_series"])
+@pytest.mark.parametrize("name", ["get_data", "get_series", "count_data"])
 @pytest.mark.anyio
 async def test_a_call_sends_at_most_twelve_requests(name: str) -> None:
     """The structure, a list for each dimension that the call filters by, the data and the
-    release date; ``get_series`` adds FS's ``year3`` list in English, read for its periods.
-    A refused list adds the list of domains, which is the release date's read."""
+    release date; ``get_series`` adds FS's ``year3`` list in English, read for its periods,
+    and ``count_data`` sends the count in place of the data. A refused list adds the list of
+    domains, which is the release date's read. The description states the most with retries
+    counted too, each request tried as often as the client's policy allows (conventions §8,
+    sdk-core ADR-0061 decision 8), as those of ``list_codes`` and ``list_dimensions`` do."""
     assert 1 + most_dimensions() + 1 + 1 + 1 <= 12
     tools = {tool.name: tool for tool in await server.list_tools()}
     described = " ".join((tools[f"faostat_{name}"].description or "").split())
+    attempts = config.retry.max_attempts
+    assert attempts == 4
     assert "at most twelve requests" in described
+    assert f"each tried up to four times, {12 * attempts} requests at most," in described
+    assert len(tools[f"faostat_{name}"].description or "") < 1000
     assert "twelve" in " ".join((tasks.__doc__ or "").split())

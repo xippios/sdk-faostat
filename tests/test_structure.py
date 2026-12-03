@@ -28,7 +28,7 @@ import pytest
 import respx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from xippios.core import InvalidRequestError, NotFoundError, UpstreamError, matches
+from xippios.core import InvalidRequestError, NotFoundError, XippiosError, matches
 from xippios.core.testing import (
     Fixture,
     ReplayFixture,
@@ -39,7 +39,7 @@ from xippios.core.testing import (
 )
 
 from xippios.faostat import list_codes, list_dimensions, tasks
-from xippios.faostat._client import BASE_URL, auth
+from xippios.faostat._client import BASE_URL, auth, classify
 from xippios.faostat.http import router
 from xippios.faostat.mcp import server
 from xippios.faostat.models import (
@@ -49,10 +49,17 @@ from xippios.faostat.models import (
     DimensionsResponse,
     GroupsAndDomainsResponse,
     Lang,
+    Section,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
 OPENAPI = Path(__file__).parents[1] / "docs" / "upstream" / "openapi" / "faostat_openapi.yaml"
+README = Path(__file__).parents[1] / "README.md"
+FETCHED = Path(__file__).parents[1] / "docs" / "upstream" / "FETCHED.md"
+MAINTAINERS_FILE = re.compile(r"\b(?:docs|tests|src|scripts)/\S*|\b[A-Z]+\.md\b")
+"""A file of the repository, which a maintainer reads and an agent over MCP cannot open."""
+ISSUE = re.compile(r"https://github\.com/xippios/sdk-faostat/issues/(\d+)")
+"""A public issue of the package, as the README cites it."""
 DIMENSIONS = "get_dimensions"
 CODES = "get_code_list"
 DOMAINS = "get_groupsanddomains"
@@ -82,6 +89,20 @@ def dataset_codes() -> set[str]:
 def path_of(endpoint: str, case: str) -> str:
     """The recorded request's path, as an error message names it."""
     return f"GET {httpx.URL(recorded(endpoint, case).request.url).path}"
+
+
+def classified(url: str) -> XippiosError:
+    """What ``classify`` maps FAOSTAT's empty HTTP 500 to, at ``url``, the one place that maps
+    it (conventions §6).
+
+    NOT RECORDED: an HTTP 500 with an empty body, composed as ``docs/upstream/OBSERVED.md``
+    notes the structure's and the code lists' answer to an unknown dataset or dimension, in
+    the shape of the recordings under ``get_dimensions/`` and ``get_code_list/`` that it
+    cites (conventions §10, kind 2).
+    """
+    error = classify(httpx.Response(500, request=httpx.Request("GET", url)))
+    assert isinstance(error, NotFoundError), "the class that the recorded answers back"
+    return error
 
 
 @pytest.fixture(autouse=True)
@@ -151,25 +172,24 @@ def test_list_dimensions_refuses_an_unknown_dataset_by_the_list_of_domains(
     assert NOTHING_SENT not in message
 
 
-def test_list_dimensions_keeps_an_empty_500_of_a_listed_dataset_upstreams(
+def test_list_dimensions_raises_classifys_error_where_the_list_of_domains_names_the_dataset(
     replay_fixture: ReplayFixture,
 ) -> None:
     """NOT RECORDED: the recorded empty HTTP 500 of an unknown dataset, served at QCL's
     structure, as FAOSTAT answers every refusal of the structure alike (conventions §10,
-    kind 3)."""
+    kind 3). The list of domains names QCL, so no closer refusal follows from it, and the
+    error is the one ``classify`` gave, not mapped a second time."""
     structure = replay_fixture(
         DIMENSIONS, "XXX_unknown_domain_500", url=f"{BASE_URL}/en/dimensions/QCL"
     )
     domains = replay_fixture(DOMAINS, "all")
-    with pytest.raises(UpstreamError) as raised:
+    with pytest.raises(NotFoundError) as raised:
         list_dimensions("QCL")
     assert (structure.call_count, domains.call_count) == (1, 1)
-    assert raised.value.status == 500
-    assert raised.value.body == ""
-    assert str(raised.value) == (
-        f"FAOSTAT answered GET /api/v1/en/dimensions/QCL {EMPTY_500}, though its list of "
-        "domains, read next, lists the dataset QCL, so the error is FAOSTAT's."
-    )
+    expected = classified(f"{BASE_URL}/en/dimensions/QCL")
+    assert type(raised.value) is type(expected)
+    assert str(raised.value) == str(expected)
+    assert f"GET /api/v1/en/dimensions/QCL {EMPTY_500}" in str(raised.value)
 
 
 # list_codes
@@ -276,7 +296,8 @@ def test_list_codes_refuses_a_dimension_that_names_no_segment(
         list_codes("QCL", value)
     assert str(raised.value) == (
         f"dimension_id={value!r} names no dimension: give the id of one, as list_dimensions "
-        f"lists them, e.g. 'area' or 'countries'. {NOTHING_SENT}"
+        "lists them (over MCP, the tool faostat_list_dimensions), e.g. 'area' or 'countries'. "
+        f"{NOTHING_SENT}"
     )
     assert not respx_mock.calls
 
@@ -287,7 +308,7 @@ def test_list_codes_and_list_dimensions_refuse_a_dataset_that_names_no_segment(
 ) -> None:
     refusal = (
         f"domain_code={value!r} names no dataset: give the code of one, as list_domains lists "
-        f"them, e.g. 'QCL' or 'FS'. {NOTHING_SENT}"
+        f"them (over MCP, the tool faostat_list_domains), e.g. 'QCL' or 'FS'. {NOTHING_SENT}"
     )
     with pytest.raises(InvalidRequestError) as codes:
         list_codes(value, "area")
@@ -384,49 +405,44 @@ def test_list_codes_names_year3_where_fs_lacks_year(replay_fixture: ReplayFixtur
     assert "Did you mean year3, years3?" in str(raised.value)
 
 
-def test_list_codes_keeps_an_empty_500_of_a_listed_dimension_upstreams(
+def test_list_codes_raises_classifys_error_where_the_domains_and_the_structure_name_it(
     replay_fixture: ReplayFixture,
 ) -> None:
     """NOT RECORDED: the recorded empty HTTP 500 of an unknown dimension, served at QCL's
     ``countries``, which QCL's structure names, as FAOSTAT answers every refusal of a code
-    list alike (conventions §10, kind 3)."""
+    list alike (conventions §10, kind 3). Neither read names a closer refusal, so the error
+    is the code list's, as ``classify`` gave it."""
     codes = replay_fixture(
         CODES, "xxx_QCL_unknown_dimension_500", url=f"{BASE_URL}/en/codes/countries/QCL"
     )
     domains = replay_fixture(DOMAINS, "all")
     structure = replay_fixture(DIMENSIONS, "QCL")
-    with pytest.raises(UpstreamError) as raised:
+    with pytest.raises(NotFoundError) as raised:
         list_codes("QCL", "countries")
     assert (codes.call_count, domains.call_count, structure.call_count) == (1, 1, 1)
-    assert raised.value.status == 500
-    assert raised.value.body == ""
-    assert str(raised.value) == (
-        f"FAOSTAT answered GET /api/v1/en/codes/countries/QCL {EMPTY_500}, though its list "
-        "of domains, read next, lists the dataset QCL and the structure of QCL names "
-        "countries, so the error is FAOSTAT's."
-    )
+    expected = classified(f"{BASE_URL}/en/codes/countries/QCL")
+    assert type(raised.value) is type(expected)
+    assert str(raised.value) == str(expected)
 
 
-def test_list_codes_keeps_an_empty_500_of_the_structure_too_upstreams(
+def test_list_codes_raises_classifys_error_where_the_structure_is_refused_too(
     replay_fixture: ReplayFixture,
 ) -> None:
     """NOT RECORDED: the recorded empty HTTP 500s of an unknown dataset, served at QCL's code
     list and structure, as FAOSTAT answers every refusal of both alike (conventions §10,
-    kind 3)."""
+    kind 3). The structure's refusal names no dimension, so the error is the code list's,
+    as ``classify`` gave it."""
     replay_fixture(CODES, "area_XXX_unknown_domain_500", url=f"{BASE_URL}/en/codes/area/QCL")
     replay_fixture(DOMAINS, "all")
     structure = replay_fixture(
         DIMENSIONS, "XXX_unknown_domain_500", url=f"{BASE_URL}/en/dimensions/QCL"
     )
-    with pytest.raises(UpstreamError) as raised:
+    with pytest.raises(NotFoundError) as raised:
         list_codes("QCL", "area")
     assert structure.call_count == 1, "not tried again"
-    assert raised.value.status == 500
-    assert str(raised.value) == (
-        f"FAOSTAT answered GET /api/v1/en/codes/area/QCL and GET /api/v1/en/dimensions/QCL "
-        f"{EMPTY_500}, though its list of domains, read next, lists the dataset QCL, so the "
-        "error is FAOSTAT's."
-    )
+    expected = classified(f"{BASE_URL}/en/codes/area/QCL")
+    assert type(raised.value) is type(expected)
+    assert str(raised.value) == str(expected)
 
 
 @pytest.mark.parametrize("name", ["list_codes", "list_dimensions"])
@@ -440,6 +456,8 @@ async def test_the_description_states_the_most_a_refused_call_sends(name: str) -
     described = " ".join((tools[f"faostat_{name}"].description or "").split())
     most = {"list_codes": "twelve requests at most", "list_dimensions": "eight requests at most"}
     assert most[name] in described
+    assert "raises NotFoundError" in described
+    assert "UpstreamError" not in described, "the class classify gives the empty HTTP 500"
     assert "refuses with 401 or 403" in described
     assert len(described) < 1000
 
@@ -534,6 +552,31 @@ def test_lang_holds_the_values_of_the_openapi_document() -> None:
     assert "$ref: '#/components/schemas/lang'" in lang_parameter
 
 
+def fetched_on(file: str) -> str:
+    """The day the snapshot fetched ``file``, from its row of ``docs/upstream/FETCHED.md``."""
+    for line in FETCHED.read_text(encoding="utf-8").splitlines():
+        cells = [cell.strip() for cell in line.split("|")]
+        if len(cells) > 3 and cells[1] == file:
+            return cells[3][:10]
+    raise AssertionError(f"FETCHED.md has no row of {file}")
+
+
+@pytest.mark.anyio
+async def test_the_enums_give_their_documents_fetch_date_and_no_maintainers_file() -> None:
+    """An enum's docstring reaches the tool's input schema, so it names the upstream list its
+    values come from with its fetch date, and no file of the repository, which an agent cannot
+    open (conventions §8, sdk-core ADR-0031 decision 6): ``Lang`` and ``Section`` name
+    FAOSTAT's OpenAPI document on the day the snapshot fetched it."""
+    fetched = fetched_on("openapi/faostat_openapi.yaml")
+    for enum in (Lang, Section):
+        described = " ".join((enum.__doc__ or "").split())
+        assert f"FAOSTAT's OpenAPI document (fetched {fetched})" in described, enum.__name__
+        assert MAINTAINERS_FILE.findall(described) == [], enum.__name__
+    for tool in await server.list_tools():
+        text = json.dumps(tool.input_schema) + (tool.description or "")
+        assert MAINTAINERS_FILE.findall(text) == [], tool.name
+
+
 def test_full_adds_parameter_and_options_alone() -> None:
     """The condition of the replays of the ``_full`` structures at a request without ``full``:
     QCL's structure recorded with and without it differs by ``parameter`` and ``options``
@@ -554,6 +597,21 @@ def test_full_adds_parameter_and_options_alone() -> None:
     full = json.loads(recorded(DIMENSIONS, "QCL_full").response.body)["data"]
     assert full != plain
     assert without_full(full) == plain
+
+
+def test_the_scope_cites_the_issue_of_get_dimensions_three_parameters() -> None:
+    """A documented parameter that a caller cannot set stands while the README's Scope names it
+    with its public issue (conventions §2, sdk-core ADR-0060 decision 8): ``datasource``,
+    ``List1Codes`` to ``List9Codes`` and ``get_dimensions``'s three, ``full``, ``report_code``
+    and ``domain_code``, which https://github.com/xippios/sdk-faostat/issues/114 holds."""
+    text = README.read_text(encoding="utf-8")
+    scope = " ".join(text.split("\n## Scope\n", 1)[1].split("\n## ", 1)[0].split())
+    left_out = scope.split("These are left out: ", 1)[1]
+    *groups, three = left_out.split("three of `get_dimensions`'s")
+    assert groups, "the three stand last of what the Scope leaves out"
+    assert all(f"`{name}`" in three for name in ("full", "report_code", "domain_code"))
+    assert ISSUE.findall(three) == ["114"]
+    assert ISSUE.findall(" ".join(groups)) == ["72", "22"], "datasource, then List1Codes"
 
 
 def test_list_dimensions_answers_every_recorded_structure(

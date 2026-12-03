@@ -193,6 +193,9 @@ AMENDMENT = re.compile(r"amendment \d{4}-\d{2}-\d{2}")
 """An ADR's amendment cited by its date, which dates a record, not an observation."""
 RECORDED = re.compile(r"recorded[^.;]{0,60}?\d{4}-\d{2}-\d{2}", re.IGNORECASE)
 """A recording's date, a fixture's provenance, which dates the file and not what it holds."""
+FETCHED = re.compile(r"\(fetched \d{4}-\d{2}-\d{2}\)")
+"""A document's fetch date, the snapshot's provenance, which an enum's docstring gives for
+the list its values come from (conventions §8): it dates the copy, not what upstream did."""
 DATE = re.compile(r".{0,40}\d{4}-\d{2}-\d{2}.{0,20}")
 """A date in running text, with the words around it for the failure's message."""
 SIZE = re.compile(r".{0,40}\b\d[\d,.]* ?[KMG]B\b.{0,20}")
@@ -249,11 +252,12 @@ def test_no_dated_note_of_what_faostat_answered_stands_outside_observed_md(path:
     test (conventions §3), so the package's text points to the notes and dates none, the
     tests' comments and docstrings included. A date in a code span or a fenced example is a
     value as printed, an amendment's date cites a record, and a recording's date is its
-    fixture's provenance. A size of what upstream serves, which moves with each release, is
-    such a note too, while the family's bound of an answer is none.
+    fixture's provenance, as a document's fetch date is its copy's. A size of what upstream
+    serves, which moves with each release, is such a note too, while the family's bound of an
+    answer is none.
     """
     text = RECORDED.sub("", CODE_SPAN.sub("", prose(path)))
-    running = AMENDMENT.sub("", " ".join(text.split()))
+    running = FETCHED.sub("", AMENDMENT.sub("", " ".join(text.split())))
     assert DATE.findall(running) == []
     assert SIZE.findall(FAMILY_CAP.sub("", running)) == []
 

@@ -26,8 +26,10 @@ src/xippios/faostat/
                    get_data, which also holds get_data_no_records, the same request with
                    no_records=true, get_dimensions and get_groupsanddomains; and datasets_e,
                    the bulk downloads' catalogue on bulks-faostat.fao.org, named from its path
-  parse/bulk_csv.py  parse_bulk_csv, a bulk ZIP's normalized table read row by row, and
-                   parse_bulk_codes, the code lists beside it, each a generator
+  parse/bulk_csv.py  parse_bulk_csv, a bulk ZIP's normalized table read row by row, a
+                   generator, and the readers of the archive and its members
+  parse/bulk_codes.py  parse_bulk_codes, the code lists beside the table, the file kind
+                   bulk-codes, read row by row through bulk_csv's readers, a generator
   tasks.py         also the check of get_data's, get_series's and count_data's filters
                    against the dataset's structure and code lists, one rule in every
                    dataset; count_data, the rows of a query counted by no_records, after
@@ -43,12 +45,15 @@ tests/
                    datasets_e, download_dataset, get_code_list, get_data,
                    get_dimensions and get_groupsanddomains
   fixtures/files/bulk-csv/  MDDW's whole ZIP, RL's table cut to 20 rows, and TCLI's cut
-                   likewise beside its four code lists
+                   likewise beside its four code lists, the samples of the table
+  fixtures/files/bulk-codes/  copies of MDDW's and TCLI's ZIPs, byte for byte, the
+                   samples of the code lists, since one ZIP holds both file kinds
   test_api.py      the endpoint wrappers on their recordings: get_code_list,
                    get_dimensions and datasets_e
   test_client.py   the login and classify on the recorded exchanges
-  test_parse.py    parse_bulk_csv and parse_bulk_codes on the samples under
-                   tests/fixtures/files/bulk-csv/
+  test_parse.py    parse_bulk_csv and parse_bulk_codes, each on the samples of its file
+                   kind under tests/fixtures/files/, the copies against their originals,
+                   and one parser per module of parse/
   test_filters.py  get_data and get_series by any dimension's id in filters, null_values,
                    the rows of a French answer read by metadata.dsd, get_series on FS by
                    its year3 codes and its refusals, list_domains by section and lang, and

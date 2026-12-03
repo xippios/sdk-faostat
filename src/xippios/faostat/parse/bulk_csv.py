@@ -1,12 +1,13 @@
-"""A bulk dataset's ZIP: ``parse_bulk_csv`` reads its table, ``parse_bulk_codes`` its lists.
+"""A bulk dataset's normalized table, read row by row from its ZIP by ``parse_bulk_csv``.
 
-The file kind ``bulk-csv``: the ZIP ``download_dataset`` writes, one per dataset of the
-catalogue ``datasets_E.json``, whose ``FileLocation`` names it
-(``<Name>_E_All_Data_(Normalized).zip``). It holds the dataset's normalized table, the
-member ``<Name>_E_All_Data_(Normalized).csv``, beside small code lists
-(``<Name>_E_AreaCodes.csv``, ``_Elements.csv``, ``_Flags.csv``, ``_ItemCodes.csv``; MDDW's
-``_Indicators.csv`` and ``_Surveys.csv``), as ``docs/upstream/OBSERVED.md`` notes
-(``tests/fixtures/files/bulk-csv/``). The table is UTF-8 without a byte order mark,
+The file kind ``bulk-csv``: a dataset's normalized table, the member
+``<Name>_E_All_Data_(Normalized).csv`` of the ZIP ``download_dataset`` writes, one per dataset
+of the catalogue ``datasets_E.json``, whose ``FileLocation`` names it
+(``<Name>_E_All_Data_(Normalized).zip``). The ZIP holds two file kinds, the table and,
+beside it, small code lists (``<Name>_E_AreaCodes.csv``, ``_Elements.csv``, ``_Flags.csv``,
+``_ItemCodes.csv``; MDDW's ``_Indicators.csv`` and ``_Surveys.csv``), the file kind
+``bulk-codes``, as ``docs/upstream/OBSERVED.md`` notes (the samples of the table under
+``tests/fixtures/files/bulk-csv/``). The table is UTF-8 without a byte order mark,
 comma-separated, every cell quoted but an empty one, lines ending in CRLF, a header row
 and one row per value; its columns are the dataset's own. RL's, its first row cut short
 here where it runs past the line::
@@ -32,30 +33,13 @@ header is read apart first, from a second opening of the member, since ``decode_
 mappings keep one value of a column named twice. Neither the archive nor the table is
 ever held in memory whole, nor decompressed to disk.
 
-The code lists are the archive's other members that end in ``.csv``, each read in the
-archive's order and as the table is, its rows lazily and its header first. Those of MDDW and
-TCLI are UTF-8 without a byte order mark, comma-separated, lines ending in CRLF, a header row
-and one row per code, no cell quoted, as ``docs/upstream/OBSERVED.md`` notes. MDDW's
-``_Flags.csv`` and the first rows of TCLI's ``_AreaCodes.csv``::
+``parse/bulk_codes.py`` reads the code lists through this module's readers of the archive
+and its members, so that both refuse an archive in the same words.
 
-     Flag, Description
-    A,Official figure
-    E,Estimated value
-
-    Area Code,M49 Code,Area
-    2,'004,Afghanistan
-
-Where a list prints an outer space with a header, as before each of MDDW's, it is taken off, so
-that ``Flag`` or ``Survey Code`` has one name in the list and in the table. Nothing else of a
-header changes: the M49 and the CPC code keep the lists' own, ``M49 Code`` and ``CPC Code``,
-where the table prints ``Area Code (M49)`` and ``Item Code (CPC)``. Each row becomes a
-``models.BulkCode``, which keeps the member's name, and no list is joined to the table or to
-another list (sdk-core ADR-0020, decision 2).
-
-A member, the table or a list, that ``zipfile`` reads only with a password or in a compression
-it lacks (Deflate64, say) is refused with ``ValidationError`` naming it, as a damaged one is,
-where ``zipfile`` raises a bare ``RuntimeError`` or ``NotImplementedError``: neither parser asks
-for a password, and none of the samples is encrypted or so compressed.
+A member that ``zipfile`` reads only with a password or in a compression it lacks (Deflate64,
+say) is refused with ``ValidationError`` naming it, as a damaged one is, where ``zipfile``
+raises a bare ``RuntimeError`` or ``NotImplementedError``: the parser asks for no password,
+and none of the samples is encrypted or so compressed.
 """
 
 import csv
@@ -73,9 +57,9 @@ from xippios.core import ValidationError, parse
 from xippios.core.client import decode_csv
 
 from xippios.faostat._client import SOURCE
-from xippios.faostat.models import BulkCode, BulkRecord
+from xippios.faostat.models import BulkRecord
 
-__all__ = ["FILE_KIND", "LIST_SUFFIX", "MEMBER_SUFFIX", "parse_bulk_codes", "parse_bulk_csv"]
+__all__ = ["FILE_KIND", "MEMBER_SUFFIX", "parse_bulk_csv"]
 
 FILE_KIND = "bulk-csv"
 """The file kind, named in a parse error and in the samples' directory."""
@@ -83,9 +67,6 @@ FILE_KIND = "bulk-csv"
 MEMBER_SUFFIX = "_All_Data_(Normalized).csv"
 """How the normalized table's member name ends, e.g.
 ``Inputs_LandUse_E_All_Data_(Normalized).csv``."""
-
-LIST_SUFFIX = ".csv"
-"""How the name of each code list beside the table ends, e.g. ``..._E_Flags.csv``."""
 
 
 def _refuse(name: str, reason: str) -> ValidationError:
@@ -215,51 +196,3 @@ def parse_bulk_csv(path: str | os.PathLike[str]) -> Generator[BulkRecord, None, 
                 yield BulkRecord.model_validate(record)
             except pydantic.ValidationError:
                 yield parse(BulkRecord, record, source=SOURCE, endpoint=f"{FILE_KIND} line {line}")
-
-
-def parse_bulk_codes(path: str | os.PathLike[str]) -> Generator[BulkCode, None, None]:
-    """Read the code lists of a bulk dataset's ZIP, each row of each list one ``BulkCode``.
-
-    The lists are the members beside the normalized table that end in ``.csv``, which differ
-    by dataset, e.g. MDDW's ``..._Elements.csv``, ``..._Flags.csv``, ``..._Indicators.csv``
-    and ``..._Surveys.csv``. They give the meaning of the codes that ``parse_bulk_csv``'s
-    rows print: ``{code.flag: code.description for code in parse_bulk_codes(path) if
-    code.flag}`` holds the flags. Nothing is joined: a record is its list's row, with the
-    list's name in ``member``. A row is looked up by its code, since a list can print a name
-    otherwise than the table does, ``"China; mainland"`` for ``"China, mainland"``.
-
-    A generator, as ``parse_bulk_csv`` is: the lists are read in the archive's order as the
-    records are taken, and the archive is closed when the generator ends or is closed. The
-    archive is checked first, before any row, in the same words: a file that is not a ZIP, or
-    one without exactly one member named ``*_All_Data_(Normalized).csv``, is no bulk file and
-    is refused at the first ``next``. A list without a row yields nothing, and neither does
-    an archive without a list.
-
-    Args:
-        path: The ZIP, e.g. ``result.data.path`` of ``download_dataset``, or
-            ``"Inputs_LandUse_E_All_Data_(Normalized).zip"``.
-
-    Raises:
-        ValidationError: The file is not a whole ZIP file, holds no normalized table or
-            more than one, a list is encrypted or compressed by a method that ``zipfile``
-            lacks, a list's header names a column twice, a row has more or fewer values
-            than the header, as a comma in a cell that is not quoted makes it, or the text
-            is not UTF-8 or not CSV. Raised at the first ``next``, or at the row
-            where it is found; a damaged archive and text that is not UTF-8 are found as a
-            block is read, which can be before the rows ahead of them.
-    """
-    file = Path(path)
-    with _reading(file.name, file.name), zipfile.ZipFile(file) as archive:
-        table = _member(archive, file.name)
-        for member in archive.infolist():
-            name = member.filename
-            if member is table or not name.endswith(LIST_SUFFIX):
-                continue
-            with closing(_rows(archive, file.name, member, strip=True)) as rows:
-                for line, record in rows:
-                    yield parse(
-                        BulkCode,
-                        {**record, "member": name},
-                        source=SOURCE,
-                        endpoint=f"{FILE_KIND} {name} line {line}",
-                    )
