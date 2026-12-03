@@ -26,6 +26,7 @@ tasks return neither. The bulk downloads need none.
 
 ```python
 from xippios.faostat import (
+    count_data,
     get_data,
     get_series,
     list_codes,
@@ -46,6 +47,8 @@ wheat.meta.request  # {"lang": "en", "domain_code": "QCL", "area": "231", ...}
 
 series = get_series("QCL", area="231", item="15", element="2510", since=2015, until=2021)
 series.meta.request["year"], series.meta.request["since"]  # ("2015,2016,...,2021", 2015)
+counted = count_data("QCL", element="2510")  # every row of QCL's element 2510, counted first
+counted.data, counted.meta.total  # (1643610, 1643610): a whole number, meta.total the same
 
 january = get_data("PP", area="231", item="15", year=2020, filters={"month": "7001"})
 january.data[0].months_code, january.data[0].months  # ("7001", "January"): PP's month
@@ -76,8 +79,10 @@ in MDDW or `{"reporterarea": "231", "partnerarea": "110"}` in TM, and sends each
 id, the parameter FAOSTAT filters by; an id that `get_data` sends itself, such as `area` or
 `page_size`, is refused. At least one filter is needed: FAOSTAT refuses a query without
 one, and so does `get_data`, before sending, saying that nothing was sent. Without
-`page_size` every matching row comes in one answer; with `page_size` and `page_number`,
-one page. A whole year of TM, EA or FT takes FAOSTAT longer than its gateway waits, which
+`page_size` every matching row comes in one answer, which `count_data` counts first; with
+`page_size` and `page_number`, one page. `page_number` without `page_size`, and a
+`page_size` below 1, are refused before sending, since FAOSTAT answers `page_number` alone
+and `page_size=0` with every row. A whole year of TM, EA or FT takes FAOSTAT longer than its gateway waits, which
 answers HTTP 504, so name a country there. `null_values=True` adds the rows of which
 FAOSTAT holds nothing, without a unit, a value or flags. A query filters by the element
 codes of the domain's element list (2510, Production Quantity), and the rows print other
@@ -94,7 +99,8 @@ or ISO3 for QCL's areas, CPC or FAO for its items, and in a dataset without `are
 systems of its countries' dimensions, `reporterarea` and `partnerarea` in TM), checked
 against its structure before the data; the filter takes FAO's codes whatever the system. A call sends at most twelve
 requests: the structure, one list per filtered dimension, the data and the release date,
-the structure and the lists kept for a day. An unknown domain raises `NotFoundError`. `meta.vintage` is
+the structure and the lists kept for a day. An unknown domain raises `NotFoundError`, and
+an empty `domain_code`, `.` or `..` is refused before sending. `meta.vintage` is
 the domain's `date_update` from `list_domains` (`groupsanddomains`); `meta.published_at`
 stays `None`, since a date is no release time. Where that list cannot be read, the rows
 come all the same, with `meta.vintage` `None` and a note in `meta.notes` naming the error.
@@ -126,6 +132,20 @@ area, item, year ascending in the recorded answers, and a year the domain does n
 has no row. The codes are checked as `get_data` checks them, the years as a range, refused
 only where an answer without rows comes and the dataset's year list holds none of them, and
 `meta` is `get_data`'s, with `since` and `until` added to `meta.request`.
+
+`count_data(domain_code, *, area, item, element, year, filters, null_values)` counts the
+rows of a query before they are fetched: one `get_data` request with `no_records=true`, a
+parameter that the OpenAPI document names under `post_datasize` alone, which FAOSTAT
+answers with the number of rows that the query has. `data` is that number, a whole number
+though FAOSTAT prints a large one with a fraction part, and `meta.total` repeats it. It
+takes the filters of `get_data` and `null_values`, which decide the rows, and checks the
+codes as `get_data` does but in one point: the dataset's structure is read first in every
+call, kept for a day, since a count prints no column that would show a filter's dimension
+to be the dataset's, and FAOSTAT ignores a filter by a dimension that the dataset lacks.
+A count of 0 has each filter's list read, as an answer without rows has: a wrong code
+raises `InvalidRequestError` naming the closest codes, and right ones are named in
+`meta.names`. `meta.vintage` is the domain's `date_update`, as `get_data`'s is, and a call
+sends at most twelve requests.
 
 `list_domains(*, search, section, lang)` lists the domains and subgroups of
 `groupsanddomains`, each with its group and release dates; `search` keeps the rows whose
@@ -247,6 +267,7 @@ exactly tasks.__all__, and tasks_write.__all__ where the package has write tasks
 | --- | --- | --- | --- |
 | `get_data` (`GET /{lang}/data/{domain_code}`), the codes checked by `get_dimensions` and `getCodeList`, the release date from `get_groupsanddomains` | `get_data(domain_code, area, item, element, year, filters, area_cs, item_cs, null_values, page_size, page_number, lang)`, a domain's rows by any of its dimensions | `faostat_get_data` | alpha |
 | `get_data` with a `year` list, or FS's `year3` codes from `getCodeList`, after `get_dimensions`; the codes checked as `get_data` checks them; the release date from `get_groupsanddomains` | `get_series(domain_code, area, item, element, filters, since, until, lang)`, one domain's series over a year range | `faostat_get_series` | alpha |
+| `get_data` with `no_records=true`, a parameter the OpenAPI document names under `post_datasize`, after `get_dimensions`; the codes checked as `get_data` checks them; the release date from `get_groupsanddomains` | `count_data(domain_code, area, item, element, year, filters, null_values)`, the number of rows a query has, before they are fetched | `faostat_count_data` | alpha |
 | `get_groupsanddomains` (`GET /{lang}/groupsanddomains`) | `list_domains(search, section, lang)`, the domains and subgroups with their groups and release dates | `faostat_list_domains` | alpha |
 | `get_dimensions` (`GET /{lang}/dimensions/{domain_code}`) | `list_dimensions(domain_code, lang)`, a dataset's dimensions and their parts | `faostat_list_dimensions` | alpha |
 | `getCodeList` (`GET /{lang}/codes/{dimension_id}/{domain_code}`), any dataset's dimension or part | `list_codes(domain_code, dimension_id, search, show_lists, lang)`, the codes of one dimension | `faostat_list_codes` | alpha |
@@ -271,7 +292,9 @@ updates, `get_updates`; the four definitions, `get_definitions_domain`,
 `get_definitions_domain_by_type`, `get_definitions_types` and `get_definitions_by_type`;
 and `get_metadata`. Five of them are wrapped today, the login, the data, the groups and
 domains, the code list and the structure, `get_dimensions`, as the status table above
-names them. Eight are left out: `post_rankings`, `post_reportdata` and
+names them; the count that `post_datasize` stands for is `count_data`'s, sent as
+`get_data` with `no_records`, which the document names under `post_datasize` alone, so
+`post_datasize` itself is not sent. Eight are left out: `post_rankings`, `post_reportdata` and
 `post_reportheaders`, since they are FAOSTAT's computed rankings and report tables of the
 data, and
 `get_search`, `get_suggestions`, `get_documents`, `get_metadata_print` and `get_ping`,

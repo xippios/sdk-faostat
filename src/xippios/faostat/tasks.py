@@ -13,7 +13,10 @@ refused. It sends the language given, ``null_values`` as given, false by default
 output options the portal sends, fixed (``OUTPUT_OPTIONS``: ``show_codes``, ``show_unit``,
 ``show_flags`` and ``show_notes`` true, ``output_type`` objects; not in the OpenAPI
 document, as ``docs/upstream/OBSERVED.md`` notes), and ``page_size`` and ``page_number``
-only when given: the default is one request for every row the query matches. In French or
+only when given: the default is one request for every row the query matches. ``page_number``
+without ``page_size``, and a ``page_size`` below 1, are refused before any request, since
+FAOSTAT answers ``page_number`` alone and ``page_size=0`` with every row, as if unpaged
+(https://github.com/xippios/sdk-faostat/issues/24). In French or
 Spanish the rows' headers are translated too, so ``models.DataResponse`` reads them by
 their columns' descriptions in ``metadata.dsd``, and a row has the same fields in each
 language. Release metadata: the data answer carries no
@@ -82,10 +85,32 @@ no year is refused, after an answer without rows. Its ``meta`` is ``get_data``'s
 given. One data request, so no ceiling in conventions §4's sense; the rows keep upstream's
 order, area, item, year ascending in every recorded answer.
 
+``count_data`` sends ``get_data``'s request with ``no_records=true``
+(``api.get_data.get_data_no_records``), which FAOSTAT answers with one row, the number of
+rows that the query has, printed with a fraction part when it is large
+(``docs/upstream/OBSERVED.md``); the task returns it as a whole number in ``data`` and
+repeats it in ``meta.total``, upstream's count of the whole query (sdk-core ADR-0034;
+https://github.com/xippios/sdk-faostat/issues/24). It takes ``get_data``'s filters and
+``null_values``, which decide the rows, and not ``area_cs``, ``item_cs``, the paging or
+``lang``, which choose the codes printed, a page and the labels; it sends the output
+options that ``get_data`` sends, in English. Its codes are checked by ``get_data``'s rule,
+but the structure is read before the count in every call: the count prints no
+``metadata.dsd``, so no column shows that a filter's dimension is the dataset's, and
+FAOSTAT ignores a filter by a dimension that the dataset lacks, so its count would count rows
+that the filter does not hold. A count of 0 is checked as ``get_data``'s answer without rows
+is, each filter's list read, a wrong code refused and right ones named in ``meta.names``.
+Its ``meta`` is ``get_data``'s, the domain's release date in ``meta.vintage`` and
+``no_records`` in ``meta.request``, and a call sends at most twelve requests, as
+``get_data``'s does.
+
 Every task takes the domain by FAOSTAT's name for it, ``domain_code``, positional,
 ``list_codes`` the dimension after it by ``getCodeList``'s ``dimension_id``, and
 ``download_dataset`` the catalogue's ``dataset_code``; every other argument is keyword-only
-(conventions §2). Every refusal before a request says that nothing was sent (conventions §5).
+(conventions §2). The tasks that send ``domain_code`` in a path, ``get_data``,
+``get_series``, ``count_data``, ``list_dimensions`` and ``list_codes``, refuse an empty
+text, ``.`` and ``..`` before any request, since the request would ask for another path
+than the operation's (https://github.com/xippios/sdk-faostat/issues/108). Every refusal
+before a request says that nothing was sent (conventions §5).
 
 ``list_domains`` answers from ``get_groupsanddomains``, every domain and subgroup with its
 group and release dates, in the language given, filtered by ``search`` in Python
@@ -185,6 +210,7 @@ NOTHING_SENT: Final = "Nothing was sent."
 """The sentence of every refusal before a request, after its first (conventions §5)."""
 
 __all__ = [
+    "count_data",
     "download_dataset",
     "get_data",
     "get_series",
@@ -340,9 +366,16 @@ OWN_ARGUMENTS: Final = (
 PATH_ARGUMENTS: Final = ("domain_code", "lang")
 """The arguments of ``get_data`` that it sends in the path, ``/<lang>/data/<domain_code>``."""
 
-SENT_ITSELF: frozenset[str] = frozenset({*OWN_ARGUMENTS, *PATH_ARGUMENTS, *OUTPUT_OPTIONS})
+COUNT_OPTION: Final = "no_records"
+"""The option that ``count_data`` sends ``true`` to ``get_data``'s endpoint, for the number of
+rows that the query has in place of the rows (``docs/upstream/OBSERVED.md``)."""
+
+SENT_ITSELF: frozenset[str] = frozenset(
+    {*OWN_ARGUMENTS, *PATH_ARGUMENTS, *OUTPUT_OPTIONS, COUNT_OPTION}
+)
 """The parameters ``get_data`` sends itself, which no id of ``filters`` may name, in any case:
-the dimension's filter would stand beside the argument's, or name an option."""
+the dimension's filter would stand beside the argument's, or name an option, ``count_data``'s
+``no_records`` among them."""
 
 SERIES_YEARS: Final = ("year", "year3")
 """The dimensions ``get_series`` fills from ``since`` and ``until``, the first that the
@@ -409,7 +442,8 @@ def _filters(filters: Mapping[str, Codes | None] | None) -> dict[str, str]:
 
     Raises:
         InvalidRequestError: An id is empty or names a parameter that ``get_data`` sends
-            itself (``SENT_ITSELF``), or its codes are none or a text with commas.
+            itself, or ``count_data`` its ``no_records`` (``SENT_ITSELF``), or its codes are
+            none or a text with commas.
     """
     sent: dict[str, str] = {}
     for dimension, codes in (filters or {}).items():
@@ -421,11 +455,18 @@ def _filters(filters: Mapping[str, Codes | None] | None) -> dict[str, str]:
             )
         own = dimension.lower()
         if own in SENT_ITSELF:
-            argument = (
-                f", by its argument {own}" if own in {*OWN_ARGUMENTS, *PATH_ARGUMENTS} else ""
-            )
+            if own == COUNT_OPTION:
+                sender = (
+                    f"count_data sends {dimension} itself, and in get_data it would ask for a "
+                    "count in place of the rows"
+                )
+            else:
+                argument = (
+                    f", by its argument {own}" if own in {*OWN_ARGUMENTS, *PATH_ARGUMENTS} else ""
+                )
+                sender = f"get_data sends {dimension} itself{argument}"
             raise InvalidRequestError(
-                f"filters[{dimension!r}]: get_data sends {dimension} itself{argument}, so "
+                f"filters[{dimension!r}]: {sender}, so "
                 "filters cannot; filters takes the ids of the other dimensions, as "
                 f"list_dimensions lists them (over MCP, the tool "
                 f"{tool_name(SOURCE, 'list_dimensions')}). {NOTHING_SENT}",
@@ -773,6 +814,123 @@ def _checked(
     return given, others
 
 
+def _wanted(given: Mapping[str, str | None], others: Mapping[str, str]) -> dict[str, list[str]]:
+    """Each filter's codes by its dimension, the four filters' and those of ``filters``.
+
+    Each split from its comma list, since ``_joined`` refuses a code with a comma.
+    """
+    return {
+        name: codes.split(",")
+        for name, codes in [*given.items(), *others.items()]
+        if codes is not None
+    }
+
+
+def _chosen(systems: Mapping[str, str | None]) -> dict[str, tuple[str, str]]:
+    """Each coding system given, by each dimension it serves: ``{"area": ("area_cs", "M49")}``.
+
+    ``area_cs`` serves the countries' dimensions too, as ``CODING_SYSTEMS`` names them.
+    """
+    return {
+        dimension: (argument, value)
+        for argument, value in systems.items()
+        if value is not None
+        for dimension in CODING_SYSTEMS[argument]
+    }
+
+
+async def _check_first(
+    lookup: _Lookup,
+    wanted: Mapping[str, Sequence[str]],
+    systems: Mapping[str, str | None],
+    *,
+    ranged: str | None = None,
+    structure: bool = False,
+) -> None:
+    """The checks before the data, where ``structure``, several codes or a system ask for them.
+
+    The structure is read, every filter's dimension and each system checked against it, and
+    the list of each filter of several codes read and its codes checked. ``ranged`` names the
+    dimension whose codes ``get_series`` made of its years, which no list checks here.
+
+    Raises:
+        InvalidRequestError: A dimension or a coding system that the dataset lacks, or a
+            code that its list lacks.
+        NotFoundError: FAOSTAT has no such dataset.
+    """
+    domain_code = lookup.domain_code
+    several = [name for name, codes in wanted.items() if len(codes) > 1 and name != ranged]
+    chosen = _chosen(systems)
+    if not (structure or several or chosen):
+        return
+    dimensions = await lookup.structure()
+    _check_dimensions(domain_code, wanted, dimensions, STRUCTURE_ASKED)
+    _check_systems(domain_code, dimensions, systems)
+    for name in several:
+        listed = await lookup.codes(name)
+        _check_codes(domain_code, name, wanted[name], listed, LIST_ASKED, system=chosen.get(name))
+
+
+async def _names_of_none(
+    lookup: _Lookup,
+    wanted: Mapping[str, Sequence[str]],
+    systems: Mapping[str, str | None],
+    empty: str,
+    *,
+    ranged: str | None = None,
+) -> dict[str, dict[str, str]]:
+    """Each filter's codes checked and named after an answer without rows or a count of none.
+
+    Each filter's list is read, and each code named by its label, for ``meta.names``.
+    ``empty`` says what FAOSTAT answered, for a refusal to name. The years of ``ranged`` are
+    refused only where the list holds none of them.
+
+    Raises:
+        InvalidRequestError: A code that its list lacks.
+    """
+    chosen = _chosen(systems)
+    names: dict[str, dict[str, str]] = {}
+    for name, codes in wanted.items():
+        listed = await lookup.codes(name)
+        if name == ranged:
+            _check_range(lookup.domain_code, name, codes, listed, empty)
+        else:
+            _check_codes(lookup.domain_code, name, codes, listed, empty, system=chosen.get(name))
+        names[name] = {code: listed[code] for code in codes if code in listed}
+    return names
+
+
+async def _data_meta(
+    lookup: _Lookup,
+    retrieved_at: datetime,
+    request: dict[str, Any],
+    names: dict[str, dict[str, str]],
+    *,
+    total: int | None = None,
+) -> ResultMeta:
+    """The ``meta`` of an answer of ``get_data``'s endpoint, its rows or its count.
+
+    The release date is read here, after the answer, so its failure loses no answer.
+    ``retrieved_at`` is the oldest of the answer's reads: its own, the release date's and,
+    where they name its codes, the lists' (conventions §4).
+    """
+    released = await _release_date(lookup.domain_code)
+    reads = [retrieved_at, released.retrieved_at]
+    if names:
+        reads += [listed.meta.retrieved_at for listed in lookup.lists.values()]
+    return ResultMeta(
+        source=SOURCE,
+        endpoint=api.get_data.ENDPOINT,
+        retrieved_at=min(read for read in reads if read is not None),
+        published_at=None,
+        vintage=released.vintage,
+        request=request,
+        total=total,
+        names=names,
+        notes=released.notes,
+    )
+
+
 async def _get_data(
     domain_code: str,
     *,
@@ -803,29 +961,10 @@ async def _get_data(
             code that its list lacks.
         NotFoundError: FAOSTAT has no such dataset.
     """
-    wanted = {
-        name: codes.split(",")
-        for name, codes in [*given.items(), *others.items()]
-        if codes is not None
-    }
+    wanted = _wanted(given, others)
     systems = {"area_cs": area_cs, "item_cs": item_cs}
-    chosen = {
-        dimension: (argument, value)
-        for argument, value in systems.items()
-        if value is not None
-        for dimension in CODING_SYSTEMS[argument]
-    }
     lookup = _Lookup(domain_code, language)
-    several = [name for name, codes in wanted.items() if len(codes) > 1 and name != ranged]
-    if several or area_cs is not None or item_cs is not None:
-        dimensions = await lookup.structure()
-        _check_dimensions(domain_code, wanted, dimensions, STRUCTURE_ASKED)
-        _check_systems(domain_code, dimensions, systems)
-        for name in several:
-            listed = await lookup.codes(name)
-            _check_codes(
-                domain_code, name, wanted[name], listed, LIST_ASKED, system=chosen.get(name)
-            )
+    await _check_first(lookup, wanted, systems, ranged=ranged)
     sent: dict[str, Any] = {
         **given,
         "area_cs": area_cs,
@@ -852,35 +991,42 @@ async def _get_data(
             f"FAOSTAT answered {asked} with no rows, as it answers a code it does not know, "
             "and the list was read next."
         )
-        for name, codes in wanted.items():
-            listed = await lookup.codes(name)
-            if name == ranged:
-                _check_range(domain_code, name, codes, listed, empty)
-            else:
-                _check_codes(domain_code, name, codes, listed, empty, system=chosen.get(name))
-            names[name] = {code: listed[code] for code in codes if code in listed}
-    released = await _release_date(domain_code)
-    reads = [answer.retrieved_at, released.retrieved_at]
-    if names:
-        reads += [listed.meta.retrieved_at for listed in lookup.lists.values()]
-    meta = ResultMeta(
-        source=SOURCE,
-        endpoint=api.get_data.ENDPOINT,
-        retrieved_at=min(read for read in reads if read is not None),
-        published_at=None,
-        vintage=released.vintage,
-        request={
-            "lang": language.value,
-            "domain_code": domain_code,
-            **given,
-            "filters": dict(others) or None,
-            **{name: value for name, value in sent.items() if name not in given},
-        },
-        total=None,
-        names=names,
-        notes=released.notes,
-    )
+        names = await _names_of_none(lookup, wanted, systems, empty, ranged=ranged)
+    request = {
+        "lang": language.value,
+        "domain_code": domain_code,
+        **given,
+        "filters": dict(others) or None,
+        **{name: value for name, value in sent.items() if name not in given},
+    }
+    meta = await _data_meta(lookup, answer.retrieved_at, request, names)
     return Result(data=answer.payload.data, meta=meta)
+
+
+def _check_paging(page_size: int | None, page_number: int | None) -> None:
+    """Refuse a paging that names no page, before any request.
+
+    FAOSTAT answers ``page_number`` without ``page_size``, and ``page_size=0``, with every row
+    of the query, as if neither were sent (``docs/upstream/OBSERVED.md``), so the call would
+    not get the page it names (https://github.com/xippios/sdk-faostat/issues/24).
+
+    Raises:
+        InvalidRequestError: ``page_size`` is below 1, or ``page_number`` comes without it.
+    """
+    if page_size is not None and page_size < 1:
+        raise InvalidRequestError(
+            f"page_size={page_size} holds no row: a page holds one row or more, so give "
+            "page_size from 1, or leave page_size and page_number out for every row. "
+            f"{NOTHING_SENT}",
+            source=SOURCE,
+        )
+    if page_number is not None and page_size is None:
+        raise InvalidRequestError(
+            f"page_number={page_number} pages nothing without page_size, the rows per page: "
+            f"give both, page_size=100 and page_number={page_number} say, or neither, for "
+            f"every row. {NOTHING_SENT}",
+            source=SOURCE,
+        )
 
 
 async def get_data_async(
@@ -917,7 +1063,8 @@ async def get_data_async(
         domain_code: The domain's code, as ``list_domains`` lists it, e.g. ``"QCL"`` (Crops
             and livestock products), ``"TCL"`` (trade in crops and livestock products),
             ``"FBS"`` (Food Balances, 2010-), ``"PP"`` (Producer Prices) or ``"RL"``
-            (Land Use); one FAOSTAT does not have raises ``NotFoundError``.
+            (Land Use); one FAOSTAT does not have raises ``NotFoundError``, and an empty
+            text, ``"."`` or ``".."`` is refused before sending.
         area: One area code or several, FAO's whatever ``area_cs`` says, as
             ``list_codes(domain_code, "area")`` lists them, e.g. ``"231"`` (United States
             of America) or ``["231", "79"]``.
@@ -962,14 +1109,18 @@ async def get_data_async(
             unit, a value or flags; ``False``, the default, leaves them out. A row whose
             value is missing comes either way, flagged ``O``, its ``value`` ``None``.
         page_size: Rows per page, e.g. ``100``; with ``page_number``, one page of the
-            answer. ``None`` returns every row.
+            answer. ``None`` returns every row, and ``count_data`` counts them first. One
+            below 1 is refused before sending, since FAOSTAT answers ``0`` with every row.
         page_number: The page to return, from 1, e.g. ``2`` (rows 101 to 200 with
-            ``page_size=100``).
+            ``page_size=100``); without ``page_size`` it is refused before sending, since
+            FAOSTAT answers it alone with every row.
         lang: Language of the labels and the headers: ``"en"`` (the default), ``"fr"`` or
             ``"es"``. The rows are read by their columns' descriptions, so a row has the
             same fields in each.
     """
+    _check_dataset(domain_code)
     language = _member(Lang, lang, "lang")
+    _check_paging(page_size, page_number)
     given, others = _checked(
         domain_code, area=area, item=item, element=element, year=year, filters=filters
     )
@@ -1096,7 +1247,8 @@ async def get_series_async(
     Args:
         domain_code: The domain's code, as ``list_domains`` lists it, e.g. ``"QCL"`` (Crops
             and livestock products), ``"PP"`` (Producer Prices) or ``"FS"`` (Suite of Food
-            Security Indicators); one FAOSTAT does not have raises ``NotFoundError``.
+            Security Indicators); one FAOSTAT does not have raises ``NotFoundError``, and an
+            empty text, ``"."`` or ``".."`` is refused before sending.
         area: The area's code, FAO's, as ``list_codes(domain_code, "area")`` lists it,
             e.g. ``"231"`` (United States of America), or several, ``["231", "79"]``;
             ``None`` where the dataset has no area or every area is wanted.
@@ -1117,6 +1269,7 @@ async def get_series_async(
         lang: Language of the labels and the headers: ``"en"`` (the default), ``"fr"`` or
             ``"es"``.
     """
+    _check_dataset(domain_code)
     years = _series_years(since, until)
     for dimension in filters or {}:
         if dimension.lower() in SERIES_ARGUMENTS:
@@ -1148,6 +1301,85 @@ async def get_series_async(
 
 
 get_series = sync(get_series_async)
+
+
+async def count_data_async(
+    domain_code: str,
+    *,
+    area: Codes | None = None,
+    item: Codes | None = None,
+    element: Codes | None = None,
+    year: Codes | None = None,
+    filters: Mapping[str, Codes | None] | None = None,
+    null_values: bool = False,
+) -> Result[int]:
+    """Count the rows of a FAOSTAT query before fetching them, filtered as get_data filters.
+
+    One get_data request with no_records=true, which FAOSTAT answers with the number of rows
+    the query has: data is that whole number, and meta.total repeats it. It takes get_data's
+    filters and null_values, which decide the rows, and refuses before any request where
+    get_data does. The dataset's structure is read first, kept for a day, since a count
+    prints no column to prove a filter's dimension; a filter of several codes is checked
+    against its list before the count, and a count of 0 has each filter's list read: a
+    wrong code, year or dimension raises InvalidRequestError naming the closest, else
+    meta.names names each code. meta.vintage is the domain's last update. A call sends at
+    most twelve requests (structure, code lists, count, release date), each tried up to
+    four times, a login where the process holds no token, and a login and the request
+    again where FAOSTAT refuses with 401 or 403.
+
+    Args:
+        domain_code: The domain's code, as ``list_domains`` lists it, e.g. ``"QCL"`` (Crops
+            and livestock products) or ``"FS"`` (Suite of Food Security Indicators); one
+            FAOSTAT does not have raises ``NotFoundError``, and an empty text, ``"."`` or
+            ``".."`` is refused before sending.
+        area: One area code or several, FAO's, as ``list_codes(domain_code, "area")``
+            lists them, e.g. ``"231"`` (United States of America) or ``["231", "79"]``.
+        item: One item code or several, as ``list_codes(domain_code, "item")`` lists them,
+            e.g. ``"15"`` (Wheat).
+        element: One element code or several, the filter codes that
+            ``list_codes(domain_code, "element")`` lists, e.g. ``"2510"`` (Production
+            Quantity in QCL); ``5510``, the code its rows print, is refused naming ``2510``.
+        year: One year or several, each one that ``list_codes(domain_code, "year")`` lists,
+            e.g. ``2020`` or ``[2015, 2016, 2017]``.
+        filters: Any other dimension's codes by its id, as ``get_data`` takes them, e.g.
+            ``{"month": "7001"}`` for PP; an id that the dataset's structure lacks is
+            refused before the count, and one that ``get_data`` sends itself (``area``,
+            ``page_size``, ``no_records``) before sending.
+        null_values: ``True`` counts the rows of which FAOSTAT holds nothing too, as
+            ``get_data`` with ``null_values=True`` returns them; ``False``, the default,
+            leaves them out.
+    """
+    _check_dataset(domain_code)
+    given, others = _checked(
+        domain_code, area=area, item=item, element=element, year=year, filters=filters
+    )
+    wanted = _wanted(given, others)
+    lookup = _Lookup(domain_code, Lang.EN)
+    await _check_first(lookup, wanted, {}, structure=True)
+    sent: dict[str, Any] = {**given, **OUTPUT_OPTIONS, "null_values": null_values}
+    answer = await api.get_data.get_data_no_records(LANG, domain_code, filters=others, **sent)
+    count = answer.payload.data[0].no_records
+    names: dict[str, dict[str, str]] = {}
+    if count == 0:
+        asked = _sent(api.get_data.data_path(LANG, domain_code))
+        empty = (
+            f"FAOSTAT counted no rows for {asked}, as a code it does not know has none, and "
+            "the list was read next."
+        )
+        names = await _names_of_none(lookup, wanted, {}, empty)
+    request = {
+        "lang": LANG,
+        "domain_code": domain_code,
+        **given,
+        "filters": dict(others) or None,
+        **{name: value for name, value in sent.items() if name not in given},
+        COUNT_OPTION: True,
+    }
+    meta = await _data_meta(lookup, answer.retrieved_at, request, names, total=count)
+    return Result(data=count, meta=meta)
+
+
+count_data = sync(count_data_async)
 
 
 async def list_domains_async(

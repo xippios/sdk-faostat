@@ -4,21 +4,23 @@
 
 They need the FAO account: ``FAOSTAT_USERNAME`` and ``FAOSTAT_PASSWORD`` in the
 environment (``live.yml`` passes the org secrets to its ``pytest -m live`` step only).
-Four tests come first, so that they run first: ``get_series`` on FS by the codes of its
+Five tests come first, so that they run first: ``get_series`` on FS by the codes of its
 ``year3`` list, Afghanistan's (area 2) item 21010 for the middle year 2001, which sends FS's
 structure, its ``year3`` list and the data, three requests, the structure and the list kept
 for a day for the tests that read them later; ``get_data`` on PP by its ``month`` in
 French, January's wheat price in the United States of America in 2020, one request;
 ``list_domains`` with ``section=compare``, one request; and ``get_data`` on FS with two
 element codes, the second the code that FS's rows print, refused after FS's element list,
-one request, the structure read from the cache, and no data request.
+one request, the structure read from the cache, and no data request; and ``count_data`` on
+QCL, the United States' wheat production in every year, which reads QCL's structure, kept
+for ``get_series``'s test, and sends the count, two requests, one of them new to the run.
 ``get_data`` has one per domain whose tables the package ships (``params.DOMAINS``): QCL,
 TCL, FBS, PP and RL, each on the smallest slice with codes every one of them has, the
 United States of America (area 231) in 2020, cut to its first five rows with
 ``page_size=5`` and ``page_number=1``. ``get_series`` has one, on the replay tests'
 slice: wheat production in the United States of America, 2015 to 2021, QCL's
-``area`` 231, ``item`` 15 and ``element`` 2510, which reads QCL's structure first, two
-requests. ``list_domains`` has one, and the three
+``area`` 231, ``item`` 15 and ``element`` 2510, which reads QCL's structure first, from
+the cache that the count filled, one request. ``list_domains`` has one, and the three
 code-list tasks one each per domain, answered from the packaged tables without a request.
 ``list_dimensions`` has one, FS's structure, and ``list_codes`` one, FS's ``year3`` codes,
 which the client's cache keeps for a day from the first test. The other look-ups
@@ -179,6 +181,20 @@ async def test_get_data_refuses_a_wrong_element_of_a_dataset_without_a_table() -
     assert message.startswith("'6121' is not a code of FS's element list. Did you mean ")
     assert 'list_codes("FS", "element")' in message
     assert not isinstance(raised.value, UnknownCode)
+
+
+async def test_count_data() -> None:
+    """Wheat production in the United States of America in every year QCL holds, counted by
+    ``no_records``: a whole number, which ``meta.total`` repeats, after QCL's structure."""
+    result = await tasks.count_data_async("QCL", area="231", item="15", element="2510")
+    assert type(result.data) is int
+    assert result.data > 0, "QCL holds years of the United States' wheat"
+    assert result.meta.total == result.data
+    assert result.meta.endpoint == "get_data"
+    assert result.meta.request["no_records"] is True
+    assert result.meta.vintage is not None
+    assert DATE.fullmatch(result.meta.vintage)
+    assert result.meta.names == {}
 
 
 @pytest.mark.parametrize("domain", DOMAINS)

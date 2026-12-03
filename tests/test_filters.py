@@ -173,6 +173,23 @@ def test_get_data_refuses_a_filter_that_get_data_sends_itself(
     assert not respx_mock.calls, "nothing sent, not even the login"
 
 
+def test_get_data_refuses_the_filter_no_records_naming_count_data(
+    respx_mock: respx.MockRouter,
+) -> None:
+    """``count_data`` sends ``no_records`` itself, and in ``get_data`` it would ask for a count
+    in place of the rows."""
+    with pytest.raises(InvalidRequestError) as raised:
+        get_data("QCL", item="15", filters={"no_records": "true"})
+    message = str(raised.value)
+    assert message.startswith(
+        "filters['no_records']: count_data sends no_records itself, and in get_data it would "
+        "ask for a count in place of the rows, so filters cannot"
+    ), message
+    assert "list_dimensions" in message
+    assert message.endswith(NOTHING_SENT)
+    assert not respx_mock.calls, "nothing sent, not even the login"
+
+
 def test_get_data_names_the_argument_of_a_filter_it_takes_as_its_own(
     respx_mock: respx.MockRouter,
 ) -> None:

@@ -8,7 +8,10 @@ where its schemas match the answers, and from the recorded answers where they do
 schemas). ``Auth`` and ``AuthenticationResult`` are ``auth_login``'s answer, the
 document's ``Auth`` schema; ``DataResponse`` with ``DataMetadata``, ``DsdColumn`` and
 ``DataRecord`` is ``get_data``'s, the document's ``DataResponse`` schema as the recorded
-answers spell it (``docs/upstream/samples/data_QCL_231_2510_15_2015-2021.json``);
+answers spell it (``docs/upstream/samples/data_QCL_231_2510_15_2015-2021.json``), and
+``NoRecordsResponse`` with ``NoRecords`` its answer to ``no_records=true``, a parameter
+that the document names under ``post_datasize`` alone, whose schema there is not the
+answer's (``tests/fixtures/get_data/QCL_2510_no_records.json``);
 ``GroupsAndDomainsResponse`` with ``Metadata`` and ``Domain`` is
 ``get_groupsanddomains``'s, the document's ``GroupsAndDomainsResponse`` and
 ``DomainMetadata`` schemas (``docs/upstream/samples/groupsanddomains.json``);
@@ -58,6 +61,8 @@ __all__ = [
     "GroupsAndDomainsResponse",
     "Lang",
     "Metadata",
+    "NoRecords",
+    "NoRecordsResponse",
     "Section",
     "Subdimension",
 ]
@@ -383,6 +388,33 @@ class DataResponse(UpstreamModel):
             for row in rows
         ]
         return {**data, "data": read}
+
+
+class NoRecords(UpstreamModel):
+    """The one row of ``get_data``'s answer to ``no_records=true``: ``{"NoRecords": 7}``.
+
+    Attributes:
+        no_records: The number of rows that the query has, e.g. ``7``. FAOSTAT prints a large
+            count with a fraction part, ``1643610.0``, which reads as the whole number it is;
+            a count whose fraction is not zero does not parse (``docs/upstream/OBSERVED.md``).
+    """
+
+    no_records: int = Field(validation_alias="NoRecords")
+
+
+class NoRecordsResponse(UpstreamModel):
+    """``get_data``'s answer to ``no_records=true``: its metadata and one row, the count.
+
+    The metadata carries no ``dsd``, since the answer prints no column of the data
+    (``tests/fixtures/get_data/QCL_231_2510_15_no_records.json``).
+
+    Attributes:
+        metadata: Processing time, datasource and output type.
+        data: The one row, the count; an answer with none or several does not parse.
+    """
+
+    metadata: Metadata
+    data: list[NoRecords] = Field(min_length=1, max_length=1)
 
 
 class Domain(UpstreamModel):
