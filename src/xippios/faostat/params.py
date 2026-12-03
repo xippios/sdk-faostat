@@ -12,8 +12,9 @@ written by hand (https://github.com/xippios/sdk-faostat/pull/4). A file is named
 filter that takes its codes (``"element"``), its ``endpoint`` ``getCodeList``, and its
 records ``models.CodeItem``'s fields under upstream's names, in upstream's order
 (sdk-core ADR-0041). ``list_areas``, ``list_elements`` and ``list_items`` answer from
-them, and ``get_data`` checks the codes of a packaged domain against them before it
-sends, by core's ``check`` on each table's declaration, ``table(name)``.
+them, and core's nightly comparison reads each table's declaration, ``table(name)``;
+``get_data`` checks a call's codes against the dataset's own lists instead, in any dataset,
+as the docstring of ``tasks.py`` says.
 
 The element tables hold the codes a query filters by, which the data rows do not print:
 ``docs/upstream/OBSERVED.md`` notes the two element code systems, and nothing is

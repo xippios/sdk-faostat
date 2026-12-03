@@ -89,9 +89,10 @@ answer without rows has the list of each filter read. A wrong code, or a year or
 dimension that the dataset lacks, raises `InvalidRequestError`, naming the closest codes
 and `list_codes`; where every code is right, the answer without rows comes with each
 code's name in `meta.names`. `area_cs` and `item_cs` choose the coding system in which the
-rows print the area and item codes, one that the dataset's dimension names (M49, FAO, ISO2
-or ISO3 for QCL's areas, CPC or FAO for its items), checked against its structure before
-the data; the filter takes FAO's codes whatever the system. A call sends at most twelve
+rows print the area and item codes, one that the dataset's dimensions name (M49, FAO, ISO2
+or ISO3 for QCL's areas, CPC or FAO for its items, and in a dataset without `area` the
+systems of its countries' dimensions, `reporterarea` and `partnerarea` in TM), checked
+against its structure before the data; the filter takes FAO's codes whatever the system. A call sends at most twelve
 requests: the structure, one list per filtered dimension, the data and the release date,
 the structure and the lists kept for a day. An unknown domain raises `NotFoundError`. `meta.vintage` is
 the domain's `date_update` from `list_domains` (`groupsanddomains`); `meta.published_at`

@@ -35,21 +35,25 @@ FAOSTAT's datasets, since FAOSTAT answers a code it does not know with no rows, 
 a query without data (https://github.com/xippios/sdk-faostat/issues/25). A filter of several
 codes is checked before the data is asked for, after the dataset's structure, since the rows
 of its right codes would hide a wrong one; with one code per filter the rows prove the codes,
-so a right call sends nothing more, and only an answer without rows has the list of each
-filter read (``list_codes``, kept for a day). A code that its list lacks is
-``InvalidRequestError`` naming the closest codes and ``list_codes``, not core's
-``UnknownCode``, whose text speaks of a packaged list; where every code is right, the answer
-without rows names each code in ``meta.names`` by its list's label (sdk-core ADR-0067,
-decision 2; https://github.com/xippios/sdk-faostat/issues/86), and its ``meta.retrieved_at``
-is the oldest of its reads, those lists' among them. A year is a code of the list ``year``,
-and a filter by a dimension that the dataset lacks is refused likewise, naming
-``list_dimensions``: FAOSTAT ignores such a filter, as FS ignores ``year``, so rows can come.
-The answer's ``metadata.dsd`` names the dimension of each column, and the structure is read
-only where it names a filter's dimension nowhere, as FA's names no ``element``, which its
-rows print. FAOSTAT filters by FAO's codes whatever ``area_cs`` and ``item_cs`` say, which
-choose only the codes the rows print, so the codes are checked as FAO's, and each of the two
-is refused, after the structure and before the data, where the dimension ``area`` or
-``item`` names no such coding system (https://github.com/xippios/sdk-faostat/issues/26). A
+so a right call sends nothing more, FA's by ``element`` aside (below), and only an answer
+without rows has the list of each filter read (``list_codes``, kept for a day). A code that
+its list lacks is ``InvalidRequestError`` naming the closest codes and ``list_codes``, not
+core's ``UnknownCode``, whose text speaks of a packaged list; where every code is right, the
+answer without rows names each code in ``meta.names`` by its list's label (sdk-core
+ADR-0067, decision 2; https://github.com/xippios/sdk-faostat/issues/86), and its
+``meta.retrieved_at`` is the oldest of its reads, those lists' among them. A year is a code
+of the list ``year``, and a filter by a dimension that the dataset lacks is refused
+likewise, naming ``list_dimensions``: FAOSTAT ignores such a filter, as FS ignores ``year``,
+so rows can come. The answer's ``metadata.dsd`` names the dimension of each column, and the
+structure is read only where it names a filter's dimension nowhere, as FA's names no
+``element``, which its rows print, so a right call of FA's by ``element`` reads FA's
+structure too, kept for a day.
+FAOSTAT filters by FAO's codes whatever ``area_cs`` and ``item_cs`` say, which choose only
+the codes the rows print, so the codes are checked as FAO's, and each of the two is refused,
+after the structure and before the data, where its dimensions name no such coding system:
+``item`` for ``item_cs``, and for ``area_cs`` ``area`` or, in a dataset without it, the
+countries' dimensions, ``reporterarea`` and ``partnerarea`` or ``recipientarea``
+(https://github.com/xippios/sdk-faostat/issues/26). A
 call sends at most twelve requests before the client's retries: the structure, one list for
 each dimension it filters, which ``docs/upstream/OBSERVED.md`` counts at eight at most in a
 dataset, the data and the release date, a refused list adding the list of domains, which the
@@ -452,8 +456,14 @@ PERIOD: Final = re.compile(r"(\d{4})(\d{4})")
 """A period's code as the rows print it, ``20002002``, which a ``year3`` label spells
 ``2000-2002``: a refusal of it names the list's code for that period first."""
 
-CODING_SYSTEMS: Mapping[str, str] = {"area_cs": "area", "item_cs": "item"}
-"""Each coding-system argument of ``get_data`` and the dimension whose systems it takes."""
+CODING_SYSTEMS: Mapping[str, tuple[str, ...]] = {
+    "area_cs": ("area", "reporterarea", "partnerarea", "recipientarea"),
+    "item_cs": ("item",),
+}
+"""Each coding-system argument of ``get_data`` and the dimensions whose systems it takes:
+``area``, and in a dataset without it its countries' dimensions, whose parts name the systems
+that ``area``'s do, TM's ``reporterarea`` and ``partnerarea`` and FA's and EA's
+``recipientarea`` (``docs/upstream/OBSERVED.md``)."""
 
 STRUCTURE_ASKED: Final = "Its structure was asked for, and no data was asked for."
 """What a refusal after the structure alone says was sent (conventions §5)."""
@@ -576,22 +586,26 @@ def _check_dimensions(
 def _check_systems(
     domain_code: str, dimensions: Sequence[Dimension], systems: Mapping[str, str | None]
 ) -> None:
-    """Refuse a coding system that the dimension it serves does not name, after the structure.
+    """Refuse a coding system that the dimensions it serves do not name, after the structure.
 
-    ``systems`` holds ``area_cs`` and ``item_cs`` as given; ``area_cs`` takes the systems
-    that the parts of the dimension ``area`` name, ``item_cs`` those of ``item``.
+    ``systems`` holds ``area_cs`` and ``item_cs`` as given; each takes the systems that the
+    parts of its ``CODING_SYSTEMS`` dimensions name in the dataset, ``area_cs`` those of
+    ``area`` or of the countries' dimensions, ``item_cs`` those of ``item``.
 
     Raises:
-        InvalidRequestError: The dataset lacks the dimension, or its parts name no such system.
+        InvalidRequestError: The dataset lacks the dimensions, or their parts name no such
+            system.
     """
     ids = [found.id for found in dimensions]
     for argument, system in systems.items():
-        dimension = CODING_SYSTEMS[argument]
         if system is None:
             continue
-        if dimension not in ids:
+        served = [found for found in ids if found in CODING_SYSTEMS[argument]]
+        if not served:
+            *others, last = CODING_SYSTEMS[argument]
+            either = f"{', '.join(others)} or {last}" if others else last
             reason = (
-                f"{domain_code} has no dimension {dimension}, whose codes it would choose: "
+                f"{domain_code} has no dimension {either}, whose codes it would choose: "
                 f"its structure names {_listed(ids) if ids else 'no dimension'}."
             )
         else:
@@ -599,7 +613,7 @@ def _check_systems(
                 dict.fromkeys(
                     name
                     for found in dimensions
-                    if found.id == dimension
+                    if found.id in served
                     for part in found.subdimensions
                     for name in part.coding_systems
                 )
@@ -609,7 +623,12 @@ def _check_systems(
             near = closest(system, {name: name for name in named}, n=CLOSEST)
             hint = f" Did you mean {_named(near)}?" if near else ""
             names = f"the coding systems {_listed(named)}" if named else "no coding system"
-            reason = f"{domain_code}'s dimension {dimension} names {names}.{hint}"
+            holder = (
+                f"dimension {served[0]} names"
+                if len(served) == 1
+                else f"dimensions {_listed(served)} name"
+            )
+            reason = f"{domain_code}'s {holder} {names}.{hint}"
         raise InvalidRequestError(
             f"{argument}={system!r} is no coding system of {domain_code}: {reason} "
             f'{STRUCTURE_ASKED} list_dimensions("{domain_code}") lists each part\'s coding '
@@ -791,9 +810,10 @@ async def _get_data(
     }
     systems = {"area_cs": area_cs, "item_cs": item_cs}
     chosen = {
-        CODING_SYSTEMS[argument]: (argument, value)
+        dimension: (argument, value)
         for argument, value in systems.items()
         if value is not None
+        for dimension in CODING_SYSTEMS[argument]
     }
     lookup = _Lookup(domain_code, language)
     several = [name for name, codes in wanted.items() if len(codes) > 1 and name != ranged]
@@ -923,8 +943,10 @@ async def get_data_async(
             sending.
         area_cs: The coding system in which the rows print the area codes, one that the
             dataset's dimension ``area`` names (``"M49"``, ``"FAO"``, ``"ISO2"`` or
-            ``"ISO3"`` in QCL), checked against its structure before the data; another,
-            or one in a dataset without ``area``, is refused. ``None`` prints FAO's codes
+            ``"ISO3"`` in QCL), or in a dataset without it its countries' dimensions
+            (``reporterarea`` and ``partnerarea`` in TM, ``recipientarea`` in FA and EA,
+            ``"CRS"`` too in EA), checked against its structure before the data; another,
+            or one in a dataset with none of them, is refused. ``None`` prints FAO's codes
             under ``area_code``; given, the rows print them under a header naming the
             system, kept in ``columns``, and ``area_code`` is ``None``: ``area="231"`` with
             ``area_cs="M49"`` prints ``840`` under ``Area Code (M49)``. The filter takes

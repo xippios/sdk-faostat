@@ -26,18 +26,18 @@ dimension, the data endpoint's filter that takes the codes, and its records carr
 `label` and `aggregate_type`, and `parent` where upstream sends it, in upstream's order
 and as upstream sends them: a list that names a code twice, as QCL's item list names its
 five top groups (`QC>`, "Crops, primary > (List)", and four more), is packaged so.
-`list_areas`, `list_elements` and `list_items` answer from them, and `get_data` checks a
-packaged domain's area, element and item codes against them before it sends. An element
-table holds the codes a data query filters by, and nothing is translated to the codes
-the data rows print (sdk-core ADR-0028).
+`list_areas`, `list_elements` and `list_items` answer from them; `get_data` checks a
+call's codes against the dataset's own lists, which FAOSTAT serves for any dataset. An
+element table holds the codes a data query filters by, and nothing is translated to the
+codes the data rows print (sdk-core ADR-0028).
 
 The tables come from the dimension ids, which the data endpoint filters by, not from the
 subdimension ids that the OpenAPI document's examples of `dimension_id` name
 (`countries`, `items`, `elements`): `codes/area/QCL` lists the regions and special groups
 beside the countries that `codes/countries/QCL` lists, so the dimension's list is
-packaged and the check passes a region's code. The recorded answers of both are under
-`tests/fixtures/get_code_list/`, and `tests/test_refresh_reference.py` checks the one
-against the other.
+packaged, and `list_areas` lists a region's code that the data endpoint's filter takes.
+The recorded answers of both are under `tests/fixtures/get_code_list/`, and
+`tests/test_refresh_reference.py` checks the one against the other.
 
 What FAOSTAT was seen to answer, the two element code systems among it, is noted with its
 probe in `docs/upstream/OBSERVED.md`.
