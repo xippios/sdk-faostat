@@ -93,7 +93,13 @@ def path_of(endpoint: str, case: str) -> str:
 
 def classified(url: str) -> XippiosError:
     """What ``classify`` maps FAOSTAT's empty HTTP 500 to, at ``url``, the one place that maps
-    it (conventions §6)."""
+    it (conventions §6).
+
+    NOT RECORDED: an HTTP 500 with an empty body, composed as ``docs/upstream/OBSERVED.md``
+    notes the structure's and the code lists' answer to an unknown dataset or dimension, in
+    the shape of the recordings under ``get_dimensions/`` and ``get_code_list/`` that it
+    cites (conventions §10, kind 2).
+    """
     error = classify(httpx.Response(500, request=httpx.Request("GET", url)))
     assert isinstance(error, NotFoundError), "the class that the recorded answers back"
     return error
