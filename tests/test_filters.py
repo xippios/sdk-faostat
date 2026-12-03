@@ -61,6 +61,7 @@ DOMAINS = "get_groupsanddomains"
 MONTH = "PP_231_15_2020_month_7001"
 FRENCH = "QCL_231_2510_15_2020_fr"
 NULL_VALUES = "FS_6_null_values"
+FS_YEAR3 = "FS_2_21010_year3_20013"
 NOTHING_SENT = "Nothing was sent."
 
 
@@ -330,20 +331,43 @@ def test_get_series_reads_the_structure_and_sends_the_years_where_the_dataset_ha
     assert "filters" not in result.meta.request
 
 
+def test_get_series_on_fs_answers_the_period_of_the_middle_year(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """FS has ``year3`` in place of ``year``: 2001 sends the code of its own list whose label
+    opens with that year, ``20013`` for ``2001 / 2000-2002``, and FAOSTAT answers the row of
+    that period, which prints the code ``20002002``.
+
+    NOT RECORDED: FS's structure was recorded with ``full=true``, which the package does not
+    send, and its ids are the same without it (conventions §10, kind 3). The data answer is
+    the one recorded for the query sent.
+    """
+    replay_fixture(DIMENSIONS, "FS_full")
+    replay_fixture(CODES, "year3_FS")
+    route = replay_fixture(GET_DATA, FS_YEAR3)
+    replay_fixture(DOMAINS, "all")
+    result = get_series("FS", area="2", item="21010", since=2001, until=2001)
+    assert sent_query(route) == recorded_query(recorded(GET_DATA, FS_YEAR3))
+    (row,) = result.data
+    (printed,) = printed_rows(FS_YEAR3)
+    assert (row.year_code, row.year) == (printed["Year Code"], printed["Year"])
+    assert row.year == "2000-2002", "the period whose middle year is 2001"
+    assert result.meta.request["filters"] == {"year3": "20013"}
+
+
 def test_get_series_on_fs_sends_the_year3_codes_of_the_middle_years(
     replay_fixture: ReplayFixture,
 ) -> None:
-    """FS has ``year3`` in place of ``year``: one code of its own list for each middle year
-    from ``since`` to ``until``, the label opening with that year (``2001 / 2000-2002``).
+    """From ``since`` to ``until``, one code of FS's ``year3`` list for each middle year, the
+    oldest first.
 
     NOT RECORDED: FS's structure was recorded with ``full=true``, which the package does not
-    send, and its ids are the same without it; the recorded answer to ``year3=20002002``
-    serves the query with the list's codes, and the test asserts what was sent (conventions
-    §10, kind 3).
+    send, and its ids are the same without it; the recorded answer to ``year3=20013`` serves
+    the query with two codes, and the test asserts what was sent (conventions §10, kind 3).
     """
     replay_fixture(DIMENSIONS, "FS_full")
     year3 = replay_fixture(CODES, "year3_FS")
-    route = replay_fixture(GET_DATA, "FS_2_21010_year3_20002002")
+    route = replay_fixture(GET_DATA, FS_YEAR3)
     replay_fixture(DOMAINS, "all")
     result = get_series("FS", area="2", item="21010", since=2001, until=2002)
     listed = CodeResponse.model_validate_json(recorded(CODES, "year3_FS").response.body).data
