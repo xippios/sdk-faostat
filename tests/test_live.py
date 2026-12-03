@@ -30,8 +30,9 @@ cache as well. The bulk tasks have one each, without the account:
 ``list_bulk_datasets``'s fetches the catalogue, and ``download_dataset``'s downloads
 MDDW's ZIP, the smallest dataset's, to a temporary file and reads its table with
 ``parse_bulk_csv`` and its code lists with ``parse_bulk_codes``, the live parser test of the
-file kind ``bulk-csv`` (sdk-core ADR-0020, decision 6), its look-up in the catalogue a cache
-hit, and a guard fails either test if a request goes through the account's login.
+file kinds ``bulk-csv`` and ``bulk-codes``, which one ZIP holds (sdk-core ADR-0020, decision
+6), its look-up in the catalogue a cache hit, and a guard fails either test if a request goes
+through the account's login.
 
 The package ships no code list (ADR-0001), so no list is compared with upstream's each night
 and core's comparison is not imported (sdk-core ADR-0055). Core's testing plugin prints the
@@ -68,8 +69,8 @@ from xippios.faostat.models import (
     Lang,
     Section,
 )
-from xippios.faostat.parse import parse_bulk_codes, parse_bulk_csv
-from xippios.faostat.parse.bulk_csv import MEMBER_SUFFIX
+from xippios.faostat.parse.bulk_codes import parse_bulk_codes
+from xippios.faostat.parse.bulk_csv import MEMBER_SUFFIX, parse_bulk_csv
 
 pytestmark = [pytest.mark.live, pytest.mark.anyio]
 

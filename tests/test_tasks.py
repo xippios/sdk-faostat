@@ -65,6 +65,7 @@ from xippios.core import (
     NotFoundError,
     UnknownCode,
     matches,
+    tool_name,
 )
 from xippios.core.mcp import ToolSet, build_server
 from xippios.core.testing import (
@@ -391,8 +392,63 @@ def test_a_data_task_refuses_a_dataset_that_names_no_segment(
         getattr(tasks, name)(value, area="231")
     assert str(raised.value) == (
         f"domain_code={value!r} names no dataset: give the code of one, as list_domains lists "
-        f"them, e.g. 'QCL' or 'FS'. {NOTHING_SENT}"
+        f"them (over MCP, the tool faostat_list_domains), e.g. 'QCL' or 'FS'. {NOTHING_SENT}"
     )
+    assert not respx_mock.calls
+
+
+REFUSED_BEFORE_SENDING: dict[str, tuple[str, tuple[Any, ...], dict[str, Any]]] = {
+    "a domain_code of no segment": ("get_data", ("",), {"area": "231"}),
+    "a count's domain_code of no segment": ("count_data", (".",), {"area": "231"}),
+    "a series' domain_code of no segment": ("get_series", ("..",), {"area": "231"}),
+    "a structure's domain_code of no segment": ("list_dimensions", ("",), {}),
+    "a code list's domain_code of no segment": ("list_codes", ("", "area"), {}),
+    "a dimension_id of no segment": ("list_codes", ("QCL", "."), {}),
+    "a filter without an id": ("get_data", ("PP",), {"area": "231", "filters": {"": "7001"}}),
+    "a filter of count_data's option": (
+        "count_data",
+        ("QCL",),
+        {"item": "15", "filters": {"no_records": "true"}},
+    ),
+    "a filter of get_data's argument": ("get_data", ("QCL",), {"filters": {"area": "231"}}),
+    "a count's filter of get_data's paging": (
+        "count_data",
+        ("QCL",),
+        {"item": "15", "filters": {"page_size": "5"}},
+    ),
+    "a series' filter by its years": (
+        "get_series",
+        ("FS",),
+        {"area": "2", "filters": {"year3": "20013"}, "since": 2001, "until": 2001},
+    ),
+    "a series' year alone": ("get_series", ("QCL",), {"area": "231", "since": 2001}),
+    "a query without a filter": ("get_data", ("QCL",), {}),
+    "a page without its size": ("get_data", ("QCL",), {"area": "231", "page_number": 2}),
+    "a language of none": ("list_domains", (), {"lang": "de"}),
+    "a section of none": ("list_domains", (), {"section": "search"}),
+}
+"""A call of each refusal that a tool can return before it sends anything, by what it refuses."""
+
+
+@pytest.mark.parametrize(
+    ("name", "args", "kwargs"),
+    list(REFUSED_BEFORE_SENDING.values()),
+    ids=list(REFUSED_BEFORE_SENDING),
+)
+def test_a_refusal_that_names_a_task_names_its_tool_too(
+    respx_mock: respx.MockRouter, name: str, args: tuple[Any, ...], kwargs: dict[str, Any]
+) -> None:
+    """Conventions §8: an error that a tool can return and that names another task names that
+    task's MCP tool too, as ``list_dimensions`` and ``faostat_list_dimensions``. A task of
+    ``BULK_TASKS`` has no tool, and no refusal before sending names one."""
+    with pytest.raises(InvalidRequestError) as raised:
+        getattr(tasks, name)(*args, **kwargs)
+    message = str(raised.value)
+    assert message.endswith(NOTHING_SENT), message
+    for task in tasks.__all__:
+        if re.search(rf"\b{task}\b", message):
+            assert task not in tasks.BULK_TASKS, message
+            assert f"the tool {tool_name(SOURCE, task)}" in message, (task, message)
     assert not respx_mock.calls
 
 

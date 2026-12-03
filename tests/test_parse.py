@@ -1,26 +1,30 @@
-"""The two ``bulk-csv`` parsers on the samples, two ZIPs recorded on 2026-10-29 and a third
+"""The parsers of a bulk ZIP on the samples, two ZIPs recorded on 2026-10-29 and a third
 recorded on 2026-12-03.
 
-``parse_bulk_csv`` reads a ZIP's normalized table and ``parse_bulk_codes`` the code lists
-beside it. The samples under ``tests/fixtures/files/bulk-csv/``: ``MDDW.zip``, MDDW's
-whole ZIP, the response body of the recorded ``download_dataset/MDDW.json`` byte for byte,
-which the first test checks, its normalized table with MDDW's own columns (surveys, food
-groups, indicators, geographic levels) beside four code lists; and ``RL_first_rows.zip``, a
-new ZIP holding RL's normalized table cut to its header and first rows, the
-production-shaped header (area with its M49 code, item, element, year, unit, value, flag,
-note). The later one is ``TCLI_first_rows.zip``, TCLI's table cut likewise, with the items'
-CPC codes, beside its four code lists, the areas and the items among them.
-``tests/fixtures/files/README.md`` gives their provenance (sdk-core ADR-0020, decision
-6). The tests assert the parsers' shape against the samples' own text, read here with
-the standard library's ``zipfile`` and ``csv``, never values or sizes typed into a test
-(conventions §10). A sample changed in memory to show a refusal is an input of its test,
-which its docstring says in conventions §10's sentence.
+Two file kinds stand in each ZIP, each read by the module of its own name (conventions §2):
+``parse_bulk_csv`` of ``parse/bulk_csv.py`` reads the normalized table, the file kind
+``bulk-csv``, and ``parse_bulk_codes`` of ``parse/bulk_codes.py`` the code lists beside it,
+the file kind ``bulk-codes``. The samples under ``tests/fixtures/files/bulk-csv/``:
+``MDDW.zip``, MDDW's whole ZIP, the response body of the recorded
+``download_dataset/MDDW.json`` byte for byte, which the first test checks, its normalized
+table with MDDW's own columns (surveys, food groups, indicators, geographic levels) beside
+four code lists; and ``RL_first_rows.zip``, a new ZIP holding RL's normalized table cut to
+its header and first rows, the production-shaped header (area with its M49 code, item,
+element, year, unit, value, flag, note). The later one is ``TCLI_first_rows.zip``, TCLI's
+table cut likewise, with the items' CPC codes, beside its four code lists, the areas and the
+items among them. ``tests/fixtures/files/README.md`` gives their provenance (sdk-core
+ADR-0020, decision 6). The tests assert the parsers' shape against the samples' own text,
+read here with the standard library's ``zipfile`` and ``csv``, never values or sizes typed
+into a test (conventions §10). A sample changed in memory to show a refusal is an input of
+its test, which its docstring says in conventions §10's sentence.
 """
 
 import csv
 import hashlib
+import importlib
 import inspect
 import io
+import pkgutil
 import zipfile
 from decimal import Decimal
 from pathlib import Path
@@ -29,9 +33,10 @@ import pytest
 from xippios.core import ValidationError
 from xippios.core.testing import load_fixture
 
+from xippios.faostat import parse
 from xippios.faostat.models import BulkCode, BulkRecord, DatasetsCatalogue
-from xippios.faostat.parse import parse_bulk_codes, parse_bulk_csv
-from xippios.faostat.parse.bulk_csv import MEMBER_SUFFIX
+from xippios.faostat.parse.bulk_codes import parse_bulk_codes
+from xippios.faostat.parse.bulk_csv import MEMBER_SUFFIX, parse_bulk_csv
 
 TESTS = Path(__file__).parent
 FIXTURES = TESTS / "fixtures"
@@ -181,6 +186,29 @@ def provenance(readme: str, sample: Path) -> str:
     row = f"| `{sample.relative_to(FILES)}` |"
     assert row in readme, f"{sample.name} has its provenance row"
     return next(line for line in readme.splitlines() if line.startswith(row))
+
+
+def test_each_parse_module_holds_one_parser_named_after_its_file_kind() -> None:
+    """``parse/`` holds one module per file kind, ``parse/<file_kind>.py``, with one function,
+    ``parse_<file_kind>`` (conventions §2): ``bulk_csv`` the table of a bulk ZIP and
+    ``bulk_codes`` the code lists beside it, each named in its errors by its ``FILE_KIND``,
+    and ``xippios.faostat.parse`` exports both."""
+    modules = sorted(found.name for found in pkgutil.iter_modules(parse.__path__))
+    assert modules == ["bulk_codes", "bulk_csv"]
+    for name in modules:
+        module = importlib.import_module(f"{parse.__name__}.{name}")
+        functions = [
+            found
+            for found, value in vars(module).items()
+            if inspect.isfunction(value)
+            and value.__module__ == module.__name__
+            and not found.startswith("_")
+        ]
+        assert functions == [f"parse_{name}"], name
+        assert [found for found in module.__all__ if found.startswith("parse_")] == functions
+        assert name.replace("_", "-") == module.FILE_KIND
+        assert getattr(parse, f"parse_{name}") is getattr(module, f"parse_{name}")
+    assert parse.__all__ == [f"parse_{name}" for name in modules]
 
 
 def test_samples_are_the_recorded_body_and_a_real_cut() -> None:

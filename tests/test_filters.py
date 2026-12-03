@@ -166,7 +166,10 @@ def test_get_data_refuses_a_filter_that_get_data_sends_itself(
     with pytest.raises(InvalidRequestError) as raised:
         get_data("QCL", item="15", filters={dimension: "231"})
     message = str(raised.value)
-    assert message.startswith(f"filters[{dimension!r}]: get_data sends {dimension} itself"), message
+    assert message.startswith(
+        f"filters[{dimension!r}]: get_data (over MCP, the tool faostat_get_data) sends "
+        f"{dimension} itself"
+    ), message
     assert "list_dimensions" in message
     assert message.endswith(NOTHING_SENT)
     assert not respx_mock.calls, "nothing sent, not even the login"
@@ -175,14 +178,15 @@ def test_get_data_refuses_a_filter_that_get_data_sends_itself(
 def test_get_data_refuses_the_filter_no_records_naming_count_data(
     respx_mock: respx.MockRouter,
 ) -> None:
-    """``count_data`` sends ``no_records`` itself, and in ``get_data`` it would ask for a count
-    in place of the rows."""
+    """``count_data`` sends ``no_records`` itself, and with it a data query answers a count in
+    place of the rows."""
     with pytest.raises(InvalidRequestError) as raised:
         get_data("QCL", item="15", filters={"no_records": "true"})
     message = str(raised.value)
     assert message.startswith(
-        "filters['no_records']: count_data sends no_records itself, and in get_data it would "
-        "ask for a count in place of the rows, so filters cannot"
+        "filters['no_records']: count_data (over MCP, the tool faostat_count_data) sends "
+        "no_records itself, and with it a data query answers a count in place of the rows, so "
+        "filters cannot"
     ), message
     assert "list_dimensions" in message
     assert message.endswith(NOTHING_SENT)

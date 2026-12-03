@@ -300,7 +300,9 @@ def test_count_data_refuses_a_filter_of_a_parameter_the_package_sends(
     the parameters of ``get_data``'s request, which the refusal names as ``get_data``'s."""
     with pytest.raises(InvalidRequestError) as raised:
         count_data("QCL", item="15", filters={option: "false"})
-    assert str(raised.value).startswith(f"filters[{option!r}]: {sender} sends {option} itself")
+    assert str(raised.value).startswith(
+        f"filters[{option!r}]: {sender} (over MCP, the tool faostat_{sender}) sends {option} itself"
+    )
     assert str(raised.value).endswith(NOTHING_SENT)
     assert not respx_mock.calls
 
