@@ -306,13 +306,18 @@ OWN_ARGUMENTS: Final = (
 )
 """The arguments of ``get_data`` that it sends under their own names."""
 
-SENT_ITSELF: frozenset[str] = frozenset({*OWN_ARGUMENTS, *OUTPUT_OPTIONS})
+PATH_ARGUMENTS: Final = ("domain_code", "lang")
+"""The arguments of ``get_data`` that it sends in the path, ``/<lang>/data/<domain_code>``."""
+
+SENT_ITSELF: frozenset[str] = frozenset({*OWN_ARGUMENTS, *PATH_ARGUMENTS, *OUTPUT_OPTIONS})
 """The parameters ``get_data`` sends itself, which no id of ``filters`` may name, in any case:
 the dimension's filter would stand beside the argument's, or name an option."""
 
 SERIES_YEARS: Final = ("year", "year3")
 """The dimensions ``get_series`` fills from ``since`` and ``until``, the first that the
 dataset's structure names, so that no id of its ``filters`` names them."""
+SERIES_ARGUMENTS: Final = (*SERIES_YEARS, "since", "until")
+"""What no id of ``get_series``'s ``filters`` names: its years' dimensions and arguments."""
 YEAR3: Final = "year3"
 """FS's dimension of periods, which takes the codes of its own list, one per middle year."""
 MIDDLE_YEAR: Final = re.compile(r"(\d{4})\b")
@@ -385,7 +390,9 @@ def _filters(filters: Mapping[str, Codes | None] | None) -> dict[str, str]:
             )
         own = dimension.lower()
         if own in SENT_ITSELF:
-            argument = f", by its argument {own}" if own in OWN_ARGUMENTS else ""
+            argument = (
+                f", by its argument {own}" if own in {*OWN_ARGUMENTS, *PATH_ARGUMENTS} else ""
+            )
             raise InvalidRequestError(
                 f"filters[{dimension!r}]: get_data sends {dimension} itself{argument}, so "
                 "filters cannot; filters takes the ids of the other dimensions, as "
@@ -575,7 +582,7 @@ async def get_data_async(
             one code or several, as ``list_codes`` lists them, e.g. ``{"month": "7001"}``
             (January) for PP, ``{"survey": "024_2024"}`` for MDDW or ``{"reporterarea":
             "231", "partnerarea": "110"}`` for TM; each sent under its id, unchecked. An
-            id that ``get_data`` sends itself (``area``, ``year``, ``page_size``) is refused.
+            id that ``get_data`` sends itself (``area``, ``lang``, ``page_size``) is refused.
         area_cs: The coding system of ``area``, one the domain's dimensions list
             (``"M49"``, ``"FAO"``, ``"ISO2"``, ``"ISO3"`` in QCL); ``None`` sends FAO's
             codes, which the rows print under ``area_code``. Given, the rows print the
@@ -762,8 +769,8 @@ async def get_series_async(
             ``element_code`` is ``"5510"`` (Production); ``5510`` is refused naming
             ``2510``. Or several, ``["2510", "2312"]``; ``None`` likewise.
         filters: Any other dimension's codes by its id, as ``get_data`` takes them, e.g.
-            ``{"reporterarea": "231", "partnerarea": "110"}`` for TM; ``year`` and
-            ``year3`` are refused, the years being ``since`` and ``until``'s.
+            ``{"reporterarea": "231", "partnerarea": "110"}`` for TM; ``year``, ``year3``,
+            ``since`` and ``until`` are refused, the years being ``since`` and ``until``'s.
         since: The first year, included, e.g. ``2015``; with ``until``. ``None`` with
             ``until`` ``None`` asks for every year the domain holds.
         until: The last year, included, e.g. ``2021``; with ``since``. ``list_domains``
@@ -774,7 +781,7 @@ async def get_series_async(
     """
     years = _series_years(since, until)
     for dimension in filters or {}:
-        if dimension.lower() in SERIES_YEARS:
+        if dimension.lower() in SERIES_ARGUMENTS:
             raise InvalidRequestError(
                 f"filters[{dimension!r}]: the years of a series are since and until's, which "
                 "get_series sends as year or as year3, whichever the dataset has; leave "
