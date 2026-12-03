@@ -1,0 +1,5 @@
+- `parse_bulk_codes(path)` in `xippios.faostat.parse` reads the code lists beside the table of
+  a ZIP that `download_dataset` wrote, its flags and elements among them, so the codes that
+  `parse_bulk_csv` reads have their meaning. Each row of each list is a `BulkCode`, which
+  names its list, and nothing is joined.
+  (ADR-0020, https://github.com/xippios/sdk-faostat/issues/23)

@@ -63,7 +63,8 @@ adapters skip it, and no tool or route returns a file path (sdk-core ADR-0040, d
 and streams the ZIP its ``FileLocation`` names to the file the caller gives, through
 core's ``download`` with ``auth=None``, so the account's token never goes to the bulk host
 (conventions §6);
-``parse.parse_bulk_csv`` reads the file. Its release metadata is the catalogue's:
+``parse.parse_bulk_csv`` reads the file's table and ``parse.parse_bulk_codes`` its code
+lists. Its release metadata is the catalogue's:
 ``meta.vintage`` the dataset's ``DateUpdate`` as printed (``"2026-10-02T00:00:00"``) and
 ``meta.published_at`` that time, which the model reads without a zone, as the catalogue
 prints it, ``published_at_naive`` set (conventions §4, sdk-core ADR-0041, decision 2). That is a
@@ -704,7 +705,8 @@ async def download_dataset_async(
     there, streamed to ``dest`` by core's ``download``, never held in memory or cached;
     nothing in it is read. ``parse_bulk_csv(result.data.path)`` from
     ``xippios.faostat.parse`` reads its normalized table, the member
-    ``<Name>_E_All_Data_(Normalized).csv``, row by row. The files can be large, TM's (the
+    ``<Name>_E_All_Data_(Normalized).csv``, row by row, and ``parse_bulk_codes`` the code
+    lists beside it, the flags among them. The files can be large, TM's (the
     detailed trade matrix) the largest and TCL's (trade in crops and livestock products)
     next, MDDW's the smallest, and the table inside is larger still;
     ``list_bulk_datasets`` prints each ``file_size`` and ``file_rows``.

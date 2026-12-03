@@ -20,8 +20,8 @@ src/xippios/faostat/
                    operationId in snake case: auth_login, get_code_list (getCodeList),
                    get_data and get_groupsanddomains; and datasets_e, the bulk downloads'
                    catalogue on bulks-faostat.fao.org, named from its path
-  parse/bulk_csv.py  parse_bulk_csv, a bulk ZIP's normalized table read row by row, a
-                   generator
+  parse/bulk_csv.py  parse_bulk_csv, a bulk ZIP's normalized table read row by row, and
+                   parse_bulk_codes, the code lists beside it, each a generator
   tasks.py         also get_series, which composes get_data, one request with a year list,
                    and list_bulk_datasets and download_dataset over the bulk catalogue
   params.py        also DIMENSIONS and DOMAINS, the axes of the fifteen tables, and table,
@@ -37,7 +37,8 @@ tests/
   fixtures/files/bulk-csv/  MDDW's whole ZIP and RL's table cut to 20 rows
   test_api.py      the endpoint wrappers on their recordings: get_code_list and datasets_e
   test_client.py   the login and classify on the recorded exchanges
-  test_parse.py    parse_bulk_csv on the samples under tests/fixtures/files/bulk-csv/
+  test_parse.py    parse_bulk_csv and parse_bulk_codes on the samples under
+                   tests/fixtures/files/bulk-csv/
   test_refresh_reference.py  the reference script's declaration on the recorded code
                    lists, the logins it names among core's count, and the committed tables
                    and provenance rows against each other

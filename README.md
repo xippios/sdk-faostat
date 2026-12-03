@@ -83,7 +83,7 @@ fetched the list.
 from pathlib import Path
 
 from xippios.faostat import download_dataset, list_bulk_datasets
-from xippios.faostat.parse import parse_bulk_csv
+from xippios.faostat.parse import parse_bulk_codes, parse_bulk_csv
 
 list_bulk_datasets(search="land use").data[0]  # dataset_code "RL", file_size "2902KB", ...
 land = download_dataset("RL", dest=Path("RL.zip"))  # Land Use's ZIP, written whole
@@ -94,6 +94,11 @@ rows = parse_bulk_csv(land.data.path)  # one BulkRecord per row of its table, re
 first = next(rows)
 first.area, first.area_code_m49, first.item, first.year  # ("Afghanistan", "'004", ...)
 first.value, first.value_number  # ("65286.000000", Decimal("65286.000000"))
+
+women = download_dataset("MDDW", dest=Path("MDDW.zip"))  # the smallest dataset's ZIP
+codes = list(parse_bulk_codes(women.data.path))  # one BulkCode per row of its code lists
+flags = {code.flag: code.description for code in codes if code.flag}
+flags["A"]  # "Official figure"
 ```
 
 `list_bulk_datasets(*, search)` lists the datasets FAOSTAT publishes as files, from the
@@ -117,6 +122,16 @@ straight from the archive: each `BulkRecord` has the columns of the production f
 `value` as printed with `value_number` beside it, `flag`, `note`), `None` where a dataset does not print one, and
 every other column of a dataset under its header in `columns`, as MDDW's surveys and
 food groups.
+
+`parse_bulk_codes(path)` reads the code lists beside that table, the ZIP's other CSV files,
+which differ by dataset: `..._Elements.csv` and `..._Flags.csv`, and beside them
+`..._AreaCodes.csv` and `..._ItemCodes.csv` in RL's ZIP, `..._Indicators.csv` and
+`..._Surveys.csv` in MDDW's. Each row of each list is a `BulkCode`: the list's file name in
+`member`, the columns `element_code`, `element`, `flag` and `description`, `None` in a list
+without them, and every other column under its header in `columns`, as MDDW's surveys. Nothing
+is joined: a caller looks up the codes of a row. The lists are read row by row as the table is,
+and a file that is no bulk ZIP, or a list that does not read whole, is refused with
+`ValidationError`.
 
 ## MCP
 
@@ -155,7 +170,7 @@ exactly tasks.__all__, and tasks_write.__all__ where the package has write tasks
 | `getCodeList`, `element`, packaged for the same five domains | `list_elements(domain_code, search)`, a domain's element codes, the filter codes | `faostat_list_elements` | alpha |
 | `getCodeList`, `item`, packaged for the same five domains | `list_items(domain_code, search)`, a domain's item codes | `faostat_list_items` | alpha |
 | `production/datasets_E.json` on `bulks-faostat.fao.org`, the bulk downloads' catalogue | `list_bulk_datasets(search)`, the datasets FAOSTAT publishes as files, with sizes and last updates | `faostat_list_bulk_datasets` | alpha |
-| The catalogue's `FileLocation`, a dataset's ZIP on `bulks-faostat.fao.org` | `download_dataset(dataset_code, dest)`, a dataset's ZIP on disk, its normalized CSV read by `parse_bulk_csv` | none: a bulk task, Python only, which the adapters skip | alpha |
+| The catalogue's `FileLocation`, a dataset's ZIP on `bulks-faostat.fao.org` | `download_dataset(dataset_code, dest)`, a dataset's ZIP on disk, its normalized CSV read by `parse_bulk_csv` and its code lists by `parse_bulk_codes` | none: a bulk task, Python only, which the adapters skip | alpha |
 
 Every request to the API logs in first where the process has no current token
 (`auth_login`, `POST /auth/login`); the login is the client's, no task's. The bulk
