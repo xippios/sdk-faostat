@@ -193,8 +193,9 @@ Probe: 2026-10-29, `get_data`; samples `tests/fixtures/get_data/no_filter_500.js
 `tests/fixtures/get_data/XXX_unknown_domain_500.json`; and 2026-12-03, `get_dimensions` and
 `getCodeList`; samples `tests/fixtures/get_dimensions/XXX_unknown_domain_500.json`,
 `tests/fixtures/get_code_list/area_XXX_unknown_domain_500.json`,
-`tests/fixtures/get_code_list/xxx_QCL_unknown_dimension_500.json` and
-`tests/fixtures/get_code_list/item_MDDW_lacking_dimension_500.json`, and `codes/year/FS`.
+`tests/fixtures/get_code_list/xxx_QCL_unknown_dimension_500.json`,
+`tests/fixtures/get_code_list/item_MDDW_lacking_dimension_500.json` and
+`tests/fixtures/get_code_list/year_FS_lacking_dimension_500.json`.
 
 ### Three requests by the year alone timed out
 
@@ -360,8 +361,9 @@ lists of regions and groups in QCL's 278 areas, such as `5000>` World > (List). 
 document speaks of the lists "the codes belong to" there.
 
 Probe: 2026-12-03, `get_groupsanddomains` with each `section`, and `getCodeList` for
-`codes/area/QCL?show_lists=false`; the answers without the parameters in
-`tests/fixtures/get_groupsanddomains/all.json` and
+`codes/area/QCL?show_lists=false`; sample
+`tests/fixtures/get_code_list/area_QCL_no_lists.json`, and the answers without the
+parameters in `tests/fixtures/get_groupsanddomains/all.json` and
 `tests/fixtures/get_code_list/area_QCL.json`, of 2026-10-29.
 
 ### The code lists of the other dimensions

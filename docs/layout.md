@@ -14,16 +14,21 @@ instead, named after the service, and this file says so (conventions §2).
 ```
 src/xippios/faostat/
   _client.py       also LoginAuth, the account's login on core's RenewingBearerAuth with
-                   USERNAME_ENV and PASSWORD_ENV, and the refusals classify maps,
-                   CREDENTIAL_REFUSALS, FILTER_REFUSAL and UNKNOWN_DOMAIN
+                   USERNAME_ENV and PASSWORD_ENV, the refusals classify maps,
+                   CREDENTIAL_REFUSALS, FILTER_REFUSAL, UNKNOWN_DOMAIN and the empty
+                   HTTP 500 of the structure and the code lists, and CACHE_LIFETIMES,
+                   a day for those two and five minutes for the rest
   api/             one module per operation of the OpenAPI document, named after its
                    operationId in snake case: auth_login, get_code_list (getCodeList),
-                   get_data and get_groupsanddomains; and datasets_e, the bulk downloads'
-                   catalogue on bulks-faostat.fao.org, named from its path
+                   get_data, get_dimensions and get_groupsanddomains; and datasets_e, the
+                   bulk downloads' catalogue on bulks-faostat.fao.org, named from its path
   parse/bulk_csv.py  parse_bulk_csv, a bulk ZIP's normalized table read row by row, and
                    parse_bulk_codes, the code lists beside it, each a generator
   tasks.py         also get_series, which composes get_data, one request with a year list,
-                   and list_bulk_datasets and download_dataset over the bulk catalogue
+                   list_dimensions and list_codes, any dataset's structure and codes,
+                   which read the list of domains and the structure after an empty
+                   HTTP 500, and list_bulk_datasets and download_dataset over the bulk
+                   catalogue
   params.py        also DIMENSIONS and DOMAINS, the axes of the fifteen tables, and table,
                    each table's declaration, which core's check reads; the package holds
                    no errors.py and no enums.py, since it refuses with core's errors and no
@@ -33,13 +38,17 @@ src/xippios/faostat/
 tests/
   fixtures/        recorded exchanges, one directory per wrapper or task: auth_login,
                    datasets_e, download_dataset, get_code_list, get_data,
-                   get_groupsanddomains, and get_dimensions, which has no wrapper yet
+                   get_dimensions and get_groupsanddomains
   fixtures/files/bulk-csv/  MDDW's whole ZIP, RL's table cut to 20 rows, and TCLI's cut
                    likewise beside its four code lists
-  test_api.py      the endpoint wrappers on their recordings: get_code_list and datasets_e
+  test_api.py      the endpoint wrappers on their recordings: get_code_list,
+                   get_dimensions and datasets_e
   test_client.py   the login and classify on the recorded exchanges
   test_parse.py    parse_bulk_csv and parse_bulk_codes on the samples under
                    tests/fixtures/files/bulk-csv/
+  test_structure.py  list_dimensions and list_codes on their recordings, each path after
+                   an empty HTTP 500 with the requests it sends, and Lang against the
+                   OpenAPI document
   test_refresh_reference.py  the reference script's declaration on the recorded code
                    lists, the logins it names among core's count, and the committed tables
                    and provenance rows against each other
