@@ -5,8 +5,9 @@ Reference: ``docs/upstream/openapi/faostat_openapi.yaml``, path ``/auth/login``,
 username and password", the request body ``application/x-www-form-urlencoded`` with the
 required fields ``username`` ("usually an email") and ``password``, the answer the
 ``Auth`` schema; ``400`` Bad Request and ``401`` Unauthorized are documented without a
-body. Recorded (``tests/fixtures/auth_login/``): an unknown user answers HTTP 400 with a
-JSON body whose ``__type`` is ``UserNotFoundException``.
+body. Recorded (``tests/fixtures/auth_login/``): HTTP 400 with a JSON body whose
+``__type`` is ``UserNotFoundException`` for an unknown user and
+``NotAuthorizedException`` for a wrong password.
 
 The package's client logs in by itself (``_client.LoginAuth``), on this path with these
 fields; this wrapper is the operation as upstream documents it, for a caller that wants
@@ -41,7 +42,7 @@ async def auth_login(username: str, password: str) -> Auth:
 
     Raises:
         AuthError: The credentials were refused: HTTP 400 with ``UserNotFoundException``
-            (an unknown user) or ``NotAuthorizedException``, or HTTP 401.
+            (an unknown user) or ``NotAuthorizedException`` (a wrong password), or HTTP 401.
         ValidationError: The answer is not the documented ``Auth``.
     """
     payload = await client.post_json(
