@@ -4,12 +4,14 @@
 
 They need the FAO account: ``FAOSTAT_USERNAME`` and ``FAOSTAT_PASSWORD`` in the
 environment (``live.yml`` passes the org secrets to its ``pytest -m live`` step only).
-Three tests come first, so that they run first: ``get_series`` on FS by the codes of its
+Four tests come first, so that they run first: ``get_series`` on FS by the codes of its
 ``year3`` list, Afghanistan's (area 2) item 21010 for the middle year 2001, which sends FS's
 structure, its ``year3`` list and the data, three requests, the structure and the list kept
-for a day for the two tests that read them later; ``get_data`` on PP by its ``month`` in
-French, January's wheat price in the United States of America in 2020, one request; and
-``list_domains`` with ``section=compare``, one request.
+for a day for the tests that read them later; ``get_data`` on PP by its ``month`` in
+French, January's wheat price in the United States of America in 2020, one request;
+``list_domains`` with ``section=compare``, one request; and ``get_data`` on FS with two
+element codes, the second the code that FS's rows print, refused after FS's element list,
+one request, the structure read from the cache, and no data request.
 ``get_data`` has one per domain whose tables the package ships (``params.DOMAINS``): QCL,
 TCL, FBS, PP and RL, each on the smallest slice with codes every one of them has, the
 United States of America (area 231) in 2020, cut to its first five rows with
@@ -52,7 +54,7 @@ from typing import Any
 
 import httpx
 import pytest
-from xippios.core import PackagedCodes
+from xippios.core import InvalidRequestError, PackagedCodes, UnknownCode
 from xippios.core.testing.live import *  # noqa: F403
 
 from xippios.faostat import api, params, tasks
@@ -165,6 +167,18 @@ async def test_list_domains_by_section() -> None:
     assert compared.data
     assert all(row.subgroup_flag != "1" for row in compared.data)
     assert compared.meta.request["section"] == "compare"
+
+
+async def test_get_data_refuses_a_wrong_element_of_a_dataset_without_a_table() -> None:
+    """FS ships no table: its element list, read before the data, refuses the code its rows
+    print, naming the closest codes and ``list_codes``."""
+    assert "FS" not in params.DOMAINS
+    with pytest.raises(InvalidRequestError) as raised:
+        await tasks.get_data_async("FS", area="2", element=["6120", "6121"])
+    message = str(raised.value)
+    assert message.startswith("'6121' is not a code of FS's element list. Did you mean ")
+    assert 'list_codes("FS", "element")' in message
+    assert not isinstance(raised.value, UnknownCode)
 
 
 @pytest.mark.parametrize("domain", DOMAINS)
