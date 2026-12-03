@@ -127,11 +127,12 @@ food groups.
 which differ by dataset: `..._Elements.csv` and `..._Flags.csv`, and beside them
 `..._AreaCodes.csv` and `..._ItemCodes.csv` in RL's ZIP, `..._Indicators.csv` and
 `..._Surveys.csv` in MDDW's. Each row of each list is a `BulkCode`: the list's file name in
-`member`, the columns `element_code`, `element`, `flag` and `description`, `None` in a list
-without them, and every other column under its header in `columns`, as MDDW's surveys. Nothing
-is joined: a caller looks up the codes of a row. The lists are read row by row as the table is,
-and a file that is no bulk ZIP, or a list that does not read whole, is refused with
-`ValidationError`.
+`member`, the columns `area_code`, `m49_code`, `area`, `item_code`, `cpc_code`, `item`,
+`element_code`, `element`, `flag` and `description`, `None` in a list without them, and every
+other column under its header in `columns`, as MDDW's surveys. Nothing is joined: a caller looks
+a row up by its code, since a list prints a semicolon where the table has a comma in a name
+(`China; mainland`). The lists are read row by row as the table is, and a file that is no bulk
+ZIP, or a list that does not read whole, is refused with `ValidationError`.
 
 ## MCP
 

@@ -33,18 +33,22 @@ mappings keep one value of a column named twice. Neither the archive nor the tab
 ever held in memory whole, nor decompressed to disk.
 
 The code lists are the archive's other members that end in ``.csv``, each read in the
-archive's order and as the table is, its rows lazily and its header first. MDDW's four, the
-recorded ones, are UTF-8 without a byte order mark, comma-separated, lines ending in CRLF, a
-header row and one row per code. None of their cells is quoted, and each header opens with a
-space, which the table's headers do not. The ``_Flags.csv``::
+archive's order and as the table is, its rows lazily and its header first. Those of MDDW and
+TCLI are UTF-8 without a byte order mark, comma-separated, lines ending in CRLF, a header row
+and one row per code, no cell quoted, as ``docs/upstream/OBSERVED.md`` notes. MDDW's
+``_Flags.csv`` and the first rows of TCLI's ``_AreaCodes.csv``::
 
      Flag, Description
     A,Official figure
     E,Estimated value
 
-But for that space a list prints the table's own headers, ``Element Code`` and ``Element`` or
-``Survey Code`` and ``Survey``, and ``Description`` beside ``Flag``. The space is taken off, so
-that a column has one name in the list and in the table. Each row becomes a
+    Area Code,M49 Code,Area
+    2,'004,Afghanistan
+
+Where a list prints an outer space with a header, as before each of MDDW's, it is taken off, so
+that ``Flag`` or ``Survey Code`` has one name in the list and in the table. Nothing else of a
+header changes: the M49 and the CPC code keep the lists' own, ``M49 Code`` and ``CPC Code``,
+where the table prints ``Area Code (M49)`` and ``Item Code (CPC)``. Each row becomes a
 ``models.BulkCode``, which keeps the member's name, and no list is joined to the table or to
 another list (sdk-core ADR-0020, decision 2).
 """
@@ -132,7 +136,7 @@ def _rows(
 
     The header is read and checked before any row, and a member with a header and no row,
     or an empty one, yields nothing. ``zipped`` names the ZIP, for a damaged archive;
-    ``strip`` takes the outer spaces off the headers, as the code lists need.
+    ``strip`` takes the outer spaces off the headers, which some code lists print.
 
     Raises:
         ValidationError: The header names a column twice, a row has more or fewer values
@@ -200,7 +204,8 @@ def parse_bulk_codes(path: str | os.PathLike[str]) -> Generator[BulkCode, None, 
     and ``..._Surveys.csv``. They give the meaning of the codes that ``parse_bulk_csv``'s
     rows print: ``{code.flag: code.description for code in parse_bulk_codes(path) if
     code.flag}`` holds the flags. Nothing is joined: a record is its list's row, with the
-    list's name in ``member``.
+    list's name in ``member``. A row is looked up by its code, since a list can print a name
+    otherwise than the table does, ``"China; mainland"`` for ``"China, mainland"``.
 
     A generator, as ``parse_bulk_csv`` is: the lists are read in the archive's order as the
     records are taken, and the archive is closed when the generator ends or is closed. The
@@ -218,7 +223,8 @@ def parse_bulk_codes(path: str | os.PathLike[str]) -> Generator[BulkCode, None, 
             more than one, a list's header names a column twice, a row has more or fewer
             values than the header, as a comma in a cell that is not quoted makes it, or
             the text is not UTF-8 or not CSV. Raised at the first ``next``, or at the row
-            where it is found, once the rows before it were taken.
+            where it is found; a damaged archive and text that is not UTF-8 are found as a
+            block is read, which can be before the rows ahead of them.
     """
     file = Path(path)
     with _reading(file.name, file.name), zipfile.ZipFile(file) as archive:
