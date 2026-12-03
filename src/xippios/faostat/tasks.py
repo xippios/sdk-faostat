@@ -29,12 +29,27 @@ the code checks, ``classify`` and the meta rules are ``get_data``'s; its ``meta`
 given. One request, so no ceiling in conventions §4's sense; the rows keep upstream's
 order, area, item, year ascending in every recorded answer.
 
-Every task takes the domain by FAOSTAT's name for it, ``domain_code``, positional, and
+Every task takes the domain by FAOSTAT's name for it, ``domain_code``, positional,
+``list_codes`` the dimension after it by ``getCodeList``'s ``dimension_id``, and
 ``download_dataset`` the catalogue's ``dataset_code``; every other argument is keyword-only
 (conventions §2). Every refusal before a request says that nothing was sent (conventions §5).
 
 ``list_domains`` answers from ``get_groupsanddomains``, every domain and subgroup with its
 group and release dates, filtered by ``search`` in Python (``xippios.core.matches``).
+
+``list_dimensions`` answers a dataset's structure from ``get_dimensions``
+(``api.get_dimensions``), and ``list_codes`` the codes of any of its dimensions, or of a
+part of one, from ``getCodeList`` (``api.get_code_list``), both in the language given
+(``models.Lang``) and kept by the client's cache for a day; ``list_codes`` filters by
+``search`` in Python, as ``list_domains`` does, and sends ``show_lists=false`` only where
+the caller leaves the lists out. FAOSTAT answers an unknown dataset, an unknown dimension
+and a dimension that the dataset lacks alike, with HTTP 500 and no body, which
+``_client.classify`` maps to ``NotFoundError`` without a second try. The task then reads
+the list of domains, whose datasets are its rows but the subgroups, and, for a code list,
+the dataset's structure in English, both through the cache: a dataset or a dimension that
+they lack is ``NotFoundError`` naming the closest and the task that lists them, and where
+both name it the answer stays FAOSTAT's error, ``UpstreamError`` with status 500
+(conventions §5). ``meta.vintage`` is ``None``, as neither answer carries a release.
 
 ``list_areas``, ``list_elements`` and ``list_items`` answer from the package's copies of
 ``getCodeList``'s ``codes/<dimension>/<domain>`` for QCL, TCL, FBS, PP and RL
@@ -80,6 +95,7 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any, Final
 
+import httpx
 from xippios.core import (
     Downloaded,
     InvalidRequestError,
@@ -87,6 +103,7 @@ from xippios.core import (
     Result,
     ResultCap,
     ResultMeta,
+    UpstreamError,
     check_dest,
     closest,
     matches,
@@ -95,8 +112,8 @@ from xippios.core import (
 )
 
 from xippios.faostat import api, params
-from xippios.faostat._client import FILTER_REFUSAL, SOURCE, client
-from xippios.faostat.models import BulkDataset, CodeItem, DataRecord, Domain
+from xippios.faostat._client import BASE_URL, FILTER_REFUSAL, SOURCE, client
+from xippios.faostat.models import BulkDataset, CodeItem, DataRecord, Dimension, Domain, Lang
 
 NOTHING_SENT: Final = "Nothing was sent."
 """The sentence of every refusal before a request, after its first (conventions §5)."""
@@ -107,6 +124,8 @@ __all__ = [
     "get_series",
     "list_areas",
     "list_bulk_datasets",
+    "list_codes",
+    "list_dimensions",
     "list_domains",
     "list_elements",
     "list_items",
@@ -165,6 +184,14 @@ MCP_CAPS: Mapping[str, ResultCap] = {
         paged=True,
         note="pass search, a part of the code or of the label (15, wheat, maize), to see the rest",
     ),
+    "list_codes": ResultCap(
+        max_rows=1000,
+        paged=True,
+        note=(
+            "pass search, a part of the code or of the label (231, united, 2001), to see the rest"
+        ),
+    ),
+    "list_dimensions": ResultCap(paged=True),
     "list_bulk_datasets": ResultCap(
         max_rows=100,
         paged=True,
@@ -189,7 +216,9 @@ decision 4), as sdk-eurostat's ``list_codes`` does, so a table an agent needs wh
 comes whole up to the byte bound: a code is about 85 to 110 bytes as compact JSON, and
 of the fifteen packaged tables fourteen fit, the largest QCL's 338 items
 at 32,872 bytes; TCL's 674 items, 66,970 bytes, are cut by the bytes at 657 rows, with
-the note naming ``search``.
+the note naming ``search``. ``list_codes`` takes the same cap and note, since it serves the
+same records of any dataset; ``list_dimensions`` keeps the family's, a dataset having a
+handful of dimensions.
 
 ``list_bulk_datasets`` takes a cap of its own, 100 rows and 160 KiB (163,840 bytes), so
 the whole catalogue, which an agent needs to choose a dataset, comes uncut (sdk-core
@@ -197,11 +226,12 @@ ADR-0038): its recording measures 69 datasets and 107,481 bytes as compact JSON,
 dataset 399 to 4,104 bytes, its description the most of it, where the family's 64 KB
 would cut it at 39 rows. The note names ``search`` for a catalogue grown past the bound.
 
-Five caps are paged, ``ResultCap(paged=True)``, so their tools take ``offset`` and a cut
+Seven caps are paged, ``ResultCap(paged=True)``, so their tools take ``offset`` and a cut
 answer's note names the offset to continue with: the next page runs the task again and
-sends nothing new, since the three code lists read packaged tables, and ``list_domains``
+sends nothing new, since the three code lists read packaged tables, ``list_domains``
 and ``list_bulk_datasets`` read answers that the client's cache keeps for five minutes,
-each far under its bound of 8 MiB (sdk-core ADR-0047, as amended). ``get_data`` takes
+and ``list_codes`` and ``list_dimensions`` answers that it keeps for a day, each far under
+its bound of 8 MiB (sdk-core ADR-0047, as amended). ``get_data`` takes
 none: it pages by FAOSTAT's own ``page_size`` and ``page_number``, which its note names
 (https://github.com/xippios/sdk-faostat/issues/32). ``get_series`` takes none either:
 it takes any number of codes and years, so one answer has no bound of its own and can pass
@@ -209,8 +239,9 @@ the cache's 8 MiB, past which a continuation would send its request again (conve
 §8; https://github.com/xippios/sdk-faostat/issues/80).
 """
 
-LANG: Final = "en"
-"""The language every task asks for, ``lang`` of the OpenAPI document's ``en``, ``fr``, ``es``."""
+LANG: Final = Lang.EN.value
+"""The language the tasks without ``lang`` ask for, and the one ``list_codes`` reads a dataset's
+structure in: ``en`` of the OpenAPI document's ``lang``, ``en``, ``fr`` and ``es``."""
 
 OUTPUT_OPTIONS: Mapping[str, bool | str] = {
     "show_codes": True,
@@ -645,6 +676,269 @@ async def list_items_async(
 
 
 list_items = sync(list_items_async)
+
+
+EMPTY_500: Final = "with HTTP 500 and no body"
+"""FAOSTAT's answer to an unknown dataset or dimension, as a refusal names it."""
+API_PATH: Final = httpx.URL(BASE_URL).path
+"""The base URL's path, ``/api/v1``, which a refusal names before a wrapper's path."""
+LISTED: Final = 20
+"""The most values of one list a refusal names before how many more (conventions §5)."""
+NO_SEGMENT: Final = frozenset({"", ".", ".."})
+"""Path parameters that name no segment: an empty one leaves ``//``, and a URL resolves the
+dot segments away, so the request would ask for another path than the operation's."""
+
+
+def _check_dataset(domain_code: str) -> None:
+    """Refuse a ``domain_code`` that names no path segment, before any request.
+
+    Raises:
+        InvalidRequestError: ``domain_code`` is empty, ``"."`` or ``".."``.
+    """
+    if domain_code in NO_SEGMENT:
+        raise InvalidRequestError(
+            f"domain_code={domain_code!r} names no dataset: give the code of one, as "
+            f"list_domains lists them, e.g. 'QCL' or 'FS'. {NOTHING_SENT}",
+            source=SOURCE,
+        )
+
+
+def _language(lang: Lang | str) -> Lang:
+    """``lang`` as a member of ``Lang``; a plain text is taken, an unknown one refused.
+
+    Raises:
+        InvalidRequestError: ``lang`` is none of ``"en"``, ``"fr"`` and ``"es"``.
+    """
+    try:
+        return Lang(lang)
+    except ValueError:
+        allowed = ", ".join(repr(member.value) for member in Lang)
+        raise InvalidRequestError(
+            f"lang={lang!r} is not one of {allowed}. {NOTHING_SENT}", source=SOURCE
+        ) from None
+
+
+def _sent(path: str) -> str:
+    """A request as a refusal names it, ``GET /api/v1/en/codes/area/QCL``: no host, no query."""
+    return f"GET {API_PATH}{path}"
+
+
+def _listed(values: Sequence[str]) -> str:
+    """``values`` in prose, ``a, b and c``, at most ``LISTED`` of them, then how many more."""
+    if len(values) > LISTED:
+        return f"{', '.join(values[:LISTED])} and {len(values) - LISTED} more"
+    return values[0] if len(values) == 1 else f"{', '.join(values[:-1])} and {values[-1]}"
+
+
+def _dataset_listed(domain_code: str) -> str:
+    """What the list of domains, read after an empty HTTP 500, said of a dataset it lists."""
+    return f"its list of domains, read next, lists the dataset {domain_code}"
+
+
+async def _no_dataset(domain_code: str, asked: str) -> NotFoundError | None:
+    """``NotFoundError`` where FAOSTAT's list of domains has no dataset ``domain_code``.
+
+    Read after FAOSTAT answered ``asked``, a request named by ``_sent``, with an empty HTTP
+    500, through the client's cache. The datasets are the list's rows but the subgroups of
+    domains (``subgroup_flag`` ``"1"``), which no data query reads. ``None`` where the list
+    has the dataset.
+    """
+    answer = await api.get_groupsanddomains.get_groupsanddomains(LANG)
+    datasets = {
+        row.domain_code: row.domain_name
+        for row in answer.payload.response.data
+        if row.subgroup_flag != "1"
+    }
+    if domain_code in datasets:
+        return None
+    near = closest(domain_code, datasets)
+    hint = f" Did you mean {', '.join(code for code, _ in near)}?" if near else ""
+    return NotFoundError(
+        f"FAOSTAT has no dataset {domain_code!r}: it answered {asked} {EMPTY_500}, and its "
+        f"list of domains, read next, lists no such dataset.{hint} list_domains lists the "
+        f"datasets (over MCP, the tool {tool_name(SOURCE, 'list_domains')}).",
+        source=SOURCE,
+    )
+
+
+def _upstream_500(asked: str, checked: str) -> UpstreamError:
+    """FAOSTAT's empty HTTP 500 to ``asked`` kept as its error, as ``checked`` names the request."""
+    return UpstreamError(
+        f"FAOSTAT answered {asked} {EMPTY_500}, though {checked}, so the error is FAOSTAT's.",
+        status=500,
+        body="",
+        source=SOURCE,
+    )
+
+
+async def list_dimensions_async(
+    domain_code: str, *, lang: Lang = Lang.EN
+) -> Result[list[Dimension]]:
+    """List a FAOSTAT dataset's dimensions, the names its data is filtered by, and their parts.
+
+    One request to get_dimensions, kept for a day. Each dimension's id is the name to
+    filter the dataset's data by and the dimension_id list_codes takes: QCL's area,
+    element, item and year, PP's month, MDDW's survey, FS's year3 in place of year. Its
+    parts are code lists of their own, which list_codes takes too, each with its coding
+    systems (M49, FAO, ISO2 and ISO3 for QCL's countries). FAOSTAT answers an unknown
+    dataset with HTTP 500 and no body; the list of domains is then read, and a dataset it
+    lacks raises NotFoundError naming the closest, while for a listed one the error stays
+    FAOSTAT's, UpstreamError. A call sends the structure and, after that answer, the list
+    of domains, each tried up to four times, eight requests at most, a login where the
+    process holds no token, and a login and the request again where FAOSTAT refuses with
+    401 or 403.
+
+    Args:
+        domain_code: The dataset's code, as ``list_domains`` lists it, e.g. ``"QCL"``
+            (Crops and livestock products), ``"PP"`` (Producer Prices), ``"MDDW"``
+            (Minimum Dietary Diversity for Women) or ``"FS"`` (Suite of Food Security
+            Indicators). An empty text, ``"."`` or ``".."`` is refused before sending.
+        lang: Language of the parts' labels: ``"en"`` (the default), ``"fr"`` or ``"es"``.
+    """
+    _check_dataset(domain_code)
+    language = _language(lang)
+    try:
+        answer = await api.get_dimensions.get_dimensions(language.value, domain_code)
+    except NotFoundError as error:
+        asked = _sent(api.get_dimensions.dimensions_path(language.value, domain_code))
+        refused = await _no_dataset(domain_code, asked)
+        raise refused or _upstream_500(asked, _dataset_listed(domain_code)) from error
+    meta = ResultMeta(
+        source=SOURCE,
+        endpoint=api.get_dimensions.ENDPOINT,
+        retrieved_at=answer.retrieved_at,
+        published_at=None,
+        vintage=None,
+        request={"lang": language.value, "domain_code": domain_code},
+        total=None,
+    )
+    return Result(data=answer.payload.data, meta=meta)
+
+
+list_dimensions = sync(list_dimensions_async)
+
+
+def _no_dimension(
+    domain_code: str, dimension_id: str, asked: str, dimensions: Sequence[Dimension]
+) -> NotFoundError:
+    """``NotFoundError`` for a dimension that the dataset's structure does not name."""
+    ids = [dimension.id for dimension in dimensions]
+    parts = [part.id for dimension in dimensions for part in dimension.subdimensions]
+    named = f"the dimensions {_listed(ids)}" if ids else "no dimension"
+    if parts:
+        named += f", and their parts {_listed(parts)}"
+    near = closest(dimension_id, {known: known for known in [*ids, *parts]})
+    hint = f" Did you mean {', '.join(code for code, _ in near)}?" if near else ""
+    return NotFoundError(
+        f"{domain_code} has no dimension {dimension_id!r}: FAOSTAT answered {asked} "
+        f"{EMPTY_500}; {_dataset_listed(domain_code)}, and the structure of {domain_code} "
+        f'names {named}.{hint} list_dimensions("{domain_code}") lists them (over MCP, the '
+        f"tool {tool_name(SOURCE, 'list_dimensions')}).",
+        source=SOURCE,
+    )
+
+
+async def _refused_code_list(
+    domain_code: str, dimension_id: str, lang: Lang
+) -> NotFoundError | UpstreamError:
+    """What FAOSTAT's empty HTTP 500 to a code list meant, read from the domains and the structure.
+
+    The list of domains first, then the dataset's structure in English, both through the
+    client's cache: a dataset that the list lacks, or a dimension that the structure names
+    neither as a dimension nor as a part, is ``NotFoundError``; where both name it, or
+    where the structure is refused alike, FAOSTAT's answer stays its ``UpstreamError``.
+    """
+    asked = _sent(api.get_code_list.code_list_path(lang.value, dimension_id, domain_code))
+    refused = await _no_dataset(domain_code, asked)
+    if refused is not None:
+        return refused
+    try:
+        structure = await api.get_dimensions.get_dimensions(LANG, domain_code)
+    except NotFoundError:
+        both = f"{asked} and {_sent(api.get_dimensions.dimensions_path(LANG, domain_code))}"
+        return _upstream_500(both, _dataset_listed(domain_code))
+    dimensions = structure.payload.data
+    known = {dimension.id for dimension in dimensions} | {
+        part.id for dimension in dimensions for part in dimension.subdimensions
+    }
+    if dimension_id in known:
+        checked = f"{_dataset_listed(domain_code)} and the structure of {domain_code} names"
+        return _upstream_500(asked, f"{checked} {dimension_id}")
+    return _no_dimension(domain_code, dimension_id, asked, dimensions)
+
+
+async def list_codes_async(
+    domain_code: str,
+    dimension_id: str,
+    *,
+    search: str | None = None,
+    show_lists: bool = True,
+    lang: Lang = Lang.EN,
+) -> Result[list[CodeItem]]:
+    """List the codes of one dimension of any FAOSTAT dataset, the values its filter takes.
+
+    One request to getCodeList, kept for a day, filtered by search over code and label.
+    dimension_id is a dimension's or a part's id as list_dimensions names it; FS's year3
+    codes are one per middle year ("20013", 2001 / 2000-2002), not those the rows print.
+    A code ending ">" lists others (5000> World > (List)); show_lists=False leaves those
+    out. FAOSTAT answers an unknown dataset, an unknown dimension and one the dataset
+    lacks alike, with HTTP 500 and no body; the list of domains and the dataset's structure
+    are then read, and a dataset or dimension they lack raises NotFoundError naming the
+    closest, else the error stays FAOSTAT's, UpstreamError. A call sends the code list
+    and, after that answer, those two, each tried up to four times, twelve requests at most,
+    a login where the process holds no token, and a login and the request again where
+    FAOSTAT refuses with 401 or 403.
+
+    Args:
+        domain_code: The dataset's code, as ``list_domains`` lists it, e.g. ``"QCL"``
+            (Crops and livestock products), ``"MDDW"`` (Minimum Dietary Diversity for
+            Women) or ``"FS"`` (Suite of Food Security Indicators). An empty text,
+            ``"."`` or ``".."`` is refused before sending.
+        dimension_id: A dimension's id or a part's, as ``list_dimensions`` lists them,
+            e.g. ``"area"``, ``"countries"``, ``"year"``, ``"month"`` in PP,
+            ``"survey"`` in MDDW or ``"year3"`` in FS; an empty text, ``"."`` or ``".."``
+            is refused before sending.
+        search: Text to look for in the code or the label, ignoring case, e.g.
+            ``"united"``, ``"231"`` or ``"2001"``; ``None`` lists every code.
+        show_lists: ``True``, upstream's default, lists the codes that stand for a list of
+            others too, those ending ``>``; ``False`` sends ``show_lists=false``, which
+            leaves them out.
+        lang: Language of the labels: ``"en"`` (the default), ``"fr"`` or ``"es"``.
+    """
+    _check_dataset(domain_code)
+    if dimension_id in NO_SEGMENT:
+        raise InvalidRequestError(
+            f"dimension_id={dimension_id!r} names no dimension: give the id of one, as "
+            f"list_dimensions lists them, e.g. 'area' or 'countries'. {NOTHING_SENT}",
+            source=SOURCE,
+        )
+    language = _language(lang)
+    try:
+        answer = await api.get_code_list.get_code_list(
+            language.value, dimension_id, domain_code, show_lists=None if show_lists else False
+        )
+    except NotFoundError as error:
+        raise await _refused_code_list(domain_code, dimension_id, language) from error
+    found = [code for code in answer.payload.data if matches(search, code.code, code.label)]
+    meta = ResultMeta(
+        source=SOURCE,
+        endpoint=api.get_code_list.ENDPOINT,
+        retrieved_at=answer.retrieved_at,
+        published_at=None,
+        vintage=None,
+        request={
+            "lang": language.value,
+            "domain_code": domain_code,
+            "dimension_id": dimension_id,
+            "search": search,
+            "show_lists": show_lists,
+        },
+        total=None,
+    )
+    return Result(data=found, meta=meta)
+
+
+list_codes = sync(list_codes_async)
 
 
 NORMALIZED_TABLE: Final = "All_Data_(Normalized).csv"

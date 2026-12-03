@@ -45,14 +45,20 @@ the account, as https://github.com/xippios/sdk-faostat/pull/3 decided.
 refusals, both HTTP 500 with a plain text body (``Content-Type: text/plain``;
 ``docs/upstream/OBSERVED.md``; ``tests/fixtures/get_data/``): ``Please add at least
 one filter.`` to ``InvalidRequestError`` and ``Index: 0, Size: 0``, an unknown domain, to
-``NotFoundError`` naming the domain. Everything else falls through to core's status
+``NotFoundError`` naming the domain. The structure (``get_dimensions``) and the code
+lists (``getCodeList``) answer an unknown dataset, an unknown dimension and a dimension
+that the dataset lacks alike, with HTTP 500 and no body, which ``classify`` maps to
+``NotFoundError`` too, so core's client does not ask again; ``tasks.list_dimensions`` and
+``tasks.list_codes`` then read which it was. Everything else falls through to core's status
 mapping: the 401 ``Missing Authorization Header`` and the 403 ``Authentication Failed``
 (recorded under ``tests/fixtures/get_data/``) are ``AuthError`` there.
 
-Answers of HTTP 200 are cached in core's ``MemoryCache`` with its default lifetime of
-five minutes for every path, ``{"/": 300.0}``, up to core's ``cache_max_bytes`` of 8 MiB a
-body (sdk-core ADR-0040, decision 3), once ``get_answer`` has decoded them, and an entry
-whose five minutes have passed is dropped at the cache's next read or write:
+Answers of HTTP 200 are cached in core's ``MemoryCache`` (``CACHE_LIFETIMES``): the
+structures and the code lists, ``/{lang}/dimensions/`` and ``/{lang}/codes/``, for a day,
+since they change rarely (https://github.com/xippios/sdk-faostat/issues/20), and every
+other path for core's default of five minutes, up to core's ``cache_max_bytes`` of 8 MiB a
+body (sdk-core ADR-0040, decision 3), once ``get_answer`` has decoded them; an entry whose
+lifetime has passed is dropped at the cache's next read or write:
 ``tasks.get_data``'s look-up of a domain's release date in ``get_groupsanddomains`` costs
 one request per process per five minutes, as does the bulk catalogue (``datasets_E.json``),
 a larger data answer is returned and fetched again the next time, and an answer
@@ -84,7 +90,7 @@ from xippios.core import (
 )
 
 from xippios.faostat._version import __version__
-from xippios.faostat.models import Auth
+from xippios.faostat.models import Auth, Lang
 
 SOURCE = "faostat"
 BASE_URL = "https://faostatservices.fao.org/api/v1"
@@ -120,6 +126,23 @@ _DATA_PATH = re.compile(
 """``get_data``'s path, ``/{lang}/data/{domain_code}`` under ``BASE_URL``."""
 _LOGIN_URL_PATH = httpx.URL(BASE_URL).path + LOGIN_PATH
 """``auth_login``'s path as sent, ``/api/v1/auth/login``."""
+_STRUCTURE_PATH = re.compile(
+    re.escape(httpx.URL(BASE_URL).path) + r"/[^/]+/(?:dimensions/[^/]+|codes/[^/]+/[^/]+)/?"
+)
+"""``get_dimensions``'s and ``getCodeList``'s paths, ``/{lang}/dimensions/{domain_code}`` and
+``/{lang}/codes/{dimension_id}/{domain_code}`` under ``BASE_URL``."""
+CACHE_LIFETIMES: dict[str, float | None] = {
+    "/": 300.0,
+    **{
+        f"{httpx.URL(BASE_URL).path}/{lang}/{kind}/": 86_400.0
+        for lang in Lang
+        for kind in ("codes", "dimensions")
+    },
+}
+"""Seconds the client's cache keeps an answer, by path prefix: a day for the structures and
+the code lists in each language, so that a continuation of ``list_codes`` or
+``list_dimensions`` over MCP sends nothing within it, and five minutes, core's default, for
+every other path."""
 CREDENTIAL_REFUSALS = frozenset({"UserNotFoundException", "NotAuthorizedException"})
 """The Cognito ``__type`` of a login's HTTP 400 that refuses the credentials, as recorded
 under ``tests/fixtures/auth_login/``: ``UserNotFoundException`` for an unknown user
@@ -279,6 +302,12 @@ def classify(response: httpx.Response) -> XippiosError | None:
     - ``Index: 0, Size: 0``, a domain code FAOSTAT does not have, is ``NotFoundError``
       naming the domain and the task, and its tool, that lists the domains (conventions §8).
 
+    ``GET /{lang}/dimensions/{domain_code}`` and ``GET
+    /{lang}/codes/{dimension_id}/{domain_code}`` answer an unknown dataset, an unknown
+    dimension and a dimension that the dataset lacks with HTTP 500 and no body: that is
+    ``NotFoundError``, naming the request and the tasks, and their tools, that list the
+    datasets and their dimensions, and core's client does not ask again (conventions §6).
+
     Everything else falls through, and core's mapping applies: the 401 and 403 of a
     request without a valid token are ``AuthError``, another 500 ``UpstreamError``.
     Messages name the method and the path, ``request_description``'s, never the host or
@@ -294,6 +323,15 @@ def classify(response: httpx.Response) -> XippiosError | None:
         return _login_refused(response)
     if response.status_code != 500:
         return None
+    if _STRUCTURE_PATH.fullmatch(request.url.path) and not response.content.strip():
+        return NotFoundError(
+            f"FAOSTAT answered {request_description(response)} with HTTP 500 and no body, as "
+            "it answers an unknown dataset, an unknown dimension and a dimension that the "
+            "dataset lacks alike; list_domains names the datasets and list_dimensions their "
+            f"dimensions (over MCP, the tools {tool_name(SOURCE, 'list_domains')} and "
+            f"{tool_name(SOURCE, 'list_dimensions')})",
+            source=SOURCE,
+        )
     match = _DATA_PATH.fullmatch(request.url.path)
     if match is None:
         return None
@@ -321,7 +359,7 @@ config = ClientConfig(
     base_url=BASE_URL,
     rate_limit=RATE_LIMIT,
     classify=classify,
-    cache=MemoryCache(),
+    cache=MemoryCache(lifetimes=CACHE_LIFETIMES),
 )
 
 # A source with a documented hourly or daily quota installs a QuotaPolicy of its own on
@@ -335,6 +373,7 @@ client = AsyncClient(config, auth=auth)
 
 __all__ = [
     "BASE_URL",
+    "CACHE_LIFETIMES",
     "CREDENTIAL_REFUSALS",
     "ENV_VARS",
     "FILTER_REFUSAL",

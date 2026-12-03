@@ -269,7 +269,9 @@ def test_a_later_data_call_is_dated_by_the_release_date_an_earlier_call_kept(
     assert later.meta.retrieved_at < before, "before the later call's window"
     cache = config.cache
     assert isinstance(cache, MemoryCache)
-    lifetime = timedelta(seconds=max(seconds for seconds in cache.lifetimes.values() if seconds))
+    seconds = cache.lifetimes["/"]
+    assert seconds is not None, "the data's and the release dates' lifetime"
+    lifetime = timedelta(seconds=seconds)
     assert before - lifetime <= later.meta.retrieved_at <= after, "within the cache's lifetime"
 
 
@@ -1328,7 +1330,14 @@ async def test_download_dataset_is_served_by_no_adapter() -> None:
     assert "/faostat/list_bulk_datasets" in paths
 
 
-CODED_TASKS = ("get_data", "get_series", "list_areas", "list_elements", "list_items")
+CODED_TASKS = (
+    "get_data",
+    "get_series",
+    "list_areas",
+    "list_dimensions",
+    "list_elements",
+    "list_items",
+)
 """The tasks that send FAOSTAT's path parameter ``domain_code``, under upstream's name."""
 
 
@@ -1341,6 +1350,16 @@ def test_a_task_takes_the_domain_by_upstreams_name_first_and_positional(name: st
         inspect.Parameter.POSITIONAL_OR_KEYWORD,
     )
     assert all(p.kind is inspect.Parameter.KEYWORD_ONLY for p in parameters[1:]), name
+
+
+def test_list_codes_takes_the_dataset_and_the_dimension_first_and_positional() -> None:
+    """``getCodeList``'s two path parameters identify the list, under upstream's names."""
+    parameters = list(inspect.signature(tasks.list_codes).parameters.values())
+    assert [(p.name, p.kind) for p in parameters[:2]] == [
+        ("domain_code", inspect.Parameter.POSITIONAL_OR_KEYWORD),
+        ("dimension_id", inspect.Parameter.POSITIONAL_OR_KEYWORD),
+    ]
+    assert all(p.kind is inspect.Parameter.KEYWORD_ONLY for p in parameters[2:])
 
 
 def test_download_dataset_takes_the_catalogues_dataset_code() -> None:
@@ -1358,6 +1377,8 @@ def test_get_series_takes_its_codes_by_keyword(respx_mock: respx.MockRouter) -> 
 PAGED_TOOLS = (
     "list_areas",
     "list_bulk_datasets",
+    "list_codes",
+    "list_dimensions",
     "list_domains",
     "list_elements",
     "list_items",

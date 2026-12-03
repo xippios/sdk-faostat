@@ -10,11 +10,13 @@ United States of America (area 231) in 2020, cut to its first five rows with
 ``page_size=5`` and ``page_number=1``. ``get_series`` has one, on the replay tests'
 slice: wheat production in the United States of America, 2015 to 2021, QCL's
 ``area`` 231, ``item`` 15 and ``element`` 2510. ``list_domains`` has one, and the three
-code-list tasks one each per domain, answered from the packaged tables without a request;
-the other look-ups of the release dates, ``get_series``'s among them, and ``list_domains``
-answer from the client's cache, which lives for the run, and each ``get_data`` test's check
-that every column the answer prints is named or kept in ``columns`` reads its data request
-from the cache as well. The bulk tasks have one each, without the account:
+code-list tasks one each per domain, answered from the packaged tables without a request.
+``list_dimensions`` has one, FS's structure, and ``list_codes`` one, FS's ``year3`` codes,
+one request each, two in all, which the client's cache keeps for a day. The other look-ups
+of the release dates, ``get_series``'s among them, and ``list_domains`` answer from the
+client's cache, which lives for the run, and each ``get_data`` test's check that every
+column the answer prints is named or kept in ``columns`` reads its data request from the
+cache as well. The bulk tasks have one each, without the account:
 ``list_bulk_datasets``'s fetches the catalogue, and ``download_dataset``'s downloads
 MDDW's ZIP, the smallest dataset's, to a temporary file and reads its table with
 ``parse_bulk_csv`` and its code lists with ``parse_bulk_codes``, the live parser test of the
@@ -54,6 +56,7 @@ from xippios.faostat.models import (
     BulkRecord,
     CodeItem,
     DataRecord,
+    Dimension,
     Domain,
 )
 from xippios.faostat.parse import parse_bulk_codes, parse_bulk_csv
@@ -176,6 +179,26 @@ async def test_get_series() -> None:
     )
     released = await api.get_groupsanddomains.get_groupsanddomains(tasks.LANG)
     assert_dated_by_its_reads(meta.retrieved_at, answer.retrieved_at, released.retrieved_at)
+
+
+async def test_list_dimensions() -> None:
+    """FS's structure, one request: ``year3`` in place of ``year``."""
+    result = await tasks.list_dimensions_async("FS")
+    assert result.data
+    assert all(isinstance(dimension, Dimension) for dimension in result.data)
+    assert "year3" in {dimension.id for dimension in result.data}
+    assert all(dimension.subdimensions for dimension in result.data)
+    assert result.meta.endpoint == "get_dimensions"
+    assert result.meta.vintage is None
+
+
+async def test_list_codes() -> None:
+    """FS's ``year3`` codes, one request: one code per middle year of three."""
+    result = await tasks.list_codes_async("FS", "year3")
+    assert result.data
+    assert all(isinstance(code, CodeItem) and code.code and code.label for code in result.data)
+    assert result.meta.endpoint == "getCodeList"
+    assert result.meta.vintage is None
 
 
 async def test_list_domains() -> None:
