@@ -75,7 +75,7 @@ def table_of(sample: Path) -> tuple[list[str], list[list[str]]]:
 
 def lists_of(sample: Path) -> dict[str, tuple[list[str], list[list[str]]]]:
     """The header and the rows of each code list, by its member's name, as the stdlib reads
-    them, each header without the space that it opens with."""
+    them, each header without the space that it opens with in MDDW's."""
     lists = {}
     for name, data in members_of(sample).items():
         if name != table_name(sample):
@@ -381,15 +381,16 @@ def test_parse_bulk_codes_reads_every_row_of_mddws_four_lists() -> None:
 
 
 def test_parse_bulk_codes_names_the_flags_and_the_elements_as_the_table_does() -> None:
-    """A code's columns read under the names its table's row has them under: the fields of
-    ``BulkRecord`` that the two lists print, and the same headers in ``columns``."""
+    """A code's columns read under the names its table's row has them under: the fields that
+    ``BulkRecord`` has for a header, and in MDDW's lists the same headers in ``columns``."""
     header, _ = table_of(MDDW)
     row = next(parse_bulk_csv(MDDW))
     lists = lists_of(MDDW)
-    assert set(NAMED_IN_A_LIST) == {
-        *lists[list_name("_Elements.csv")][0],
-        *lists[list_name("_Flags.csv")][0],
-    }
+    shared = {"Area Code", "Area", "Item Code", "Item", "Element Code", "Element", "Flag"}
+    assert NAMED.keys() & NAMED_IN_A_LIST.keys() == shared
+    assert all(NAMED[column] == NAMED_IN_A_LIST[column] for column in shared)
+    named = {*lists[list_name("_Elements.csv")][0], *lists[list_name("_Flags.csv")][0]}
+    assert named <= NAMED_IN_A_LIST.keys()
     for code in parse_bulk_codes(MDDW):
         if code.member.endswith("_Flags.csv"):
             assert code.flag
@@ -404,8 +405,36 @@ def test_parse_bulk_codes_names_the_flags_and_the_elements_as_the_table_does() -
         column.startswith(" ")
         for name in lists
         for column in members_of(MDDW)[name].decode("utf-8").splitlines()[0].split(",")
-    ), "the space that each header of a list opens with, and none of the table's"
+    ), "the space that each header of MDDW's lists opens with, and none of its table's"
     assert not any(column.startswith(" ") for column in header)
+
+
+def test_parse_bulk_codes_names_the_areas_and_the_items_with_both_their_codes(
+    tmp_path: Path,
+) -> None:
+    """RL's sample with four lists added, written here in the form of TCLI's, which
+    ``docs/upstream/OBSERVED.md`` notes: no cell quoted, a semicolon in a label where the
+    table has a comma, the M49 and the CPC code with a leading apostrophe, and a space before
+    one header alone.
+
+    The sample so changed is an input of the test, not an answer from FAOSTAT.
+    """
+    lists = {
+        "AreaCodes": b"Area Code,M49 Code,Area\r\n41,'156,China; mainland\r\n",
+        "Flags": b"Flag, Description\r\nE,Estimated value\r\n",
+        "Indicators": b"Indicator Code,Indicator\r\n506,Terms of trade\r\n",
+        "ItemCodes": b"Item Code,CPC Code,Item\r\n515,'01341,Apples\r\n",
+    }
+    prefix = table_name(RL).removesuffix(MEMBER_SUFFIX)
+    members = {f"{prefix}_{name}.csv": data for name, data in lists.items()}
+    path = zipped(tmp_path / "lists.zip", {**members_of(RL), **members})
+    area, flag, indicator, item = codes = list(parse_bulk_codes(path))
+    assert [code.member for code in codes] == list(members), "one row of each list"
+    assert (area.area_code, area.m49_code, area.area) == ("41", "'156", "China; mainland")
+    assert (flag.flag, flag.description) == ("E", "Estimated value")
+    assert (item.item_code, item.cpc_code, item.item) == ("515", "'01341", "Apples")
+    assert all(code.columns == {} for code in (area, flag, item)), "every column a field"
+    assert indicator.columns == {"Indicator Code": "506", "Indicator": "Terms of trade"}
 
 
 def test_parse_bulk_codes_is_a_generator() -> None:
