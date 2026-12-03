@@ -4,15 +4,22 @@
 
 ``get_data`` sends one ``get_data`` request (``api.get_data``) for a domain and the codes
 given and returns the answer's rows; every request of the package to the API carries the
-FAO account's bearer token, ``_client.LoginAuth``'s. It sends ``lang=en`` and the output
-options the portal sends, fixed (``OUTPUT_OPTIONS``: ``show_codes``, ``show_unit``,
-``show_flags`` and ``show_notes`` true, ``null_values`` false, ``output_type`` objects;
-not in the OpenAPI document, as ``docs/upstream/OBSERVED.md`` notes),
-and ``page_size`` and ``page_number`` only when given: the default is one
-request for every row the query matches. Release metadata: the data answer carries no
+FAO account's bearer token, ``_client.LoginAuth``'s. It filters by ``area``, ``item``,
+``element`` and ``year``, the four that the OpenAPI document names, and by any other
+dimension in ``filters``, each under the dimension's id as ``get_dimensions`` names it, the
+parameter FAOSTAT filters by, where it ignores the ``List1Codes`` that the structure gives
+with ``full`` (``docs/upstream/OBSERVED.md``); an id that ``get_data`` sends itself is
+refused. It sends the language given, ``null_values`` as given, false by default, and the
+output options the portal sends, fixed (``OUTPUT_OPTIONS``: ``show_codes``, ``show_unit``,
+``show_flags`` and ``show_notes`` true, ``output_type`` objects; not in the OpenAPI
+document, as ``docs/upstream/OBSERVED.md`` notes), and ``page_size`` and ``page_number``
+only when given: the default is one request for every row the query matches. In French or
+Spanish the rows' headers are translated too, so ``models.DataResponse`` reads them by
+their columns' descriptions in ``metadata.dsd``, and a row has the same fields in each
+language. Release metadata: the data answer carries no
 date, so ``meta.vintage`` is the domain's ``date_update`` as ``get_groupsanddomains``
-prints it (``"2025-12-31"``), read after the data answer through the cache (one request
-per process per five minutes), ``None`` for a domain the list lacks; ``meta.published_at``
+prints it (``"2025-12-31"``), read in English after the data answer through the cache (one
+request per process per five minutes), ``None`` for a domain the list lacks; ``meta.published_at``
 stays ``None``, since a date is no release time (conventions §4). ``meta.retrieved_at`` is
 the older of the two reads' times, the kept release date's where the cache served it.
 Where that read fails, after the client's tries, the rows that came are returned, with
@@ -23,16 +30,24 @@ dataset's own: a field of ``models.DataRecord`` whose column the dataset does no
 ``None``, and every column no field names stays in its ``columns``
 (https://github.com/xippios/sdk-faostat/issues/27).
 
-``get_series`` is one ``get_data`` request for an area, item and element over a year
-range: ``since`` and ``until`` become ``get_data``'s ``year`` filter, the years
-``since..until`` as upstream's comma list, or no ``year`` filter when both are ``None``,
-which answers every year the domain holds; one without the other is refused before any
-request (https://github.com/xippios/sdk-faostat/pull/5; sdk-core ADR-0028: upstream's
-own filter, nothing cut on the client). It composes the task, not the wrapper, as
-sdk-eurostat's slices compose theirs (conventions §2), so the filter refusal,
-the code checks, ``classify`` and the meta rules are ``get_data``'s; its ``meta`` is
-``get_data``'s, ``meta.request`` the year list sent plus ``since`` and ``until`` as
-given. One request, so no ceiling in conventions §4's sense; the rows keep upstream's
+``get_series`` is one ``get_data`` request over a year range, filtered as ``get_data``
+filters, an area, an item and an element where the dataset has them: ``since`` and
+``until`` become the years ``since..until`` as upstream's comma list, or no year filter
+when both are ``None``, which answers every year the domain holds; one without the other
+is refused before any request (https://github.com/xippios/sdk-faostat/pull/5; sdk-core
+ADR-0028: upstream's own filter, nothing cut on the client). With both, it reads the
+dataset's structure first (``list_dimensions``, kept for a day): the years go to ``year``
+where the dataset has it, and to ``year3`` where it has that instead, FS, which ignores
+``year`` and answers ``year3`` by the codes of its own list alone, one per middle year of
+three, ``"20013"`` for ``2001 / 2000-2002``. Those codes come from that list
+(``list_codes``, kept for a day), each whose label opens with a year from ``since`` to
+``until``; a range that none opens with is refused. A dataset with neither has its
+``since`` and ``until`` refused, after its structure is read and before any data is asked
+for. It composes the task, not the wrapper, as sdk-eurostat's slices compose theirs
+(conventions §2), so the filter refusal, the code checks, ``classify`` and the meta rules
+are ``get_data``'s, checked before the structure is read; its ``meta`` is ``get_data``'s,
+``meta.request`` the year list or the ``year3`` codes sent plus ``since`` and ``until`` as
+given. One data request, so no ceiling in conventions §4's sense; the rows keep upstream's
 order, area, item, year ascending in every recorded answer.
 
 Every task takes the domain by FAOSTAT's name for it, ``domain_code``, positional,
@@ -41,7 +56,9 @@ Every task takes the domain by FAOSTAT's name for it, ``domain_code``, positiona
 (conventions §2). Every refusal before a request says that nothing was sent (conventions §5).
 
 ``list_domains`` answers from ``get_groupsanddomains``, every domain and subgroup with its
-group and release dates, filtered by ``search`` in Python (``xippios.core.matches``).
+group and release dates, in the language given, filtered by ``search`` in Python
+(``xippios.core.matches``); ``section`` sends the portal's section (``models.Section``),
+whose three lists differ, and nothing without it.
 
 ``list_dimensions`` answers a dataset's structure from ``get_dimensions``
 (``api.get_dimensions``), and ``list_codes`` the codes of any of its dimensions, or of a
@@ -60,11 +77,12 @@ both name it the answer stays FAOSTAT's error, ``UpstreamError`` with status 500
 ``list_areas``, ``list_elements`` and ``list_items`` answer from the package's copies of
 ``getCodeList``'s ``codes/<dimension>/<domain>`` for QCL, TCL, FBS, PP and RL
 (``params``; https://github.com/xippios/sdk-faostat/pull/4), without a request, filtered by
-``search`` over code and label; ``meta`` is the packaged file's (``PackagedList.meta``:
-``endpoint`` ``getCodeList``, ``retrieved_at`` the file's ``fetched``, ``vintage`` and
-``total`` ``None``; sdk-core ADR-0041). With them ``get_data`` checks the area, element
-and item codes of those five domains before it sends, since FAOSTAT answers an unknown
-code with no rows: a code the domain's table lacks is refused with core's
+``search`` over code and label, their labels English, as the tables hold them; ``meta`` is
+the packaged file's (``PackagedList.meta``: ``endpoint`` ``getCodeList``, ``retrieved_at``
+the file's ``fetched``, ``vintage`` and ``total`` ``None``; sdk-core ADR-0041). With them
+``get_data`` checks the area, element and item codes of those five domains before it sends,
+since FAOSTAT answers an unknown code with no rows: a code the domain's table lacks is
+refused with core's
 ``UnknownCode`` by one ``check`` of the codes given on the table's declaration,
 ``params.table``, naming the table, its fetch date and the closest codes (conventions §5;
 sdk-core ADR-0045). The element tables hold the filter codes, and nothing is translated
@@ -97,8 +115,10 @@ names the member it holds, ``All_Data_(Normalized).csv`` (sdk-core ADR-0020, dec
 
 import json
 import os
+import re
 from collections.abc import Mapping, Sequence
 from datetime import datetime
+from enum import StrEnum
 from typing import Any, Final, NamedTuple
 
 import httpx
@@ -120,7 +140,15 @@ from xippios.core import (
 
 from xippios.faostat import api, params
 from xippios.faostat._client import BASE_URL, FILTER_REFUSAL, SOURCE, client
-from xippios.faostat.models import BulkDataset, CodeItem, DataRecord, Dimension, Domain, Lang
+from xippios.faostat.models import (
+    BulkDataset,
+    CodeItem,
+    DataRecord,
+    Dimension,
+    Domain,
+    Lang,
+    Section,
+)
 
 NOTHING_SENT: Final = "Nothing was sent."
 """The sentence of every refusal before a request, after its first (conventions §5)."""
@@ -247,23 +275,68 @@ the cache's 8 MiB, past which a continuation would send its request again (conve
 """
 
 LANG: Final = Lang.EN.value
-"""The language the tasks without ``lang`` ask for, and the one ``list_codes`` reads a dataset's
-structure in: ``en`` of the OpenAPI document's ``lang``, ``en``, ``fr`` and ``es``."""
+"""The language the tasks without ``lang`` ask for, and the one that ``get_data`` reads the
+release date in, ``list_codes`` and ``get_series`` a dataset's structure and ``get_series``
+its ``year3`` list: ``en`` of the OpenAPI document's ``lang``, ``en``, ``fr`` and ``es``."""
 
 OUTPUT_OPTIONS: Mapping[str, bool | str] = {
     "show_codes": True,
     "show_unit": True,
     "show_flags": True,
     "show_notes": True,
-    "null_values": False,
     "output_type": "objects",
 }
-"""The output options ``get_data`` sends, those the portal sends, which
+"""The output options ``get_data`` sends, fixed, those the portal sends, which
 ``docs/upstream/OBSERVED.md`` notes beside the same 15 columns of an answer without them;
-not in the OpenAPI document."""
+not in the OpenAPI document. ``null_values``, which the portal sends false, is an argument."""
 
 Codes = str | int | Sequence[str | int]
 """One code or several: ``"231"``, ``2020`` or ``["15", "27"]``."""
+
+OWN_ARGUMENTS: Final = (
+    "area",
+    "item",
+    "element",
+    "year",
+    "area_cs",
+    "item_cs",
+    "null_values",
+    "page_size",
+    "page_number",
+)
+"""The arguments of ``get_data`` that it sends under their own names."""
+
+PATH_ARGUMENTS: Final = ("domain_code", "lang")
+"""The arguments of ``get_data`` that it sends in the path, ``/<lang>/data/<domain_code>``."""
+
+SENT_ITSELF: frozenset[str] = frozenset({*OWN_ARGUMENTS, *PATH_ARGUMENTS, *OUTPUT_OPTIONS})
+"""The parameters ``get_data`` sends itself, which no id of ``filters`` may name, in any case:
+the dimension's filter would stand beside the argument's, or name an option."""
+
+SERIES_YEARS: Final = ("year", "year3")
+"""The dimensions ``get_series`` fills from ``since`` and ``until``, the first that the
+dataset's structure names, so that no id of its ``filters`` names them."""
+SERIES_ARGUMENTS: Final = (*SERIES_YEARS, "since", "until")
+"""What no id of ``get_series``'s ``filters`` names: its years' dimensions and arguments."""
+YEAR3: Final = "year3"
+"""FS's dimension of periods, which takes the codes of its own list, one per middle year."""
+MIDDLE_YEAR: Final = re.compile(r"(\d{4})\b")
+"""The year a ``year3`` code's label opens with, its middle year: ``2001 / 2000-2002``."""
+
+
+def _member[Member: StrEnum](kind: type[Member], value: Member | str, name: str) -> Member:
+    """``value`` as a member of ``kind``, ``Lang`` or ``Section``, a plain text taken.
+
+    Raises:
+        InvalidRequestError: ``value`` is none of the enum's values, ``lang="de"`` say.
+    """
+    try:
+        return kind(value)
+    except ValueError:
+        allowed = ", ".join(repr(member.value) for member in kind)
+        raise InvalidRequestError(
+            f"{name}={value!r} is not one of {allowed}. {NOTHING_SENT}", source=SOURCE
+        ) from None
 
 
 def _joined(codes: Codes | None, name: str) -> str | None:
@@ -296,6 +369,41 @@ def _joined(codes: Codes | None, name: str) -> str | None:
             source=SOURCE,
         )
     return text
+
+
+def _filters(filters: Mapping[str, Codes | None] | None) -> dict[str, str]:
+    """``filters`` as sent, each dimension's codes as upstream's comma list, under its id.
+
+    A filter given ``None`` is left out, as an argument left ``None`` is.
+
+    Raises:
+        InvalidRequestError: An id is empty or names a parameter that ``get_data`` sends
+            itself (``SENT_ITSELF``), or its codes are none or a text with commas.
+    """
+    sent: dict[str, str] = {}
+    for dimension, codes in (filters or {}).items():
+        if not dimension.strip():
+            raise InvalidRequestError(
+                f"filters names a dimension without an id ({dimension!r}): give a "
+                f"dimension's id, as list_dimensions lists them. {NOTHING_SENT}",
+                source=SOURCE,
+            )
+        own = dimension.lower()
+        if own in SENT_ITSELF:
+            argument = (
+                f", by its argument {own}" if own in {*OWN_ARGUMENTS, *PATH_ARGUMENTS} else ""
+            )
+            raise InvalidRequestError(
+                f"filters[{dimension!r}]: get_data sends {dimension} itself{argument}, so "
+                "filters cannot; filters takes the ids of the other dimensions, as "
+                f"list_dimensions lists them (over MCP, the tool "
+                f"{tool_name(SOURCE, 'list_dimensions')}). {NOTHING_SENT}",
+                source=SOURCE,
+            )
+        joined = _joined(codes, f"filters[{dimension!r}]")
+        if joined is not None:
+            sent[dimension] = joined
+    return sent
 
 
 FAO_CODES: Final = "FAO"
@@ -385,6 +493,45 @@ async def _release_date(domain_code: str) -> _ReleaseDate:
     return _ReleaseDate(answer.payload.printed.get(domain_code), answer.retrieved_at, [])
 
 
+def _checked(
+    domain_code: str,
+    *,
+    area: Codes | None,
+    item: Codes | None,
+    element: Codes | None,
+    year: Codes | None,
+    filters: Mapping[str, Codes | None] | None,
+    area_cs: str | None,
+    item_cs: str | None,
+) -> tuple[dict[str, str | None], dict[str, str]]:
+    """The four filters and ``filters`` as sent, once every check before a request passed.
+
+    Raises:
+        InvalidRequestError: A filter is malformed, an id of ``filters`` names a parameter
+            that ``get_data`` sends itself, or no filter is given.
+        UnknownCode: A code that the domain's packaged table lacks.
+    """
+    given = {
+        "area": _joined(area, "area"),
+        "item": _joined(item, "item"),
+        "element": _joined(element, "element"),
+        "year": _joined(year, "year"),
+    }
+    others = _filters(filters)
+    if all(value is None for value in given.values()) and not others:
+        raise InvalidRequestError(
+            f'FAOSTAT refuses a data query without a filter ("{FILTER_REFUSAL}"): pass '
+            f"area, item, element, year or a dimension's id in filters. {NOTHING_SENT}",
+            source=SOURCE,
+        )
+    if area_cs is None or area_cs == FAO_CODES:
+        _check("area", area, domain_code)
+    if item_cs is None or item_cs == FAO_CODES:
+        _check("item", item, domain_code)
+    _check("element", element, domain_code)
+    return given, others
+
+
 async def get_data_async(
     domain_code: str,
     *,
@@ -392,25 +539,27 @@ async def get_data_async(
     item: Codes | None = None,
     element: Codes | None = None,
     year: Codes | None = None,
+    filters: Mapping[str, Codes | None] | None = None,
     area_cs: str | None = None,
     item_cs: str | None = None,
+    null_values: bool = False,
     page_size: int | None = None,
     page_number: int | None = None,
+    lang: Lang = Lang.EN,
 ) -> Result[list[DataRecord]]:
-    """Get one FAOSTAT domain's rows for the areas, items, elements and years given.
+    """Get one FAOSTAT dataset's rows, filtered by any of its dimensions.
 
-    One request to FAOSTAT's data endpoint; the rows come in upstream's order (area, item,
-    year ascending), each with its dataset's columns, the value as printed with its number
-    beside it. Give at least one of area, item, element and year, as FAOSTAT asks, or it
-    refuses before any request. Without page_size every matching row comes in one answer:
-    keep the filters narrow, or page.
-    For QCL, TCL, FBS, PP and RL, whose code lists the package carries, every area,
-    element and item code is checked first, and one the domain lacks raises UnknownCode
-    naming the closest codes; another domain's unknown code gives an empty list.
-    meta.vintage is the domain's last update as list_domains prints it, or None with a
-    note if unread. A call sends the data and the domain's release date, each tried up to
-    four times, a login where the process holds no token, and a login and the request
-    again where FAOSTAT refuses with 401 or 403.
+    One data request; rows in upstream's order, with the dataset's columns. Filter by
+    area, item, element and year, and by any other dimension's id in filters
+    (list_dimensions names them); with no filter it refuses before any request. Without
+    page_size every matching row comes in one answer: keep the filters narrow, or page.
+    Name a country for TM, EA and FT, whose whole years time out with HTTP 504.
+    For QCL, TCL, FBS, PP and RL, whose code lists ship, area, element and item codes are
+    checked first, and one the domain lacks raises UnknownCode naming the closest; another
+    domain's unknown code gives an empty list. meta.vintage is the domain's last update,
+    or None with a note if unread. A call sends the data and the domain's release date,
+    each tried up to four times, a login where the process holds no token, and a login and
+    the request again where FAOSTAT refuses with 401 or 403.
 
     Args:
         domain_code: The domain's code, as ``list_domains`` lists it, e.g. ``"QCL"`` (Crops
@@ -427,6 +576,13 @@ async def get_data_async(
             ``element_code`` is ``"5510"`` (Production); ``5510`` as a filter matches
             nothing and is refused.
         year: One year or several, e.g. ``2020`` or ``[2015, 2016, 2017]``; never checked.
+            FS has no ``year`` and ignores it: its periods are ``year3``, in ``filters`` or
+            through ``get_series``.
+        filters: Any other dimension's codes by its id, as ``list_dimensions`` names it,
+            one code or several, as ``list_codes`` lists them, e.g. ``{"month": "7001"}``
+            (January) for PP, ``{"survey": "024_2024"}`` for MDDW or ``{"reporterarea":
+            "231", "partnerarea": "110"}`` for TM; each sent under its id, unchecked. An
+            id that ``get_data`` sends itself (``area``, ``lang``, ``page_size``) is refused.
         area_cs: The coding system of ``area``, one the domain's dimensions list
             (``"M49"``, ``"FAO"``, ``"ISO2"``, ``"ISO3"`` in QCL); ``None`` sends FAO's
             codes, which the rows print under ``area_code``. Given, the rows print the
@@ -439,37 +595,38 @@ async def get_data_async(
             sends FAO's codes, which the rows print under ``item_code``. Given, the rows
             print the codes under a header naming the system (``Item Code (FAO)``), kept
             in ``columns``, and ``item_code`` is ``None``.
+        null_values: ``True`` adds the rows of which FAOSTAT holds nothing, without a
+            unit, a value or flags; ``False``, the default, leaves them out. A row whose
+            value is missing comes either way, flagged ``O``, its ``value`` ``None``.
         page_size: Rows per page, e.g. ``100``; with ``page_number``, one page of the
             answer. ``None`` returns every row.
         page_number: The page to return, from 1, e.g. ``2`` (rows 101 to 200 with
             ``page_size=100``).
+        lang: Language of the labels and the headers: ``"en"`` (the default), ``"fr"`` or
+            ``"es"``. The rows are read by their columns' descriptions, so a row has the
+            same fields in each.
     """
-    filters = {
-        "area": _joined(area, "area"),
-        "item": _joined(item, "item"),
-        "element": _joined(element, "element"),
-        "year": _joined(year, "year"),
-    }
-    if all(value is None for value in filters.values()):
-        raise InvalidRequestError(
-            f'FAOSTAT refuses a data query without a filter ("{FILTER_REFUSAL}"): pass '
-            f"area, item, element or year. {NOTHING_SENT}",
-            source=SOURCE,
-        )
-    if area_cs is None or area_cs == FAO_CODES:
-        _check("area", area, domain_code)
-    if item_cs is None or item_cs == FAO_CODES:
-        _check("item", item, domain_code)
-    _check("element", element, domain_code)
+    language = _member(Lang, lang, "lang")
+    given, others = _checked(
+        domain_code,
+        area=area,
+        item=item,
+        element=element,
+        year=year,
+        filters=filters,
+        area_cs=area_cs,
+        item_cs=item_cs,
+    )
     sent: dict[str, Any] = {
-        **filters,
+        **given,
         "area_cs": area_cs,
         "item_cs": item_cs,
         "page_size": page_size,
         "page_number": page_number,
         **OUTPUT_OPTIONS,
+        "null_values": null_values,
     }
-    answer = await api.get_data.get_data(LANG, domain_code, **sent)
+    answer = await api.get_data.get_data(language.value, domain_code, filters=others, **sent)
     released = await _release_date(domain_code)
     reads = [answer.retrieved_at, released.retrieved_at]
     meta = ResultMeta(
@@ -478,7 +635,13 @@ async def get_data_async(
         retrieved_at=min(read for read in reads if read is not None),
         published_at=None,
         vintage=released.vintage,
-        request={"lang": LANG, "domain_code": domain_code, **sent},
+        request={
+            "lang": language.value,
+            "domain_code": domain_code,
+            **given,
+            "filters": others or None,
+            **{name: value for name, value in sent.items() if name not in given},
+        },
         total=None,
         notes=released.notes,
     )
@@ -514,49 +677,142 @@ def _series_years(since: int | None, until: int | None) -> list[int] | None:
     return list(range(since, until + 1))
 
 
+async def _years_dimension(domain_code: str) -> str:
+    """The dimension ``get_series`` sends its years under: ``year``, else ``year3``.
+
+    Read from the dataset's structure in English, which the client's cache keeps for a day.
+
+    Raises:
+        InvalidRequestError: The dataset has neither, so ``since`` and ``until`` cannot
+            filter it.
+        NotFoundError: FAOSTAT has no such dataset, as ``list_dimensions`` tells it.
+    """
+    structure = await list_dimensions_async(domain_code)
+    ids = [dimension.id for dimension in structure.data]
+    for dimension in SERIES_YEARS:
+        if dimension in ids:
+            return dimension
+    raise InvalidRequestError(
+        f"{domain_code} has no dimension year or year3, so since and until cannot filter "
+        f"it: its structure names {_listed(ids) if ids else 'no dimension'}. Leave since and "
+        "until out and pass the codes of those dimensions in filters, as list_codes lists "
+        f"them (over MCP, the tool {tool_name(SOURCE, 'list_codes')}). Its structure was "
+        "asked for, and no data was asked for.",
+        source=SOURCE,
+    )
+
+
+async def _middle_years(domain_code: str, since: int, until: int) -> list[str]:
+    """The codes of the dataset's ``year3`` list whose label opens with a year of the range.
+
+    Oldest first, ``["20013", "20023"]`` for 2001 to 2002 in FS. Read in English, from the
+    list that the client's cache keeps for a day.
+
+    Raises:
+        InvalidRequestError: No label of the list opens with a year of the range.
+    """
+    listed = (await list_codes_async(domain_code, YEAR3)).data
+    middle = {
+        code.code: int(opened[1]) for code in listed if (opened := MIDDLE_YEAR.match(code.label))
+    }
+    chosen = sorted((year, code) for code, year in middle.items() if since <= year <= until)
+    if chosen:
+        return [code for _, code in chosen]
+    held = sorted(middle.values())
+    span = f"from {held[0]} to {held[-1]}" if held else "none"
+    raise InvalidRequestError(
+        f"{domain_code}'s year3 list has no period whose middle year is from {since} to "
+        f"{until}: its periods are named by their middle years, {span} "
+        f'(list_codes("{domain_code}", "year3"), over MCP the tool '
+        f"{tool_name(SOURCE, 'list_codes')}). Its structure and that list were asked for, "
+        "and no data was asked for.",
+        source=SOURCE,
+    )
+
+
 async def get_series_async(
     domain_code: str,
     *,
-    area: Codes,
-    item: Codes,
-    element: Codes,
+    area: Codes | None = None,
+    item: Codes | None = None,
+    element: Codes | None = None,
+    filters: Mapping[str, Codes | None] | None = None,
     since: int | None = None,
     until: int | None = None,
+    lang: Lang = Lang.EN,
 ) -> Result[list[DataRecord]]:
-    """Get a FAOSTAT domain's yearly series for an area, an item and an element over a year range.
+    """Get a FAOSTAT dataset's yearly series over a year range, filtered as get_data filters.
 
-    One get_data request with the years since to until as its year filter; without either
-    there is no year filter, and every year the domain holds comes. Give both or neither:
-    one alone, or since after until, is refused before any request. Rows come in
-    upstream's order, area, item, year ascending, so one code of each gives one series,
-    oldest year first, and lists give several. A year the domain does not hold or has not
-    released has no row, and nothing is filled in; a missing value is None. The codes are
-    checked as get_data checks them, and meta is get_data's, with since and until added
-    to meta.request. A call sends the data and the domain's release date, each tried up
-    to four times, a login where the process holds no token, and a login and the request
-    again where FAOSTAT refuses with 401 or 403.
+    One get_data request with the years since to until as its filter: year where the
+    dataset has it, and for FS, which has year3, the codes of its year3 list whose middle
+    year is in the range. With since and until it reads the dataset's structure first, and
+    FS's year3 list, each kept for a day; a dataset with neither year nor year3 refuses
+    them. Without either, every year comes. Give both or neither: one alone, or since after
+    until, is refused before any request. Rows come in upstream's order, area, item, year
+    ascending. Codes are checked and meta is built as get_data does, with since and until
+    in meta.request.
+    A call sends the structure, the year3 list, the data and the release date, each tried
+    up to four times, a login where the process holds no token, and a login and the
+    request again where FAOSTAT refuses with 401 or 403.
 
     Args:
         domain_code: The domain's code, as ``list_domains`` lists it, e.g. ``"QCL"`` (Crops
-            and livestock products), ``"TCL"`` (trade in crops and livestock products),
-            ``"FBS"`` (Food Balances, 2010-), ``"PP"`` (Producer Prices) or ``"RL"``
-            (Land Use); one FAOSTAT does not have raises ``NotFoundError``.
+            and livestock products), ``"PP"`` (Producer Prices) or ``"FS"`` (Suite of Food
+            Security Indicators); one FAOSTAT does not have raises ``NotFoundError``.
         area: The area's code, FAO's, as ``list_areas`` lists it, e.g. ``"231"`` (United
-            States of America), or several, ``["231", "79"]``.
+            States of America), or several, ``["231", "79"]``; ``None`` where the dataset
+            has no area or every area is wanted.
         item: The item's code, as ``list_items`` lists it, e.g. ``"15"`` (Wheat), or
-            several, ``["15", "56"]``.
+            several, ``["15", "56"]``; ``None`` likewise.
         element: The element's filter code, as ``list_elements`` lists it, e.g.
             ``"2510"`` (Production Quantity in QCL), which answers rows whose
             ``element_code`` is ``"5510"`` (Production); ``5510`` is refused naming
-            ``2510``. Or several, ``["2510", "2312"]``.
+            ``2510``. Or several, ``["2510", "2312"]``; ``None`` likewise.
+        filters: Any other dimension's codes by its id, as ``get_data`` takes them, e.g.
+            ``{"reporterarea": "231", "partnerarea": "110"}`` for TM; ``year``, ``year3``,
+            ``since`` and ``until`` are refused, the years being ``since`` and ``until``'s.
         since: The first year, included, e.g. ``2015``; with ``until``. ``None`` with
             ``until`` ``None`` asks for every year the domain holds.
         until: The last year, included, e.g. ``2021``; with ``since``. ``list_domains``
             prints each domain's latest year as ``year_current`` (``"2024"`` for QCL in
             its recording).
+        lang: Language of the labels and the headers: ``"en"`` (the default), ``"fr"`` or
+            ``"es"``.
     """
     years = _series_years(since, until)
-    answer = await get_data_async(domain_code, area=area, item=item, element=element, year=years)
+    for dimension in filters or {}:
+        if dimension.lower() in SERIES_ARGUMENTS:
+            raise InvalidRequestError(
+                f"filters[{dimension!r}]: the years of a series are since and until's, which "
+                "get_series sends as year or as year3, whichever the dataset has; leave "
+                f"{dimension} out of filters. {NOTHING_SENT}",
+                source=SOURCE,
+            )
+    language = _member(Lang, lang, "lang")
+    _checked(
+        domain_code,
+        area=area,
+        item=item,
+        element=element,
+        year=years,
+        filters=filters,
+        area_cs=None,
+        item_cs=None,
+    )
+    year: list[int] | None = years
+    sent = dict(filters or {})
+    if years is not None and await _years_dimension(domain_code) == YEAR3:
+        year = None
+        sent[YEAR3] = await _middle_years(domain_code, years[0], years[-1])
+    answer = await get_data_async(
+        domain_code,
+        area=area,
+        item=item,
+        element=element,
+        year=year,
+        filters=sent or None,
+        lang=language,
+    )
     meta = ResultMeta(
         **answer.meta.model_dump(exclude={"request"}),
         request={**answer.meta.request, "since": since, "until": until},
@@ -567,21 +823,35 @@ async def get_series_async(
 get_series = sync(get_series_async)
 
 
-async def list_domains_async(*, search: str | None = None) -> Result[list[Domain]]:
+async def list_domains_async(
+    *,
+    search: str | None = None,
+    section: Section | None = None,
+    lang: Lang = Lang.EN,
+) -> Result[list[Domain]]:
     """List FAOSTAT's domains, the datasets ``get_data`` reads, with their groups and release dates.
 
     One request to ``groupsanddomains``, cached for five minutes. Each row is a domain
     (``domain_level`` 2 or 3) or a subgroup of domains (``domain_level`` 1,
     ``subgroup_flag`` ``"1"``, no dates), with its group, its last update, a date
     (``date_update``, ``2025-12-31``), its current and next release as printed
-    (``release_current``, ``release_next``) and its contact.
+    (``release_current``, ``release_next``) and its contact. A section of the portal
+    lists other rows: ``browse`` leaves the subgroups out, and ``compare`` some
+    datasets too.
 
     Args:
         search: Text to look for, ignoring case, in a row's ``domain_code``,
             ``domain_name`` or ``group_name``, e.g. ``"QCL"``, ``"crops"`` or
             ``"prices"``; ``None`` lists every row.
+        section: The portal's section the list serves: ``"download"``, every domain and
+            subgroup, as ``None`` lists them, ``"browse"`` or ``"compare"``.
+        lang: Language of the names: ``"en"`` (the default), ``"fr"`` or ``"es"``.
     """
-    answer = await api.get_groupsanddomains.get_groupsanddomains(LANG)
+    language = _member(Lang, lang, "lang")
+    chosen = None if section is None else _member(Section, section, "section")
+    answer = await api.get_groupsanddomains.get_groupsanddomains(
+        language.value, section=None if chosen is None else chosen.value
+    )
     rows = [
         row
         for row in answer.payload.response.data
@@ -593,7 +863,11 @@ async def list_domains_async(*, search: str | None = None) -> Result[list[Domain
         retrieved_at=answer.retrieved_at,
         published_at=None,
         vintage=None,
-        request={"lang": LANG, "search": search},
+        request={
+            "lang": language.value,
+            "section": None if chosen is None else chosen.value,
+            "search": search,
+        },
         total=None,
     )
     return Result(data=rows, meta=meta)
@@ -636,7 +910,7 @@ async def list_areas_async(
 
     Answered from the package's copy of FAOSTAT's code list ``codes/area/<domain>``
     (``getCodeList``), without a request, for QCL, TCL, FBS, PP and RL; another domain
-    raises ``InvalidRequestError``. FAO's area codes, each with its label: the countries,
+    raises ``InvalidRequestError``. FAO's area codes, each with its label in English: the countries,
     e.g. ``"231"`` United States of America and ``"79"`` Germany, and the regions and
     special groups, each as a total and as a list, e.g. ``"5000"`` World + (Total) and
     ``"5000>"`` World > (List). ``get_data`` refuses a code the domain's list lacks.
@@ -664,8 +938,8 @@ async def list_elements_async(
 
     Answered from the package's copy of FAOSTAT's code list ``codes/element/<domain>``
     (``getCodeList``), without a request, for QCL, TCL, FBS, PP and RL; another domain
-    raises ``InvalidRequestError``. These are the codes a query filters by, not the
-    element codes the data rows print: QCL's ``"2510"`` Production Quantity answers rows
+    raises ``InvalidRequestError``. Labels in English. These are the codes a query filters
+    by, not the element codes the data rows print: QCL's ``"2510"`` Production Quantity answers rows
     whose ``element_code`` is ``"5510"`` (Production), a filter with ``5510`` is
     refused, and nothing is translated between the two. E.g. QCL ``"2510"`` Production
     Quantity and ``"2312"`` Area harvested, TCL ``"2610"`` Import quantity and ``"2910"``
@@ -694,7 +968,7 @@ async def list_items_async(
 
     Answered from the package's copy of FAOSTAT's code list ``codes/item/<domain>``
     (``getCodeList``), without a request, for QCL, TCL, FBS, PP and RL; another domain
-    raises ``InvalidRequestError``. FAO's item codes with their labels, e.g. QCL ``"15"``
+    raises ``InvalidRequestError``. FAO's item codes with their English labels, e.g. QCL ``"15"``
     Wheat and ``"56"`` Maize (corn), FBS ``"2511"`` Wheat and products, RL ``"6601"``
     Land area, and the item groups, as totals and as lists, e.g. QCL ``"1717"`` Cereals,
     primary + (Total) and ``"1717>"`` Cereals, primary > (List). Where upstream prints
@@ -739,21 +1013,6 @@ def _check_dataset(domain_code: str) -> None:
             f"list_domains lists them, e.g. 'QCL' or 'FS'. {NOTHING_SENT}",
             source=SOURCE,
         )
-
-
-def _language(lang: Lang | str) -> Lang:
-    """``lang`` as a member of ``Lang``; a plain text is taken, an unknown one refused.
-
-    Raises:
-        InvalidRequestError: ``lang`` is none of ``"en"``, ``"fr"`` and ``"es"``.
-    """
-    try:
-        return Lang(lang)
-    except ValueError:
-        allowed = ", ".join(repr(member.value) for member in Lang)
-        raise InvalidRequestError(
-            f"lang={lang!r} is not one of {allowed}. {NOTHING_SENT}", source=SOURCE
-        ) from None
 
 
 def _sent(path: str) -> str:
@@ -834,7 +1093,7 @@ async def list_dimensions_async(
         lang: Language of the parts' labels: ``"en"`` (the default), ``"fr"`` or ``"es"``.
     """
     _check_dataset(domain_code)
-    language = _language(lang)
+    language = _member(Lang, lang, "lang")
     try:
         answer = await api.get_dimensions.get_dimensions(language.value, domain_code)
     except NotFoundError as error:
@@ -950,7 +1209,7 @@ async def list_codes_async(
             f"list_dimensions lists them, e.g. 'area' or 'countries'. {NOTHING_SENT}",
             source=SOURCE,
         )
-    language = _language(lang)
+    language = _member(Lang, lang, "lang")
     try:
         answer = await api.get_code_list.get_code_list(
             language.value, dimension_id, domain_code, show_lists=None if show_lists else False

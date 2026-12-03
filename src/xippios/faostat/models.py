@@ -16,9 +16,9 @@ answers spell it (``docs/upstream/samples/data_QCL_231_2510_15_2015-2021.json``)
 and ``CodeItem`` schemas (``docs/upstream/samples/codes_element_QCL.json``);
 ``DimensionsResponse`` with ``Dimension`` and ``Subdimension`` is ``get_dimensions``'s, the
 document's schemas of the same names (``tests/fixtures/get_dimensions/QCL.json``).
-``Lang`` is the document's ``lang``. Each field is upstream's name snake_cased, the
-upstream spelling accepted with ``validation_alias``, so every output surface stays
-snake_case.
+``Lang`` is the document's ``lang`` and ``Section`` its ``section``. Each field is upstream's
+name snake_cased, the upstream spelling accepted with ``validation_alias``, so every output
+surface stays snake_case.
 
 Three models mirror the bulk downloads, which are files on ``bulks-faostat.fao.org``, not
 answers of the API: ``DatasetsCatalogue`` with ``Datasets`` and ``BulkDataset`` is the
@@ -28,6 +28,7 @@ in its ZIP, and ``BulkCode`` one row of a code list beside it, ``<Name>_E_Flags.
 the fields the files' headers snake_cased (sdk-core ADR-0020, decision 2).
 """
 
+import re
 from collections.abc import Mapping
 from datetime import date, datetime
 from decimal import Decimal
@@ -57,6 +58,7 @@ __all__ = [
     "GroupsAndDomainsResponse",
     "Lang",
     "Metadata",
+    "Section",
     "Subdimension",
 ]
 
@@ -283,8 +285,78 @@ class DataRecord(_KeepsColumns):
         return None if self.value is None else parse_decimal(self.value)
 
 
+COLUMN_HEADERS: Mapping[tuple[str, str], str] = {
+    ("code", "area"): "Area Code",
+    ("label", "area"): "Area",
+    ("code", "element"): "Element Code",
+    ("label", "element"): "Element",
+    ("code", "item"): "Item Code",
+    ("label", "item"): "Item",
+    ("code", "year"): "Year Code",
+    ("label", "year"): "Year",
+    ("code", "year3"): "Year Code",
+    ("label", "year3"): "Year",
+    ("code", "month"): "Months Code",
+    ("label", "month"): "Months",
+    ("unit", "unit"): "Unit",
+    ("value", "value"): "Value",
+    ("flag", "flag"): "Flag",
+    ("flag_label", "flag"): "Flag Description",
+}
+"""The English header of each column that a field of ``DataRecord`` reads, by the column's
+``type`` and ``dimension_id`` in ``metadata.dsd``, which no language changes; FS's ``year3``
+prints ``Year Code`` and ``Year`` (``docs/upstream/OBSERVED.md``)."""
+
+UNDIMENSIONED_HEADERS: tuple[str, ...] = ("Domain Code", "Domain", "Note")
+"""The English headers of the columns that ``metadata.dsd`` gives no ``dimension_id``, in
+the order it lists them: the domain's code and name, then the note where the dataset prints
+one."""
+
+CODING_SYSTEM = re.compile(r"\s\([^()]+\)$")
+"""A header that ends in a coding system, ``Area Code (M49)``, as ``area_cs`` and ``item_cs``
+make a code column print: such a column keeps its header in ``columns``."""
+
+
+def english_headers(dsd: Any) -> dict[str, str]:
+    """Each row key that ``dsd`` describes, to the English header of its column.
+
+    ``dsd`` is an answer's ``metadata.dsd`` as sent, and a key it does not describe is left
+    out. The columns without a ``dimension_id`` take ``UNDIMENSIONED_HEADERS`` by their place, the
+    others ``COLUMN_HEADERS`` by their ``type`` and ``dimension_id``. A code column whose
+    header names a coding system, and a column of a dimension that no field reads, keep
+    their headers.
+    """
+    headers: dict[str, str] = {}
+    undimensioned = iter(UNDIMENSIONED_HEADERS)
+    for column in dsd if isinstance(dsd, list) else []:
+        if not isinstance(column, Mapping) or not isinstance(column.get("key"), str):
+            continue
+        key = column["key"]
+        dimension = column.get("dimension_id")
+        if dimension is None:
+            header = next(undimensioned, None)
+        elif CODING_SYSTEM.search(key):
+            header = None
+        else:
+            header = COLUMN_HEADERS.get((str(column.get("type")), str(dimension)))
+        if header is not None:
+            headers[key] = header
+    return headers
+
+
 class DataResponse(UpstreamModel):
     """``get_data``'s answer: its metadata and its rows.
+
+    FAOSTAT prints a row's headers in the language asked for, ``Code zone`` and ``Valeur`` in
+    French where English has ``Area Code`` and ``Value``, so each row is read by its columns'
+    descriptions in ``metadata.dsd``: a column whose ``type`` and ``dimension_id`` a field of
+    ``DataRecord`` reads takes that field, the columns of the domain and the note, which have
+    no ``dimension_id``, by their place among those without one
+    (``tests/fixtures/get_data/QCL_231_2510_15_2020_fr.json``). In English that renames
+    nothing. A code column whose header names a coding system (``Area Code (M49)``), a column
+    of a dimension that no field reads (``Reporter Country Code``) and a key that
+    ``metadata.dsd`` does not describe (FA's ``Element Code``) keep their headers, so they
+    stay in ``columns`` as printed, or take the field whose English header they are.
 
     Attributes:
         metadata: Processing time, datasource, output type and the columns.
@@ -293,6 +365,24 @@ class DataResponse(UpstreamModel):
 
     metadata: DataMetadata
     data: list[DataRecord]
+
+    @model_validator(mode="before")
+    @classmethod
+    def _english_headers(cls, data: Any) -> Any:
+        """``data`` with each row's keys read as the English headers of their columns."""
+        if not isinstance(data, Mapping):
+            return data
+        metadata, rows = data.get("metadata"), data.get("data")
+        if not isinstance(metadata, Mapping) or not isinstance(rows, list):
+            return data
+        headers = english_headers(metadata.get("dsd"))
+        read = [
+            {headers.get(key, key): value for key, value in row.items()}
+            if isinstance(row, Mapping)
+            else row
+            for row in rows
+        ]
+        return {**data, "data": read}
 
 
 class Domain(UpstreamModel):
@@ -457,6 +547,23 @@ class Lang(StrEnum):
     """French."""
     ES = "es"
     """Spanish."""
+
+
+class Section(StrEnum):
+    """The portal's section a list of domains serves: "download", "browse" or "compare".
+
+    The OpenAPI document's ``section``, "Name code of the FAOSTAT website section":
+    ``download`` lists every domain and subgroup, as a list without the parameter does,
+    ``browse`` leaves the subgroups out, and ``compare`` some datasets too
+    (``docs/upstream/OBSERVED.md``).
+    """
+
+    DOWNLOAD = "download"
+    """Every domain and subgroup."""
+    BROWSE = "browse"
+    """The domains without the subgroups."""
+    COMPARE = "compare"
+    """The domains that the portal compares."""
 
 
 class Subdimension(UpstreamModel):

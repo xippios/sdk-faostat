@@ -11,15 +11,20 @@ The document does not list the other parameters this wrapper sends, which
 ``docs/upstream/OBSERVED.md`` notes: ``page_size`` with ``page_number``,
 which page the answer; ``area_cs`` and ``item_cs``, the coding system of the codes sent;
 ``show_codes``, ``show_unit``, ``show_flags``, ``show_notes`` and ``null_values``, the
-options the portal sends. Each filter is a comma list of codes, as upstream takes it
-(``year=2015,2016``). The document's ``datasource`` and ``List1Codes`` to ``List9Codes``
-are not wrapped: no task sends them.
+options the portal sends; and ``filters``, the other dimensions' filters, each under the
+dimension's id as ``get_dimensions`` names it (``month=7001``), the parameter that FAOSTAT
+filters by. Each filter is a comma list of codes, as upstream takes it
+(``year=2015,2016``). The document's ``List1Codes`` to ``List9Codes`` are not wrapped, since
+FAOSTAT ignores them where a filter stands beside them and refuses a query by them alone as
+one without a filter, nor its ``datasource``, which has one value, the ``PRODUCTION`` that
+every answer's ``metadata`` names.
 
 Refusals are mapped once in ``_client.classify``: a query without a filter
 (``InvalidRequestError``) and an unknown domain (``NotFoundError``), both HTTP 500
 upstream; this wrapper inspects no status.
 """
 
+from collections.abc import Mapping
 from typing import Literal
 from urllib.parse import quote
 
@@ -47,6 +52,7 @@ async def get_data(
     item: str | None = None,
     element: str | None = None,
     year: str | None = None,
+    filters: Mapping[str, str] | None = None,
     area_cs: str | None = None,
     item_cs: str | None = None,
     page_size: int | None = None,
@@ -71,6 +77,10 @@ async def get_data(
         element: ``element``, element codes of ``codes/element/{domain_code}`` as a
             comma list, e.g. ``"2510"``.
         year: ``year``, years as a comma list, e.g. ``"2015,2016"``.
+        filters: The other dimensions' codes, each a comma list under the dimension's id,
+            e.g. ``{"month": "7001"}`` for PP or ``{"survey": "024_2024"}`` for MDDW; not
+            in the document, which names ``List1Codes`` to ``List9Codes`` instead. An id
+            that names another parameter of this wrapper is the caller's to refuse.
         area_cs: ``area_cs``, the coding system of ``area``, e.g. ``"FAO"`` or ``"M49"``;
             not in the document. The answer then prints the codes under ``Area Code
             (<system>)`` (``Area Code (FAO)`` and ``Area Code (M49)`` recorded).
@@ -103,6 +113,7 @@ async def get_data(
         "item": item,
         "item_cs": item_cs,
         "year": year,
+        **(filters or {}),
         "page_size": page_size,
         "page_number": page_number,
         "show_codes": _flag(show_codes),
