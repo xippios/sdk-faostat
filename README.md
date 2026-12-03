@@ -72,7 +72,16 @@ domain's table lacks with `UnknownCode`, naming the table, its fetch date and th
 closest codes; another domain's codes are sent unchecked, and a code that matches nothing
 there gives an empty list. An unknown domain raises `NotFoundError`. `meta.vintage` is
 the domain's `date_update` from `list_domains` (`groupsanddomains`); `meta.published_at`
-stays `None`, since a date is no release time.
+stays `None`, since a date is no release time. Where that list cannot be read, the rows
+come all the same, with `meta.vintage` `None` and a note in `meta.notes` naming the error.
+
+A row is a `DataRecord` with the columns of its dataset's dimensions, which differ by
+dataset: each field but `domain_code` and `domain` is `None` where the row does not print
+its column, as `area` in TM, whose rows print the reporter and partner countries, and
+`area`, `item` and `year` in MDDW, which prints surveys. Every column no field names stays
+under FAOSTAT's header in `columns`, TM's countries and MDDW's surveys among them. A row
+whose value is missing prints no `Value`, flagged `O`, and has `value` and `value_number`
+`None`.
 
 `get_series(domain_code, *, area, item, element, since, until)` is one `get_data` request
 for a yearly series: `since` and `until` become the year filter, the years from one to
@@ -147,7 +156,7 @@ straight from the archive: each `BulkRecord` has the columns of the production f
 `item_code_cpc`, `item`, `element_code`, `element`, `year_code`, `year`, `unit`,
 `value` as printed with `value_number` beside it, `flag`, `note`), `None` where a dataset does not print one, and
 every other column of a dataset under its header in `columns`, as MDDW's surveys and
-food groups.
+food groups; TCLI's table prints the items' CPC codes, `'01341` for apples.
 
 `parse_bulk_codes(path)` reads the code lists beside that table, the ZIP's other CSV files,
 which differ by dataset: `..._Elements.csv` and `..._Flags.csv`, and beside them
@@ -158,7 +167,8 @@ which differ by dataset: `..._Elements.csv` and `..._Flags.csv`, and beside them
 other column under its header in `columns`, as MDDW's surveys. Nothing is joined: a caller looks
 a row up by its code, since a list prints a semicolon where the table has a comma in a name
 (`China; mainland`). The lists are read row by row as the table is, and a file that is no bulk
-ZIP, or a list that does not read whole, is refused with `ValidationError`.
+ZIP, or a list that does not read whole, is refused with `ValidationError`, as is a table or a
+list that is encrypted or compressed by a method that Python's `zipfile` does not read.
 
 ## MCP
 
