@@ -1,0 +1,45 @@
+{
+  "recorded_at": "2026-12-03T09:39:08.481875Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/en/dimensions/FS?full=true"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 13,\"datasource\": \"PRODUCTION\",\"output_type\": \"OBJECTS\"},\"data\": [{\"parameter\":\"List1Codes\",\"id\":\"area\",\"href\":\"/codes/area/\",\"subdimensions\":[{\"id\":\"countries\",\"label\":\"Countries\",\"href\":\"/codes/countries/\",\"parameter\":\"List1Codes\",\"options\":{\"selectType\":\"multi\",\"type\":\"list\",\"visible\":true,\"selectDefault\":false},\"coding_systems\":[\"M49\",\"FAO\",\"ISO2\",\"ISO3\"]},{\"id\":\"regions\",\"label\":\"Regions\",\"href\":\"/codes/regions/\",\"parameter\":\"List1Codes\",\"options\":{\"selectType\":\"multi\",\"type\":\"list\",\"visible\":true,\"selectDefault\":false},\"coding_systems\":[\"M49\",\"FAO\",\"ISO2\",\"ISO3\"]},{\"id\":\"specialgroups\",\"label\":\"Special Groups\",\"href\":\"/codes/specialgroups/\",\"parameter\":\"List1Codes\",\"options\":{\"selectType\":\"multi\",\"type\":\"list\",\"visible\":true,\"selectDefault\":false},\"coding_systems\":[\"M49\",\"FAO\",\"ISO2\",\"ISO3\"]}]},{\"id\":\"element\",\"href\":\"/codes/element/\",\"subdimensions\":[{\"id\":\"elements\",\"label\":\"Elements\",\"href\":\"/codes/elements/\",\"parameter\":\"List2Codes\",\"options\":{\"selectType\":\"multi\",\"type\":\"list\",\"visible\":true,\"selectDefault\":false},\"coding_systems\":[]}],\"parameter\":\"List2Codes\"},{\"id\":\"item\",\"href\":\"/codes/item/\",\"subdimensions\":[{\"id\":\"items\",\"label\":\"Items\",\"href\":\"/codes/items/\",\"parameter\":\"List3Codes\",\"options\":{\"selectType\":\"multi\",\"type\":\"list\",\"visible\":true,\"selectDefault\":false},\"coding_systems\":[]}],\"parameter\":\"List3Codes\"},{\"id\":\"year3\",\"href\":\"/codes/year3/\",\"subdimensions\":[{\"id\":\"years3\",\"label\":\"Years\",\"href\":\"/codes/years3/\",\"parameter\":\"List4Codes\",\"options\":{\"selectType\":\"multi\",\"type\":\"list\",\"visible\":true,\"selectDefault\":false},\"coding_systems\":[]}],\"parameter\":\"List4Codes\"}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Thu, 03 Dec 2026 09:39:07 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Miss from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 33bbce3c2eb1494fd9ca9c71d11cf154.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 200
+  }
+}

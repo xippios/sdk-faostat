@@ -1,0 +1,45 @@
+{
+  "recorded_at": "2026-12-03T09:41:27.874730Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/en/data/QCL?area=231&element=2510&item=15&year=2015%2C2016%2C2017%2C2018%2C2019%2C2020%2C2021&no_records=true&show_codes=true&show_unit=true&show_flags=true&show_notes=true&null_values=false&output_type=objects"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 71,\"datasource\": \"PRODUCTION\",\"output_type\": \"OBJECTS\"},\"data\": [{\"NoRecords\":7}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Thu, 03 Dec 2026 09:41:26 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Miss from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 94c51a8bc199735f3232bfc29391d104.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 200
+  }
+}

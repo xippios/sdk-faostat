@@ -4,6 +4,8 @@ Recorded on 2026-10-29 through the package's client (``tests/fixtures/``):
 ``auth_login/login``, the account's login, HTTP 200, its three tokens and the form fields
 scrubbed to ``REDACTED`` before the write; ``auth_login/user_not_found``, a login with
 ``nobody@example.invalid`` and a made-up password, HTTP 400 ``UserNotFoundException``;
+``auth_login/wrong_password``, a login with the account's user name and a made-up password,
+both scrubbed, HTTP 400 ``NotAuthorizedException``, recorded on 2026-12-03;
 ``get_data/unauthorized_401``, a data query without a bearer, HTTP 401 ``Missing
 Authorization Header``; ``get_data/forbidden_403``, the same with ``Bearer invalid``,
 HTTP 403 ``Authentication Failed``; ``get_data/no_filter_500`` and
@@ -261,21 +263,31 @@ def test_an_unset_variable_is_config_error_and_nothing_is_sent(
     assert not respx_mock.calls, "neither the login nor the data request was sent"
 
 
+@pytest.mark.parametrize(
+    ("case", "kind"),
+    [
+        ("user_not_found", "UserNotFoundException"),
+        ("wrong_password", "NotAuthorizedException"),
+    ],
+)
 def test_a_refused_login_is_auth_error_naming_upstream_type(
     replay_fixture: ReplayFixture,
     respx_mock: respx.MockRouter,
     placeholder_api_key: str | None,
+    case: str,
+    kind: str,
 ) -> None:
-    # NOT RECORDED: the recorded refusal of an unknown user answers the placeholder's login, as
-    # FAOSTAT refuses any unknown user alike (conventions §10, kind 3).
-    login = replay_fixture("auth_login", "user_not_found")
+    # NOT RECORDED: the recorded refusal of an unknown user, or of a known one with a wrong
+    # password, answers the placeholder's login, as FAOSTAT refuses any such login alike
+    # (conventions §10, kind 3).
+    login = replay_fixture("auth_login", case)
     data = data_route(respx_mock)
     with pytest.raises(AuthError) as raised:
         tasks.get_data("QCL", **QCL_ARGUMENTS)
     assert raised.value.status == 400
     assert str(raised.value) == (
         "FAOSTAT refused the login: POST /api/v1/auth/login answered HTTP 400 "
-        f"(UserNotFoundException); check {USERNAME_ENV} and {PASSWORD_ENV}"
+        f"({kind}); check {USERNAME_ENV} and {PASSWORD_ENV}"
     )
     assert placeholder_api_key is not None
     assert placeholder_api_key not in str(raised.value)
@@ -419,12 +431,20 @@ async def test_auth_login_refused_is_auth_error_through_classify(
     assert "made-up" not in str(raised.value), "no credential in the message"
 
 
-def test_classify_maps_the_login_refusal_of_the_credentials() -> None:
-    error = classify(response_from_fixture(recorded("auth_login", "user_not_found")))
+@pytest.mark.parametrize(
+    ("case", "kind"),
+    [
+        ("user_not_found", "UserNotFoundException"),
+        ("wrong_password", "NotAuthorizedException"),
+    ],
+)
+def test_classify_maps_the_login_refusal_of_the_credentials(case: str, kind: str) -> None:
+    refused = recorded("auth_login", case)
+    error = classify(response_from_fixture(refused))
     assert isinstance(error, AuthError)
     assert error.status == 400
-    assert "(UserNotFoundException)" in str(error)
-    assert "nobody" not in str(error), "the body is not quoted"
+    assert f"({kind})" in str(error)
+    assert json.loads(refused.response.body)["message"] not in str(error), "the body is not quoted"
 
 
 def test_classify_leaves_another_status_at_the_login_path_to_core() -> None:
@@ -488,12 +508,14 @@ def test_classify_lets_every_other_answer_through(endpoint: str, case: str) -> N
     assert classify(response_from_fixture(recorded(endpoint, case))) is None
 
 
-def test_the_credential_refusals_hold_the_recorded_cognito_type() -> None:
-    """``CREDENTIAL_REFUSALS``, written by hand, against the recorded refusal of an unknown user.
+def test_the_credential_refusals_are_the_recorded_cognito_types() -> None:
+    """``CREDENTIAL_REFUSALS``, written by hand, against the two recorded refusals.
 
-    ``NotAuthorizedException``, Cognito's answer to a wrong password, stands in no document
-    under ``docs/upstream/`` and was not recorded, so the test holds the set's size alone for it.
+    No document under ``docs/upstream/`` names them: a login with an unknown user, and one
+    with a known user and a wrong password.
     """
-    refused = json.loads(recorded("auth_login", "user_not_found").response.body)["__type"]
-    assert refused in CREDENTIAL_REFUSALS
-    assert frozenset({refused, "NotAuthorizedException"}) == CREDENTIAL_REFUSALS
+    refused = {
+        json.loads(recorded("auth_login", case).response.body)["__type"]
+        for case in ("user_not_found", "wrong_password")
+    }
+    assert refused == CREDENTIAL_REFUSALS

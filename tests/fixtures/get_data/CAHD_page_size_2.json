@@ -1,0 +1,45 @@
+{
+  "recorded_at": "2026-12-03T09:42:55.474058Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/en/data/CAHD?year=2020%2C2021%2C2022%2C2023%2C2024%2C2025&page_size=2&page_number=1&show_codes=true&show_unit=true&show_flags=true&show_notes=true&null_values=false&output_type=objects"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 192,\"datasource\": \"PRODUCTION\",\"dsd\": [{\"label\": \"Domain Code\",\"type\": \"code\",\"key\": \"Domain Code\",\"data_type\": \"string\"},{\"label\": \"Domain\",\"type\": \"label\",\"key\": \"Domain\",\"data_type\": \"string\"},{\"label\": \"Area Code\",\"type\": \"code\",\"key\": \"Area Code\",\"dimension_id\": \"area\",\"data_type\": \"string\"},{\"label\": \"Area\",\"type\": \"label\",\"key\": \"Area\",\"dimension_id\": \"area\",\"data_type\": \"string\"},{\"label\": \"Element Code\",\"type\": \"code\",\"key\": \"Element Code\",\"dimension_id\": \"element\",\"data_type\": \"string\"},{\"label\": \"Element\",\"type\": \"label\",\"key\": \"Element\",\"dimension_id\": \"element\",\"data_type\": \"string\"},{\"label\": \"Item Code\",\"type\": \"code\",\"key\": \"Item Code\",\"dimension_id\": \"item\",\"data_type\": \"string\"},{\"label\": \"Item\",\"type\": \"label\",\"key\": \"Item\",\"dimension_id\": \"item\",\"data_type\": \"string\"},{\"label\": \"Year Code\",\"type\": \"code\",\"key\": \"Year Code\",\"dimension_id\": \"year\",\"data_type\": \"string\"},{\"label\": \"Year\",\"type\": \"label\",\"key\": \"Year\",\"dimension_id\": \"year\",\"data_type\": \"string\"},{\"label\": \"Release\",\"type\": \"label\",\"key\": \"Release\",\"dimension_id\": \"release\",\"data_type\": \"string\"},{\"label\": \"Unit\",\"key\": \"Unit\",\"type\": \"unit\",\"dimension_id\": \"unit\",\"data_type\": \"string\"},{\"label\": \"Value\",\"key\": \"Value\",\"type\": \"value\",\"dimension_id\": \"value\",\"data_type\": \"string\"},{\"label\": \"Flag\",\"key\": \"Flag\",\"type\": \"flag\",\"dimension_id\": \"flag\",\"data_type\": \"string\"},{\"label\": \"Flag Description\",\"key\": \"Flag Description\",\"type\": \"flag_label\",\"dimension_id\": \"flag\",\"data_type\": \"string\"}],\"output_type\": \"OBJECTS\"},\"data\": [{\"Domain Code\":\"CAHD\",\"Domain\":\"Cost and Affordability of a Healthy Diet (CoAHD)\",\"Area Code\":\"3\",\"Area\":\"Albania\",\"Element Code\":\"6226\",\"Element\":\"Value\",\"Item Code\":\"70040\",\"Item\":\"Cost of a healthy diet (CoHD)\",\"Year Code\":\"2020\",\"Year\":\"2020\",\"Release\":\"July 2026 (SOFI report)\",\"Unit\":\"Int$ (PPP) per person per day\",\"Value\":\"3.40\",\"Flag\":\"E\",\"Flag Description\":\"Estimated value\"},{\"Domain Code\":\"CAHD\",\"Domain\":\"Cost and Affordability of a Healthy Diet (CoAHD)\",\"Area Code\":\"3\",\"Area\":\"Albania\",\"Element Code\":\"6226\",\"Element\":\"Value\",\"Item Code\":\"70040\",\"Item\":\"Cost of a healthy diet (CoHD)\",\"Year Code\":\"2021\",\"Year\":\"2021\",\"Release\":\"July 2026 (SOFI report)\",\"Unit\":\"Int$ (PPP) per person per day\",\"Value\":\"3.49\",\"Flag\":\"E\",\"Flag Description\":\"Estimated value\"}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Thu, 03 Dec 2026 09:42:54 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Miss from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 94c51a8bc199735f3232bfc29391d104.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 200
+  }
+}

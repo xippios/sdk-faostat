@@ -1,0 +1,45 @@
+{
+  "recorded_at": "2026-12-03T09:41:25.811241Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/fr/codes/element/QCL"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 24,\"datasource\": \"PRODUCTION\",\"output_type\": \"OBJECTS\"},\"data\": [{\"code\":\"2312\",\"label\":\"Superficie r\u00e9colt\u00e9e\",\"aggregate_type\":\"0\"},{\"code\":\"2413\",\"label\":\"Rendement\",\"aggregate_type\":\"0\"},{\"code\":\"2510\",\"label\":\"Production - Quantit\u00e9\",\"aggregate_type\":\"0\"},{\"code\":\"2111\",\"label\":\"R\u00e9serves\",\"aggregate_type\":\"0\"},{\"code\":\"2313\",\"label\":\"Animaux Producteurs/Abattus\",\"aggregate_type\":\"0\"}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Thu, 03 Dec 2026 09:41:24 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Miss from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 94c51a8bc199735f3232bfc29391d104.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 200
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "recorded_at": "2026-12-03T09:39:38.708855Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/en/dimensions/MDDW?full=true"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 16,\"datasource\": \"PRODUCTION\",\"output_type\": \"OBJECTS\"},\"data\": [{\"parameter\":\"List1Codes\",\"id\":\"survey\",\"href\":\"/codes/survey/\",\"subdimensions\":[{\"id\":\"surveys\",\"label\":\"Survey\",\"href\":\"/codes/surveys/\",\"parameter\":\"List1Codes\",\"options\":{\"selectType\":\"multi\",\"type\":\"list\",\"visible\":true,\"selectDefault\":false},\"coding_systems\":[]}]},{\"id\":\"geolevel\",\"href\":\"/codes/geolevel/\",\"subdimensions\":[{\"id\":\"geolevel\",\"label\":\"Geographic Level\",\"href\":\"/codes/geolevel/\",\"parameter\":\"List2Codes\",\"options\":{\"selectType\":\"multi\",\"type\":\"list\",\"visible\":true,\"selectDefault\":false},\"coding_systems\":[]}],\"parameter\":\"List2Codes\"},{\"id\":\"foodgroup\",\"href\":\"/codes/foodgroup/\",\"subdimensions\":[{\"id\":\"foodgroups\",\"label\":\"Food Group\",\"href\":\"/codes/foodgroups/\",\"parameter\":\"List3Codes\",\"options\":{\"selectType\":\"multi\",\"type\":\"list\",\"visible\":true,\"selectDefault\":false},\"coding_systems\":[]}],\"parameter\":\"List3Codes\"},{\"id\":\"indicator\",\"href\":\"/codes/indicator/\",\"subdimensions\":[{\"id\":\"indicators\",\"label\":\"Indicator\",\"href\":\"/codes/indicators/\",\"parameter\":\"List4Codes\",\"options\":{\"selectType\":\"multi\",\"type\":\"list\",\"visible\":true,\"selectDefault\":false},\"coding_systems\":[]}],\"parameter\":\"List4Codes\"},{\"id\":\"element\",\"href\":\"/codes/element/\",\"subdimensions\":[{\"id\":\"elements\",\"label\":\"Elements\",\"href\":\"/codes/elements/\",\"parameter\":\"List5Codes\",\"options\":{\"selectType\":\"multi\",\"type\":\"list\",\"visible\":false,\"selectDefault\":false},\"coding_systems\":[]}],\"parameter\":\"List5Codes\"}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Thu, 03 Dec 2026 09:39:38 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Miss from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 33bbce3c2eb1494fd9ca9c71d11cf154.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 200
+  }
+}

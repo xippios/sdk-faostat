@@ -21,10 +21,10 @@ once: a second 401 or 403 goes back to core, whose status mapping raises ``AuthE
 So a request logs in at most twice (sdk-core ADR-0025). The login runs inside the request's
 ``httpx`` auth flow, below core's limiter, hooks, cache and ``classify``: a login is not
 paced, observed or cached. A login refused with HTTP 401 or 403, or with HTTP 400 and
-Cognito's ``UserNotFoundException`` (recorded for an unknown user) or
-``NotAuthorizedException``, raises ``AuthError`` naming the status and upstream's
-``__type``; any other answer but HTTP 200 raises what core's ``token_refused`` makes of
-it (``RateLimitError`` for a 429, ``UpstreamError`` for a 5xx), quoting nothing of it.
+Cognito's ``UserNotFoundException`` (an unknown user) or ``NotAuthorizedException`` (a
+wrong password), raises ``AuthError`` naming the status and upstream's ``__type``; any
+other answer but HTTP 200 raises what core's ``token_refused`` makes of it
+(``RateLimitError`` for a 429, ``UpstreamError`` for a 5xx), quoting nothing of it.
 The flow reads the login's answer and no other: the answer of the request it signs, a
 streamed download's among them, goes back to the client unread.
 
@@ -40,7 +40,7 @@ browser with a guest token of its own; this package does not use it, it logs in 
 the account, as https://github.com/xippios/sdk-faostat/pull/3 decided.
 
 ``classify`` maps the login's refusal of the credentials, HTTP 400 with Cognito's
-``UserNotFoundException`` or ``NotAuthorizedException`` (recorded under
+``UserNotFoundException`` or ``NotAuthorizedException`` (both recorded under
 ``tests/fixtures/auth_login/``), to ``AuthError``, and the data endpoint's two recorded
 refusals, both HTTP 500 with a plain text body (``Content-Type: text/plain``;
 ``docs/upstream/OBSERVED.md``; ``tests/fixtures/get_data/``): ``Please add at least
@@ -121,10 +121,10 @@ _DATA_PATH = re.compile(
 _LOGIN_URL_PATH = httpx.URL(BASE_URL).path + LOGIN_PATH
 """``auth_login``'s path as sent, ``/api/v1/auth/login``."""
 CREDENTIAL_REFUSALS = frozenset({"UserNotFoundException", "NotAuthorizedException"})
-"""The Cognito ``__type`` of a login's HTTP 400 that refuses the credentials:
-``UserNotFoundException``, recorded for an unknown user
-(``tests/fixtures/auth_login/user_not_found.json``), and ``NotAuthorizedException``,
-Cognito's answer to a wrong password."""
+"""The Cognito ``__type`` of a login's HTTP 400 that refuses the credentials, as recorded
+under ``tests/fixtures/auth_login/``: ``UserNotFoundException`` for an unknown user
+(``user_not_found.json``) and ``NotAuthorizedException`` for a wrong password
+(``wrong_password.json``)."""
 
 
 def _upstream_type(response: httpx.Response) -> str | None:
@@ -263,8 +263,8 @@ def classify(response: httpx.Response) -> XippiosError | None:
 
     The ``ClientConfig.classify`` hook: it sees every response before core's status
     mapping. ``POST /auth/login`` refuses the credentials with HTTP 400 and a JSON body
-    whose ``__type`` is Cognito's (``CREDENTIAL_REFUSALS``: ``UserNotFoundException``,
-    recorded for an unknown user, and ``NotAuthorizedException``): that is ``AuthError``,
+    whose ``__type`` is Cognito's (``CREDENTIAL_REFUSALS``: ``UserNotFoundException`` for
+    an unknown user, ``NotAuthorizedException`` for a wrong password): that is ``AuthError``,
     upstream's refusal of the credentials (conventions §5), naming the status and the
     ``__type``, never a credential; ``api.auth_login`` raises it, and ``LoginAuth``, whose
     login runs below this hook, raises the same for it and for a login's 401 or 403, and

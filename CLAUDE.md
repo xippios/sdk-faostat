@@ -121,21 +121,22 @@ A recording that spends the account's calls:
   worktree, with `RetryPolicy(max_attempts=1)`; the script reads the two variables by name
   inside Python and prints fixture paths and statuses only;
 - scrubs with one `Scrub` that names each secret once, the user name and the password, a
-  made-up login's password likewise (`auth_login/user_not_found.json`), and the login
-  answer's three token values (`AccessToken`, `IdToken`, `RefreshToken`), which core's
-  credential rule does not catch by name; core replaces each in its every encoded form. The
-  login is recorded with `write_fixture` after its answer is read, since the tokens are
-  known only then, and the data through `record` on the client, whose `LoginAuth` logs in
-  again (a keyed call to count); request headers, `Authorization` among them, are never
-  recorded;
+  made-up login's password likewise (`auth_login/user_not_found.json`,
+  `auth_login/wrong_password.json`), and the login answer's three token values
+  (`AccessToken`, `IdToken`, `RefreshToken`), which core's credential rule does not catch
+  by name; core replaces each in its every encoded form. The login is recorded with
+  `write_fixture` after its answer is read, since the tokens are known only then, and the
+  data through `record` on the client, whose `LoginAuth` logs in again (a keyed call to
+  count); request headers, `Authorization` among them, are never recorded;
 - passes the key-free check before the commit, counts only: `grep -rc REDACTED
-  tests/fixtures/` (two lines in `login.json`, one in `user_not_found.json`, 0
-  elsewhere), `grep -rEc 'eyJ[A-Za-z0-9_-]{20,}'
+  tests/fixtures/` (two lines in `login.json`, one each in `user_not_found.json` and
+  `wrong_password.json`, 0 elsewhere), `grep -rEc 'eyJ[A-Za-z0-9_-]{20,}'
   tests/fixtures/` (0 everywhere), `grep -rEoh '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+'
   tests/fixtures/ | sort | uniq -c` (upstream's `@fao.org` addresses only), `grep -rc
   Bearer tests/fixtures/` (the login's `TokenType` only) and `grep -rc password
-  tests/fixtures/` (the form field's name in the two login fixtures, its value
-  `REDACTED`). A match outside these: delete the file and stop.
+  tests/fixtures/` (the form field's name in the three login fixtures, its value
+  `REDACTED`, and the refusal's message in `wrong_password.json`). A match outside these:
+  delete the file and stop.
 
 ### The packaged code tables
 
@@ -149,16 +150,14 @@ the provenance rows of `reference/README.md`; no enum is generated. They come fr
 dimension ids, which the data endpoint filters by, not from the subdimension ids the
 OpenAPI document's examples name; `docs/upstream/OBSERVED.md` notes what
 `codes/area/QCL` and `codes/countries/QCL` answer. `list_areas`, `list_elements`
-and `list_items` answer from them; `get_data` refuses an area, element or item code a
-packaged domain's table lacks with `UnknownCode` before sending, area codes only when
-`area_cs` is `None` or `FAO`, item codes likewise with `item_cs`, and sends any other
-domain's codes unchecked. Only QCL's three answers and `codes/countries/QCL` are recorded
-as fixtures; the other twelve tables are packaged, not recorded.
+and `list_items` answer from them, and how `get_data` checks a code stands in the docstring
+of `tasks.py`. Of the fifteen tables' answers, QCL's three alone are recorded as fixtures.
 
 ### What FAOSTAT does beyond its document
 
 Paging (`page_size` with `page_number`, `limit` with `offset`), `no_records`, the `show_*`
-and `null_values` options, the coding-system parameters `area_cs` and `item_cs`, the two
-element code systems, the columns that differ by domain, the refusals (HTTP 500), the
-absence of rate-limit headers, and the bulk downloads' catalogue, files and tables are
-noted, each with its probe, in `docs/upstream/OBSERVED.md`, the one file that dates them.
+and `null_values` options, the coding-system parameters `area_cs` and `item_cs`, the filter
+by a dimension's id, the translated headers, the two element code systems, the dimensions
+and the columns of each of the 69 datasets, the refusals (HTTP 500), the absence of
+rate-limit headers, and the bulk downloads' catalogue, files and tables are noted, each with
+its probe, in `docs/upstream/OBSERVED.md`, the one file that dates them.

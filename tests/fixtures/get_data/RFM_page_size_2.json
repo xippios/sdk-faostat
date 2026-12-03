@@ -1,0 +1,45 @@
+{
+  "recorded_at": "2026-12-03T09:43:29.298737Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/en/data/RFM?year=2023&List1Codes=231&page_size=2&page_number=1&show_codes=true&show_unit=true&show_flags=true&show_notes=true&null_values=false&output_type=objects"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 5548,\"datasource\": \"PRODUCTION\",\"dsd\": [{\"label\": \"Domain Code\",\"type\": \"code\",\"key\": \"Domain Code\",\"data_type\": \"string\"},{\"label\": \"Domain\",\"type\": \"label\",\"key\": \"Domain\",\"data_type\": \"string\"},{\"label\": \"Reporter Country Code\",\"type\": \"code\",\"key\": \"Reporter Country Code\",\"dimension_id\": \"reporterarea\",\"data_type\": \"string\"},{\"label\": \"Reporter Countries\",\"type\": \"label\",\"key\": \"Reporter Countries\",\"dimension_id\": \"reporterarea\",\"data_type\": \"string\"},{\"label\": \"Partner Country Code\",\"type\": \"code\",\"key\": \"Partner Country Code\",\"dimension_id\": \"partnerarea\",\"data_type\": \"string\"},{\"label\": \"Partner Countries\",\"type\": \"label\",\"key\": \"Partner Countries\",\"dimension_id\": \"partnerarea\",\"data_type\": \"string\"},{\"label\": \"Element Code\",\"type\": \"code\",\"key\": \"Element Code\",\"dimension_id\": \"element\",\"data_type\": \"string\"},{\"label\": \"Element\",\"type\": \"label\",\"key\": \"Element\",\"dimension_id\": \"element\",\"data_type\": \"string\"},{\"label\": \"Item Code\",\"type\": \"code\",\"key\": \"Item Code\",\"dimension_id\": \"item\",\"data_type\": \"string\"},{\"label\": \"Item\",\"type\": \"label\",\"key\": \"Item\",\"dimension_id\": \"item\",\"data_type\": \"string\"},{\"label\": \"Year Code\",\"type\": \"code\",\"key\": \"Year Code\",\"dimension_id\": \"year\",\"data_type\": \"string\"},{\"label\": \"Year\",\"type\": \"label\",\"key\": \"Year\",\"dimension_id\": \"year\",\"data_type\": \"string\"},{\"label\": \"Unit\",\"key\": \"Unit\",\"type\": \"unit\",\"dimension_id\": \"unit\",\"data_type\": \"string\"},{\"label\": \"Value\",\"key\": \"Value\",\"type\": \"value\",\"dimension_id\": \"value\",\"data_type\": \"string\"},{\"label\": \"Flag\",\"key\": \"Flag\",\"type\": \"flag\",\"dimension_id\": \"flag\",\"data_type\": \"string\"},{\"label\": \"Flag Description\",\"key\": \"Flag Description\",\"type\": \"flag_label\",\"dimension_id\": \"flag\",\"data_type\": \"string\"}],\"output_type\": \"OBJECTS\"},\"data\": [{\"Domain Code\":\"RFM\",\"Domain\":\"Detailed trade matrix (fertilizers)\",\"Reporter Country Code\":\"2\",\"Reporter Countries\":\"Afghanistan\",\"Partner Country Code\":\"11\",\"Partner Countries\":\"Austria\",\"Element Code\":\"5610\",\"Element\":\"Import quantity\",\"Item Code\":\"3102\",\"Item\":\"Nutrient nitrogen N (total)\",\"Year Code\":\"2023\",\"Year\":\"2023\",\"Unit\":\"t\",\"Value\":\"0\",\"Flag\":\"E\",\"Flag Description\":\"Estimated value\"},{\"Domain Code\":\"RFM\",\"Domain\":\"Detailed trade matrix (fertilizers)\",\"Reporter Country Code\":\"2\",\"Reporter Countries\":\"Afghanistan\",\"Partner Country Code\":\"11\",\"Partner Countries\":\"Austria\",\"Element Code\":\"5610\",\"Element\":\"Import quantity\",\"Item Code\":\"4008\",\"Item\":\"Other nitrogenous fertilizers, n.e.c.\",\"Year Code\":\"2023\",\"Year\":\"2023\",\"Unit\":\"t\",\"Value\":\"0.01\",\"Flag\":\"X\",\"Flag Description\":\"Value from external organization\"}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Thu, 03 Dec 2026 09:43:27 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Miss from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 94c51a8bc199735f3232bfc29391d104.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 200
+  }
+}

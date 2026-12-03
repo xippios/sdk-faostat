@@ -2,9 +2,10 @@
 
 Notes, written by hand, on what FAOSTAT's API and its bulk downloads do that no page of
 this snapshot states (sdk-core's conventions §3). The OpenAPI document,
-`openapi/faostat_openapi.yaml`, is the reference for names and parameters; it lists none
-of the data endpoint's parameters below for `get_data`, and names `no_records` and
-`null_values` only under `post_datasize` and `limit` only under `post_rankings`. Where the
+`openapi/faostat_openapi.yaml`, is the reference for names and parameters; of
+the data endpoint's parameters below it lists only `List1Codes` to `List9Codes` for
+`get_data`, and it names `no_records` and `null_values` only under `post_datasize` and
+`limit` only under `post_rankings`. Where the
 live API answers differently, the wire wins, and `models.py` and `tests/fixtures/` follow
 it. `scripts/refresh_upstream.py` neither writes nor checks this file, and `FETCHED.md`
 lists it in a row of its own.
@@ -13,8 +14,11 @@ Each note ends with its probe: the date, the operation and the sample. A sample 
 as a fixture is named by its path under `tests/fixtures/`, a sample file of the bulk
 downloads by its path under `tests/fixtures/files/`, whose `README.md` gives its
 provenance, and a file of this snapshot by its path under `docs/upstream/`, as the capture
-of 2026-11-25 wrote it, an earlier capture by the commit that holds it. The first probes of 2026-10-29, sent before the recordings, kept no
-answer: their notes name the request.
+of 2026-11-25 wrote it, an earlier capture by the commit that holds it. The first probes
+of 2026-10-29, sent before the recordings, kept no answer: their notes name the request.
+On 2026-12-03 each of the 69 datasets was asked for its structure and for rows, and one
+answer of each shape is a fixture. Where a note of that day names a request without a file,
+its answer was read and is not in the repository.
 
 ## The data endpoint
 
@@ -26,18 +30,27 @@ answer: their notes name the request.
 one body: a query of 30,942 rows answered 9.3 MB at once. No maximum page size was found:
 `page_size=60000` answered 60,000 rows, 19 MB in 32 s.
 
-Probe: 2026-10-29, `get_data`; samples
+FAOSTAT refuses no paging that makes no sense. `page_number=2` without `page_size`, and
+`page_size=0&page_number=1`, each answered all seven rows of that query, and a page past
+the end, `page_size=2&page_number=5`, answered HTTP 200 without a row.
+
+Probe: 2026-10-29 and 2026-12-03, `get_data`; samples
 `tests/fixtures/get_data/QCL_page_2.json` (QCL, area 231, item 15, element 2510, 2015 to
-2021, `page_size=2&page_number=2`) and `tests/fixtures/get_data/PP_231_2020_page_size_2.json`;
-the requests with `limit=2&offset=0`, without paging and with `page_size=60000` kept no
-answer.
+2021, `page_size=2&page_number=2`) and `tests/fixtures/get_data/PP_231_2020_page_size_2.json`
+of the first day, and `tests/fixtures/get_data/QCL_page_number_alone.json`,
+`tests/fixtures/get_data/QCL_page_size_0.json` and
+`tests/fixtures/get_data/QCL_page_past_the_end.json` of the second; the requests with
+`limit=2&offset=0`, without paging and with `page_size=60000` kept no answer.
 
 ### `no_records`
 
-`no_records=true` answers `[{"NoRecords": N}]` only, `N` the number of rows, printed as a
-float (`1643610.0`) for a large count.
+`no_records=true` answers one row, `{"NoRecords": N}`, `N` the number of rows that the
+query has. It is a JSON number, whole for a small count (`7`) and with a fraction part for
+a large one (`1643610.0`, the rows of QCL's element 2510). The metadata has no `dsd` then.
 
-Probe: 2026-10-29, `get_data` with `no_records=true`; the request kept no answer.
+Probe: 2026-10-29 and 2026-12-03, `get_data` with `no_records=true`; samples
+`tests/fixtures/get_data/QCL_231_2510_15_no_records.json` and
+`tests/fixtures/get_data/QCL_2510_no_records.json`, both of the second day.
 
 ### The output options
 
@@ -51,28 +64,108 @@ options, as every recording of `get_data` does; the request without them kept no
 
 ### The coding systems `area_cs` and `item_cs`
 
-`area_cs` and `item_cs` name the coding system of the codes sent: with `area_cs=FAO` and
-`item_cs=FAO` the columns are `Area Code (FAO)` and `Item Code (FAO)`, and with
-`area_cs=M49` `metadata.dsd` names `Area Code (M49)`; without them the codes are FAO's,
-under `Area Code` and `Item Code`.
+`area_cs` and `item_cs` name the coding system in which the answer prints the codes. The
+filter keeps FAO's codes. `area=231`, FAO's code of the United States of America, with
+`item=15`, FAO's code of wheat, answered the country's row in each of these systems:
 
-Probe: 2026-10-29, `get_data`; samples
-`tests/fixtures/get_data/QCL_231_FAO_15_FAO_2510_2020.json` (one row),
-`tests/fixtures/get_data/QCL_840_M49_15_2510_2020.json` (no rows) and
-`tests/fixtures/get_data/QCL_231_2510_15_2015_2021.json`.
+| Query | Column | Code |
+| --- | --- | --- |
+| `area_cs=M49` | `Area Code (M49)` | `840` |
+| `area_cs=ISO2` | `Area Code (ISO2)` | `US` |
+| `area_cs=ISO3` | `Area Code (ISO3)` | `USA` |
+| `item_cs=CPC` | `Item Code (CPC)` | `0111` |
+| `area_cs=FAO&item_cs=FAO` | `Area Code (FAO)`, `Item Code (FAO)` | `231`, `15` |
+| neither | `Area Code`, `Item Code` | `231`, `15` |
 
-### The form of an M49 code in a filter
+`area=840&area_cs=M49`, the country's M49 code in the filter, answered no row: QCL's area
+list has no code `840`. The answers print the M49 and the CPC codes without the leading
+apostrophe that the bulk files put before them (`'004`). The codes of the other systems
+were not tried in a filter.
 
-Whether the data endpoint's M49 filter takes an M49 code as the bulk files print it, with
-a leading apostrophe, is not established: `area=840&area_cs=M49`, the United States of
-America's M49 code without the apostrophe, answered no rows, where `area=231` answers the
-country's rows in FAO's codes, and RL's bulk table prints Afghanistan's M49 code as
-`'004`.
+Probe: 2026-10-29 and 2026-12-03, `get_data`; samples
+`tests/fixtures/get_data/QCL_231_FAO_15_FAO_2510_2020.json` and
+`tests/fixtures/get_data/QCL_840_M49_15_2510_2020.json` (no rows) of the first day, and
+`tests/fixtures/get_data/QCL_231_M49_15_2020.json`,
+`tests/fixtures/get_data/QCL_231_ISO2_15_2020.json`,
+`tests/fixtures/get_data/QCL_231_ISO3_15_2020.json` and
+`tests/fixtures/get_data/QCL_231_15_CPC_2020.json` of the second; the codes without a system
+in `tests/fixtures/get_data/QCL_231_2510_15_2015_2021.json`.
 
-Probe: 2026-10-29, `get_data` with `area=840&area_cs=M49`; samples
-`tests/fixtures/get_data/QCL_840_M49_15_2510_2020.json` and
-`tests/fixtures/get_data/QCL_231_FAO_15_FAO_2510_2020.json`, and RL's table in
-`tests/fixtures/files/bulk-csv/RL_first_rows.zip`.
+### The filter is the dimension's id, and `List1Codes` to `List9Codes` are ignored
+
+The data endpoint filters by the parameter that is named like the dimension, its `id` in
+`get_dimensions`: `month=7001` on PP answered January alone, `survey=024_2024` on MDDW the
+rows of that survey, `reporterarea=231&partnerarea=110` on TM the trade of the United States
+of America with Japan, and `recipientarea=2` on EA the flows to Afghanistan. The document
+lists `area`, `element`, `item` and `year` alone by name, and `List1Codes` to `List9Codes`
+for the dimensions by their number, the names that `get_dimensions` gives with `full=true`.
+
+FAOSTAT ignores those where another filter stands beside them: RFM with
+`year=2023&List1Codes=231` answered the rows of Afghanistan, code 2, first, and PP with
+`List5Codes=7001,7021` every month. MDDW with `List1Codes=024_2024` alone was refused as a
+query without a filter, as nine other datasets were with theirs. FAOSTAT ignored `year` in
+FS too, which has no dimension `year`: `year=2000,2001,2002` beside an area and an item
+answered every period. No other dimension's id was tried in a dataset that lacks it.
+
+Probe: 2026-12-03, `get_data`; samples
+`tests/fixtures/get_data/PP_231_15_2020_month_7001.json`,
+`tests/fixtures/get_data/MDDW_page_size_2.json`,
+`tests/fixtures/get_data/TM_231_110_15_2020.json`,
+`tests/fixtures/get_data/EA_page_size_2.json`,
+`tests/fixtures/get_data/RFM_page_size_2.json`,
+`tests/fixtures/get_data/FS_2_21010_year_2000_2001_2002.json` and
+`tests/fixtures/get_data/MDDW_list1codes_500.json`, and `List5Codes=7001,7021` on PP.
+
+### The periods of FS span several years
+
+FS has no dimension `year`. Its dimension is `year3`, and its rows print averages of three
+years beside single years: `Year Code` `20002002` with `Year` `2000-2002`, and `2000` with
+`2000`. Periods of two years occur too (`20062007`). Three queries for Afghanistan and item
+21010, which has averages of three years alone, show what a list of years finds there:
+
+| Filter | Answer |
+| --- | --- |
+| `year=2000,2001,2002` | all 24 periods, from `2000-2002` to `2023-2025`: the filter is ignored |
+| `year3=2000,2001,2002` | no row |
+| `year3=20002002`, the code that the rows print | no row |
+
+The code list `codes/year3/FS` has codes of its own, 26 of them, one for the year in the
+middle of three: `20013` is "2001 / 2000-2002". As with the elements, the codes of the list
+are not the codes of the rows. A query with a code of that list was not tried.
+
+Probe: 2026-12-03, `get_dimensions`, `getCodeList` and `get_data`; samples
+`tests/fixtures/get_dimensions/FS_full.json`,
+`tests/fixtures/get_code_list/year3_FS.json`,
+`tests/fixtures/get_data/FS_2_21010_year_2000_2001_2002.json`,
+`tests/fixtures/get_data/FS_2_21010_year3_2000_2001_2002.json`,
+`tests/fixtures/get_data/FS_2_21010_year3_20002002.json` and, with single years,
+`tests/fixtures/get_data/FS_6_null_values.json`.
+
+### A missing value is a missing key
+
+A row without a value has no key `Value`. No row printed `null` or an empty text there.
+Such rows come with `null_values=false` too, flagged `O`, "Missing value": both rows of
+RY's page, and 35 of the first 60 rows of FS for area 6. `null_values=true` adds the cells
+of which FAOSTAT holds nothing: the first 60 rows of the same slice had no `Unit`, `Value`,
+`Flag` or `Flag Description`.
+
+Probe: 2026-12-03, `get_data`; samples `tests/fixtures/get_data/RY_page_size_2.json` and
+`tests/fixtures/get_data/FS_6_null_values.json` (`null_values=true`), and the same request
+with `null_values=false`.
+
+### The language translates the headers
+
+With `fr` in the path a data row's headers are French, as its labels are: `Code zone`,
+`Zone`, `Valeur`, `Symbole`, where `en` prints `Area Code`, `Area`, `Value`, `Flag`.
+`metadata.dsd` describes the columns under the same headers, and gives each column's `type`
+(`code`, `label`, `unit`, `value`, `flag`, `flag_label`) and, but for the domain's two and
+the note, its `dimension_id` (`area`, `unit`), which no language changes. A code list's
+labels are French and its keys are not: `code`, `label`, `aggregate_type`. `es` was not
+tried.
+
+Probe: 2026-12-03, `get_data` and `getCodeList`; samples
+`tests/fixtures/get_data/QCL_231_2510_15_2020_fr.json` and
+`tests/fixtures/get_code_list/element_QCL_fr.json`.
 
 ### Two element code systems
 
@@ -91,8 +184,32 @@ A data query with no filter is refused with HTTP 500 and the plain text body `Pl
 at least one filter.`; a domain code FAOSTAT does not have with HTTP 500 and `Index: 0,
 Size: 0`.
 
+The structure and the code lists say less: HTTP 500 with an empty body, and the same for an
+unknown dataset (`dimensions/XXX`, `codes/area/XXX`), an unknown dimension (`codes/xxx/QCL`)
+and a dimension that the dataset lacks (`codes/item/MDDW`, `codes/year/FS`). The answer does
+not tell which of the three it was.
+
 Probe: 2026-10-29, `get_data`; samples `tests/fixtures/get_data/no_filter_500.json` and
-`tests/fixtures/get_data/XXX_unknown_domain_500.json`.
+`tests/fixtures/get_data/XXX_unknown_domain_500.json`; and 2026-12-03, `get_dimensions` and
+`getCodeList`; samples `tests/fixtures/get_dimensions/XXX_unknown_domain_500.json`,
+`tests/fixtures/get_code_list/area_XXX_unknown_domain_500.json`,
+`tests/fixtures/get_code_list/xxx_QCL_unknown_dimension_500.json` and
+`tests/fixtures/get_code_list/item_MDDW_lacking_dimension_500.json`, and `codes/year/FS`.
+
+### Three requests by the year alone timed out
+
+A page of two rows is no small request where the years are the only filter: TM with
+`year=2023`, its `List1Codes` ignored, EA with `year=2022` and FT with the six years 2012 to
+2017 each answered HTTP 504 after 96 to 97 seconds, with CloudFront's HTML page. Their rows
+were not counted: the catalogue counts 52,410,630 rows in the whole of TM, 13,020,275 in EA
+and 2,829,802 in FT (`docs/upstream/bulk/datasets_E.json`). FT and EA with one country
+beside the year, and TM with both countries, an item and the year, answered in about two
+seconds. SUA's six years took 14 seconds, and one survey of FDIQ 27.
+
+Probe: 2026-12-03, `get_data` with `page_size=2&page_number=1`; samples
+`tests/fixtures/get_data/TM_2023_504.json` (the year 2023, its `List1Codes` ignored) and
+`tests/fixtures/get_data/EA_page_size_2.json`, and EA with `year=2022`, FT with
+`year=2012,2013,2014,2015,2016,2017` and with `reporterarea=231&year=2017`, SUA and FDIQ.
 
 ### No rate-limit headers
 
@@ -147,16 +264,129 @@ Probe: 2026-10-29, `getCodeList` for `codes/area/QCL` and `codes/countries/QCL`,
 `tests/fixtures/get_code_list/countries_QCL.json`, and the table of the reference
 refresh of 2026-11-25 in https://github.com/xippios/sdk-faostat/pull/76.
 
-### The columns differ by domain
+### The 69 datasets by their dimensions
 
-A data answer's rows carry their domain's columns: QCL's carry 15, from `Domain Code` to
-`Note`, and PP's carry `Months Code` and `Months` after `Year` and no `Note`.
+`get_dimensions` gives a dataset's dimensions with their ids, and the 69 datasets of the
+bulk catalogue have 23 different sets of them, here in the answer's order. A data row prints
+two columns for a dimension, its code and its label: `Area Code` and `Area` for `area`, and
+`Element`, `Item` and `Year` likewise. The third column of the table names the columns that
+other dimensions print, and a row lacks the columns of a dimension that its dataset lacks.
 
-Probe: 2026-10-29, `get_data`; samples
-`tests/fixtures/get_data/QCL_231_2510_15_2015_2021.json` and
-`tests/fixtures/get_data/PP_231_2020_page_size_2.json`.
+| Dimensions | Datasets | Columns of their own | Samples |
+| --- | --- | --- | --- |
+| `area`, `element`, `item`, `year` | BE, CB, CBH, CS, EI, EK, EM, EMN, ESB, FBS, FBSH, FDI, FO, FOP, GPP, IC, IG, LC, MK, OA, PA, PD, QCL, QI, QV, RA, RFB, RFN, RL, RM, RP, RT, RY, SCL, SDGB, TCL, TI | none | `tests/fixtures/get_data/FBS_page_size_2.json`, `tests/fixtures/get_data/RL_page_size_2.json`, `tests/fixtures/get_data/RY_page_size_2.json`, `tests/fixtures/get_data/TCL_page_size_2.json` |
+| `area`, `element`, `item`, `year`, `source` | GCE, GF, GI, GLE, GN, GT, GV | `Source Code`, `Source` | `tests/fixtures/get_data/GCE_page_size_2.json` |
+| `reporterarea`, `partnerarea`, `element`, `item`, `year` | FT, RFM, TM | `Reporter Country Code`, `Reporter Countries`, `Partner Country Code`, `Partner Countries` | `tests/fixtures/get_data/RFM_page_size_2.json`, `tests/fixtures/get_data/TM_231_110_15_2020.json` |
+| `area`, `indicator`, `sex`, `year`, `element`, `source` | OEA, OER | `Indicator Code`, `Indicator`, `Sex Code`, `Sex`, `Source Code`, `Source` | `tests/fixtures/get_data/OEA_page_size_2.json` |
+| `survey`, `geolevel`, `foodgroup`, `indicator`, `element` | HCES, MDDW | `Survey Code`, `Survey`, `Geographic Level Code`, `Geographic Level`, `Food Group Code`, `Food Group`, `Indicator Code`, `Indicator` | `tests/fixtures/get_data/MDDW_page_size_2.json` |
+| `area`, `category`, `industry`, `factor`, `element`, `year` | GFDI | `Food Value Code`, `Food Value`, `Industry Code`, `Industry`, `Factor Code`, `Factor` | `tests/fixtures/get_data/GFDI_page_size_2.json` |
+| `area`, `currency`, `element`, `year`, `month` | PE | `ISO Currency Code`, `Currency`, `Months Code`, `Months` | `tests/fixtures/get_data/PE_page_size_2.json` |
+| `area`, `element`, `item`, `year`, `month` | PP | `Months Code`, `Months` | `tests/fixtures/get_data/PP_231_2020_page_size_2.json` |
+| `area`, `element`, `item`, `year`, `release` | CAHD | `Release` | `tests/fixtures/get_data/CAHD_page_size_2.json` |
+| `area`, `element`, `item`, `year3` | FS | `Year Code`, `Year`, which `year3` prints | `tests/fixtures/get_data/FS_2_21010_year_2000_2001_2002.json` |
+| `area`, `element`, `item`, `yearwca`, `censusyear` | WCAD | `WCA Round`, `Census Year` | `tests/fixtures/get_data/WCAD_page_size_2.json` |
+| `area`, `element`, `month`, `year` | ET | `Months Code`, `Months` | `tests/fixtures/get_data/ET_page_size_2.json` |
+| `area`, `foodgroup`, `indicator`, `year`, `element` | SUA | `Food Group Code`, `Food Group`, `Indicator Code`, `Indicator` | `tests/fixtures/get_data/SUA_page_size_2.json` |
+| `area`, `indicator`, `cost`, `institution`, `year` | AE | `Indicator Code`, `Indicator`, `Cost Category Code`, `Cost Category`, `Institution Code`, `Institution` | `tests/fixtures/get_data/AE_page_size_2.json` |
+| `area`, `indicator`, `degree`, `sex`, `institution`, `year` | AF | `Indicator Code`, `Indicator`, `Degree Code`, `Degree`, `Sex Code`, `Sex`, `Institution Code`, `Institution` | `tests/fixtures/get_data/AF_page_size_2.json` |
+| `area`, `indicator`, `item`, `year` | TCLI | `Indicator Code`, `Indicator` | `tests/fixtures/get_data/TCLI_page_size_2.json` |
+| `area`, `item`, `sex`, `year`, `geolevel`, `popgroup`, `activity`, `element` | SXS | `Sex Code`, `Sex`, `Geographic Level`, `Population Age Group Code`, `Population Age Group`, `Activity Code`, `Activity` | `tests/fixtures/get_data/SXS_page_size_2.json` |
+| `area`, `year`, `item`, `month`, `element` | CP | `Months Code`, `Months` | `tests/fixtures/get_data/CP_page_size_2.json` |
+| `recipientarea`, `donor`, `element`, `item`, `purpose`, `year` | EA | `Recipient Country Code`, `Recipient Country`, `Donor Code`, `Donor`, `Purpose Code`, `Purpose` | `tests/fixtures/get_data/EA_page_size_2.json` |
+| `recipientarea`, `element`, `item`, `year` | FA | `Recipient Country Code`, `Recipient Country` | `tests/fixtures/get_data/FA_page_size_2.json` |
+| `survey`, `breakdownvar`, `breakdownsex`, `indicator`, `element` | HS | `Survey Code`, `Survey`, `Breakdown Variable Code`, `Breakdown Variable`, `Breadown by Sex of the Household Head Code`, `Breadown by Sex of the Household Head`, `Indicator Code`, `Indicator` | `tests/fixtures/get_data/HS_page_size_2.json` |
+| `survey`, `geolevel`, `popgroup`, `sex`, `foodgroup`, `indicator`, `element` | FDIQ | `Survey Code`, `Survey`, `Geographic Level Code`, `Geographic Level`, `Population Age Group Code`, `Population Age Group`, `Sex Code`, `Sex`, `Food Group Code`, `Food Group`, `Indicator Code`, `Indicator` | `tests/fixtures/get_data/FDIQ_page_size_2.json` |
+| `survey`, `indicator`, `qualifier`, `source`, `element` | RLIS | `Survey Code`, `Survey`, `Indicator Code`, `Indicator`, `Qualifier Code`, `Qualifier`, `Source Code`, `Source` | `tests/fixtures/get_data/RLIS_page_size_2.json` |
+
+- With `null_values=false` every row has `Domain Code`, `Domain`, `Unit`, `Flag` and
+  `Flag Description`, and `Value` where it has a value. 40 datasets print `Note`. BE, CAHD, CBH, EI, EK, EM, ET, FBSH, FOP,
+  GFDI, GN, GPP, HS, IC, LC, MDDW, PA, PD, PE, PP, QI, QV, RA, RFB, RFM, RT, RY, TI and TM do
+  not.
+- `Release`, `WCA Round`, `Census Year` and SXS's `Geographic Level` come without a code.
+- `Breadown` is FAOSTAT's spelling in HS.
+- `metadata.dsd` names the columns in another order than the rows print them in 18 datasets,
+  PP among them, and FA's leaves out `Element Code` and `Element`, which its rows print.
+
+Probe: 2026-10-29, `get_data`, for QCL and PP; and 2026-12-03, `get_dimensions` with
+`full=true` and `get_data` for each of the 69 datasets, with `page_size=2&page_number=1` for
+all but TM; samples: the files of the table,
+`tests/fixtures/get_data/QCL_231_2510_15_2015_2021.json`,
+`tests/fixtures/get_dimensions/PP_full.json` and
+`tests/fixtures/get_dimensions/MDDW_full.json`.
+
+### The coding systems of the dimensions
+
+`get_dimensions` names the coding systems of a dimension in each of its parts, the same in
+all of them. A dimension that this table does not name has none.
+
+| Dimension | Coding systems | Datasets |
+| --- | --- | --- |
+| `area` | M49, FAO, ISO2, ISO3 | the 59 datasets that have it |
+| `reporterarea`, `partnerarea` | M49, FAO, ISO2, ISO3 | FT, RFM, TM |
+| `recipientarea` | M49, FAO, ISO2, ISO3 | FA |
+| `recipientarea` | M49, FAO, CRS, ISO2, ISO3 | EA |
+| `donor` | M49, FAO, CRS | EA |
+| `item` | CPC, FAO | CB, CBH, EI, EK, EMN, GCE, GLE, PA, PP, QCL, QI, QV, RFM, SCL, TCL, TCLI, TI, TM |
+| `item` | FBS, FAO | FBS, FBSH |
+| `item` | SDG, FAO | SDGB, SXS |
+| `sex` | SDG, FAO | AF, SXS |
+| `activity` | SDG, FAO | SXS |
+| `indicator` | FAO, RULIS | RLIS |
+| `currency` | FAO, ISONumeric | PE |
+
+Probe: 2026-12-03, `get_dimensions` with `full=true` for each of the 69 datasets; samples
+`tests/fixtures/get_dimensions/QCL_full.json`,
+`tests/fixtures/get_dimensions/PP_full.json` and
+`tests/fixtures/get_dimensions/EA_full.json`.
+
+### What `full` adds to the structure
+
+Without `full` a dimension has `id`, `href` and `subdimensions`, its parts, and each part
+`id`, `label`, `href` and `coding_systems`. `full=true` adds `parameter` to both
+(`List1Codes`) and `options` to a part: `selectType`, `type` (`list` or `tree`), `visible`
+and `selectDefault`, what the portal's form shows.
+
+Probe: 2026-12-03, `get_dimensions` for QCL; samples
+`tests/fixtures/get_dimensions/QCL.json` and `tests/fixtures/get_dimensions/QCL_full.json`.
+
+### `section` and `show_lists` leave rows out
+
+`groupsanddomains` answered 78 rows with `section=download`, 69 datasets and 9 subgroups,
+the codes that it answered without `section` on 2026-10-29. `section=browse` leaves the 9
+subgroups out, and `section=compare` also CP, HS and WCAD. The rows that remain are the
+same.
+`show_lists=false` leaves the codes with the `aggregate_type` `>` out of a code list, the 34
+lists of regions and groups in QCL's 278 areas, such as `5000>` World > (List). The
+document speaks of the lists "the codes belong to" there.
+
+Probe: 2026-12-03, `get_groupsanddomains` with each `section`, and `getCodeList` for
+`codes/area/QCL?show_lists=false`; the answers without the parameters in
+`tests/fixtures/get_groupsanddomains/all.json` and
+`tests/fixtures/get_code_list/area_QCL.json`, of 2026-10-29.
+
+### The code lists of the other dimensions
+
+`codes/<id>/<dataset>` answers for each dimension id that a dataset has, not for `area`,
+`element` and `item` alone: PP's 13 months, QCL's 64 years and MDDW's 48 surveys. A month's
+code is its own (`7001` January, `7021` Annual value), a year's is the year and a survey's
+its country and year (`024_2024` Angola - 2024).
+
+Probe: 2026-12-03, `getCodeList`; samples `tests/fixtures/get_code_list/month_PP.json`,
+`tests/fixtures/get_code_list/year_QCL.json` and
+`tests/fixtures/get_code_list/survey_MDDW.json`.
 
 ## Access
+
+### A login that is refused
+
+`auth_login` refuses the credentials with HTTP 400 and the JSON body of Amazon Cognito,
+whose `__type` is `UserNotFoundException` for a user that does not exist and
+`NotAuthorizedException` for a wrong password, with the message "Incorrect username or
+password.".
+
+Probe: 2026-10-29, `auth_login` with a made-up user, and 2026-12-03 with the account's user
+name and a made-up password; samples `tests/fixtures/auth_login/user_not_found.json` and
+`tests/fixtures/auth_login/wrong_password.json`.
 
 ### The portal's guest token
 
@@ -209,12 +439,11 @@ A list is written in another way than its table:
 - A list can hold more than the table: TCLI's names 249 areas and its table 186.
 
 Probe: 2026-10-29, the ZIPs that the catalogue's `FileLocation` names for RL and MDDW, of
-which RL's lists were not read; samples `tests/fixtures/files/bulk-csv/MDDW.zip`, whole, and
-`tests/fixtures/files/bulk-csv/RL_first_rows.zip`, RL's table cut to its first rows, each
-with its URL, bytes and sha256 in `tests/fixtures/files/README.md`. And 2026-12-03, TCLI's
-ZIP, its table and lists read whole, 535,516 bytes with the sha256
-`cc02691f5dc148c671b0e8fcb9ea3a892b515727c6f68661931a158d678dac15`,
-https://bulks-faostat.fao.org/production/Trade_CropsLivestockIndicators_E_All_Data_(Normalized).zip.
+which RL's lists were not read, and 2026-12-03 TCLI's, its table and lists read whole; samples
+`tests/fixtures/files/bulk-csv/MDDW.zip`, whole,
+`tests/fixtures/files/bulk-csv/RL_first_rows.zip`, RL's table cut to its first rows, and
+`tests/fixtures/files/bulk-csv/TCLI_first_rows.zip`, TCLI's table cut likewise with its four
+lists whole, each with its URL, bytes and sha256 in `tests/fixtures/files/README.md`.
 
 ### The tables' columns are the dataset's own
 
@@ -223,12 +452,14 @@ A ZIP's normalized table prints the dataset's own columns: RL's header is `Area 
 `Year`, `Unit`, `Value`, `Flag` and `Note`, its M49 code printed with a leading apostrophe
 (`'004`) and its `Value` with six decimals, and MDDW's prints no area, item or year.
 RL's `Value` was empty for its 85 values flagged `L`, "Missing value", and its `Note`
-empty on every row. `Item Code (CPC)`, which the OpenAPI document's `DataResponse` names,
-is expected in QCL's and TCL's tables, whose ZIPs (33 MB and 267 MB) were not fetched.
+empty on every row. TCLI's prints `Item Code (CPC)`, which the OpenAPI document's
+`DataResponse` names, after `Item Code`, with a leading apostrophe (`'01341`), and
+`Indicator Code` and `Indicator` in place of the element's columns.
 
 Probe: 2026-10-29, `GET production/datasets_E.json` and the ZIPs its `FileLocation` names
-for RL and MDDW, RL's whole table read at the recording; samples
-`tests/fixtures/files/bulk-csv/RL_first_rows.zip`, that table cut to its first 20 rows,
+for RL and MDDW, RL's whole table read at the recording, and 2026-12-03 TCLI's ZIP; samples
+`tests/fixtures/files/bulk-csv/RL_first_rows.zip` and
+`tests/fixtures/files/bulk-csv/TCLI_first_rows.zip`, each table cut to its first 20 rows,
 and `tests/fixtures/files/bulk-csv/MDDW.zip`.
 
 ### `FileRows` and `FileSize` move without a new release

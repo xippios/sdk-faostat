@@ -1,0 +1,41 @@
+{
+  "recorded_at": "2026-12-03T09:41:53.973728Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/en/data/MDDW?List1Codes=024_2024&page_size=2&page_number=1&show_codes=true&show_unit=true&show_flags=true&show_notes=true&null_values=false&output_type=objects"
+  },
+  "response": {
+    "body": "Please add at least one filter.",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "text/plain"
+      ],
+      [
+        "date",
+        "Thu, 03 Dec 2026 09:41:52 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "x-cache",
+        "Error from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 94c51a8bc199735f3232bfc29391d104.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 500
+  }
+}
