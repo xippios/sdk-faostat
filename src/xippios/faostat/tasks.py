@@ -15,7 +15,13 @@ prints it (``"2025-12-31"``), read after the data answer through the cache (one 
 per process per five minutes), ``None`` for a domain the list lacks; ``meta.published_at``
 stays ``None``, since a date is no release time (conventions §4). ``meta.retrieved_at`` is
 the older of the two reads' times, the kept release date's where the cache served it.
-``meta.total`` is ``None``: the answer counts no rows (sdk-core ADR-0034).
+Where that read fails, after the client's tries, the rows that came are returned, with
+``meta.vintage`` ``None``, ``meta.retrieved_at`` the data's time and a note in
+``meta.notes`` that names the error (https://github.com/xippios/sdk-faostat/issues/28).
+``meta.total`` is ``None``: the answer counts no rows (sdk-core ADR-0034). The rows are the
+dataset's own: a field of ``models.DataRecord`` whose column the dataset does not print is
+``None``, and every column no field names stays in its ``columns``
+(https://github.com/xippios/sdk-faostat/issues/27).
 
 ``get_series`` is one ``get_data`` request for an area, item and element over a year
 range: ``since`` and ``until`` become ``get_data``'s ``year`` filter, the years
@@ -93,7 +99,7 @@ import json
 import os
 from collections.abc import Mapping, Sequence
 from datetime import datetime
-from typing import Any, Final
+from typing import Any, Final, NamedTuple
 
 import httpx
 from xippios.core import (
@@ -104,6 +110,7 @@ from xippios.core import (
     ResultCap,
     ResultMeta,
     UpstreamError,
+    XippiosError,
     check_dest,
     closest,
     matches,
@@ -337,16 +344,45 @@ def _check(dimension: str, codes: Codes | None, domain_code: str) -> None:
     )
 
 
-async def _date_update(domain_code: str) -> tuple[str | None, datetime]:
+class _ReleaseDate(NamedTuple):
+    """What ``get_data`` read of a domain's release date, for its ``meta``.
+
+    Attributes:
+        vintage: The domain's ``date_update`` as FAOSTAT sent it; ``None`` for a domain the
+            list lacks and where the list was not read.
+        retrieved_at: The read's time; ``None`` where the list was not read.
+        notes: Why the date is missing where the read failed, else none.
+    """
+
+    vintage: str | None
+    retrieved_at: datetime | None
+    notes: list[str]
+
+
+RELEASE_DATE_UNREAD: Final = "The release date was not read, so meta.vintage is None"
+"""The opening of the note of a ``get_data`` whose read of the release date failed."""
+
+
+async def _release_date(domain_code: str) -> _ReleaseDate:
     """The domain's ``date_update`` as ``get_groupsanddomains`` prints it, and the read's time.
 
     The text as FAOSTAT sent it, which the wrapper hands beside the parsed answer, since
     the model reads the date into a ``date``; ``None`` for a domain the list lacks. The
     time is the answer's ``retrieved_at``, a kept answer's where the cache served it, so
-    that the task can give the older of its two reads (conventions §4).
+    that the task can give the older of its two reads (conventions §4). The read comes after
+    the data answer, so a refusal of it, after the client's tries, loses no rows: it becomes
+    a note naming the error, and the date and its time are ``None``
+    (https://github.com/xippios/sdk-faostat/issues/28).
     """
-    answer = await api.get_groupsanddomains.get_groupsanddomains(LANG)
-    return answer.payload.printed.get(domain_code), answer.retrieved_at
+    try:
+        answer = await api.get_groupsanddomains.get_groupsanddomains(LANG)
+    except XippiosError as exc:
+        note = (
+            f"{RELEASE_DATE_UNREAD}: {api.get_groupsanddomains.ENDPOINT} raised "
+            f"{type(exc).__name__}: {exc}"
+        )
+        return _ReleaseDate(vintage=None, retrieved_at=None, notes=[note])
+    return _ReleaseDate(answer.payload.printed.get(domain_code), answer.retrieved_at, [])
 
 
 async def get_data_async(
@@ -364,17 +400,17 @@ async def get_data_async(
     """Get one FAOSTAT domain's rows for the areas, items, elements and years given.
 
     One request to FAOSTAT's data endpoint; the rows come in upstream's order (area, item,
-    year ascending), each with its codes and names, unit, flag, and value as printed with
-    its number beside it. Give at least one of area, item, element and year, as FAOSTAT
-    asks, or the task refuses before any request. Without page_size every matching row
-    comes in one answer: keep the filters narrow, or page.
+    year ascending), each with its dataset's columns, the value as printed with its number
+    beside it. Give at least one of area, item, element and year, as FAOSTAT asks, or it
+    refuses before any request. Without page_size every matching row comes in one answer:
+    keep the filters narrow, or page.
     For QCL, TCL, FBS, PP and RL, whose code lists the package carries, every area,
     element and item code is checked first, and one the domain lacks raises UnknownCode
     naming the closest codes; another domain's unknown code gives an empty list.
-    meta.vintage is the domain's last update as list_domains prints it. A call sends the
-    data and the domain's release date, each tried up to four times, a login where the
-    process holds no token, and a login and the request again where FAOSTAT refuses with
-    401 or 403.
+    meta.vintage is the domain's last update as list_domains prints it, or None with a
+    note if unread. A call sends the data and the domain's release date, each tried up to
+    four times, a login where the process holds no token, and a login and the request
+    again where FAOSTAT refuses with 401 or 403.
 
     Args:
         domain_code: The domain's code, as ``list_domains`` lists it, e.g. ``"QCL"`` (Crops
@@ -434,15 +470,17 @@ async def get_data_async(
         **OUTPUT_OPTIONS,
     }
     answer = await api.get_data.get_data(LANG, domain_code, **sent)
-    vintage, dated_at = await _date_update(domain_code)
+    released = await _release_date(domain_code)
+    reads = [answer.retrieved_at, released.retrieved_at]
     meta = ResultMeta(
         source=SOURCE,
         endpoint=api.get_data.ENDPOINT,
-        retrieved_at=min(answer.retrieved_at, dated_at),
+        retrieved_at=min(read for read in reads if read is not None),
         published_at=None,
-        vintage=vintage,
+        vintage=released.vintage,
         request={"lang": LANG, "domain_code": domain_code, **sent},
         total=None,
+        notes=released.notes,
     )
     return Result(data=answer.payload.data, meta=meta)
 
@@ -491,11 +529,11 @@ async def get_series_async(
     there is no year filter, and every year the domain holds comes. Give both or neither:
     one alone, or since after until, is refused before any request. Rows come in
     upstream's order, area, item, year ascending, so one code of each gives one series,
-    oldest year first, and lists give several. A year the domain does not hold, not yet
-    released or without a value, has no row: nothing is filled in. The codes are checked
-    as get_data checks them, and meta is get_data's, with since and until added to
-    meta.request. A call sends the data and the domain's release date, each tried up to
-    four times, a login where the process holds no token, and a login and the request
+    oldest year first, and lists give several. A year the domain does not hold or has not
+    released has no row, and nothing is filled in; a missing value is None. The codes are
+    checked as get_data checks them, and meta is get_data's, with since and until added
+    to meta.request. A call sends the data and the domain's release date, each tried up
+    to four times, a login where the process holds no token, and a login and the request
     again where FAOSTAT refuses with 401 or 403.
 
     Args:
