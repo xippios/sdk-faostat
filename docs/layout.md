@@ -24,7 +24,8 @@ src/xippios/faostat/
                    bulk downloads' catalogue on bulks-faostat.fao.org, named from its path
   parse/bulk_csv.py  parse_bulk_csv, a bulk ZIP's normalized table read row by row, and
                    parse_bulk_codes, the code lists beside it, each a generator
-  tasks.py         also get_series, which composes get_data, one request with a year list,
+  tasks.py         also get_series, which composes get_data, one request with a year list
+                   or FS's year3 codes, after the dataset's structure and its year3 list,
                    list_dimensions and list_codes, any dataset's structure and codes,
                    which read the list of domains and the structure after an empty
                    HTTP 500, and list_bulk_datasets and download_dataset over the bulk
@@ -46,6 +47,10 @@ tests/
   test_client.py   the login and classify on the recorded exchanges
   test_parse.py    parse_bulk_csv and parse_bulk_codes on the samples under
                    tests/fixtures/files/bulk-csv/
+  test_filters.py  get_data and get_series by any dimension's id in filters, null_values,
+                   the rows of a French answer read by metadata.dsd, get_series on FS by
+                   its year3 codes and its refusals, list_domains by section and lang, and
+                   Section against the OpenAPI document
   test_rows.py     get_data's rows of each recorded shape, read as printed, through the
                    task where it sends the recorded query and through the client where it
                    does not, and the rows of get_data and get_series kept where the read of

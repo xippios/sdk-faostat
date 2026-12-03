@@ -46,7 +46,15 @@ wheat.meta.request  # {"lang": "en", "domain_code": "QCL", "area": "231", ...}
 series = get_series("QCL", area="231", item="15", element="2510", since=2015, until=2021)
 series.meta.request["year"], series.meta.request["since"]  # ("2015,2016,...,2021", 2015)
 
+january = get_data("PP", area="231", item="15", year=2020, filters={"month": "7001"})
+january.data[0].months_code, january.data[0].months  # ("7001", "January"): PP's month
+fr = get_data("QCL", area="231", element="2510", item="15", year=2020, lang="fr")
+fr.data[0].item, fr.data[0].value  # ("Blé", "49751180"): French labels, the same fields
+periods = get_series("FS", area="2", item="21010", since=2001, until=2002)
+periods.meta.request["filters"]  # {"year3": "20013,20023"}: FS's codes for those middle years
+
 list_domains(search="prices").data  # PP, CP, PD, PE (group Prices) and PA, an archive
+list_domains(section="compare").data  # the portal's compare list: no subgroups, no CP
 list_elements("QCL", search="production").data[0]  # code "2510", "Production Quantity"
 get_data("QCL", area="231", element="5510")  # UnknownCode: Nothing was sent. Did you mean 2510?
 
@@ -57,13 +65,20 @@ list_codes(
 )  # NotFoundError: FS has no dimension 'year' ... Did you mean year3, years3?
 ```
 
-`get_data(domain_code, *, area, item, element, year, area_cs, item_cs, page_size,
-page_number)` sends one request to FAOSTAT's data endpoint (`get_data`, `GET
-/{lang}/data/{domain_code}`), in English, with the output options the portal sends (codes,
-units, flags and notes shown); each filter is a code or a list of codes. At least one of
-`area`, `item`, `element` and `year` is needed: FAOSTAT refuses a query without a filter,
-and so does `get_data`, before sending, saying that nothing was sent. Without `page_size` every matching row comes in
-one answer; with `page_size` and `page_number`, one page. A query filters by the element
+`get_data(domain_code, *, area, item, element, year, filters, area_cs, item_cs,
+null_values, page_size, page_number, lang)` sends one request to FAOSTAT's data endpoint
+(`get_data`, `GET /{lang}/data/{domain_code}`), in the language `lang` names, `en`, `fr` or
+`es`, with the output options the portal sends (codes, units, flags and notes shown); each
+filter is a code or a list of codes. `filters` takes any other dimension of the dataset by
+its id, as `list_dimensions` names it, `{"month": "7001"}` in PP, `{"survey": "024_2024"}`
+in MDDW or `{"reporterarea": "231", "partnerarea": "110"}` in TM, and sends each under its
+id, the parameter FAOSTAT filters by; an id that `get_data` sends itself, such as `area` or
+`page_size`, is refused. At least one filter is needed: FAOSTAT refuses a query without
+one, and so does `get_data`, before sending, saying that nothing was sent. Without
+`page_size` every matching row comes in one answer; with `page_size` and `page_number`,
+one page. A whole year of TM, EA or FT takes FAOSTAT longer than its gateway waits, which
+answers HTTP 504, so name a country there. `null_values=True` adds the rows of which
+FAOSTAT holds nothing, without a unit, a value or flags. A query filters by the element
 codes of the domain's element list (2510, Production Quantity), and the rows print other
 codes (5510, Production). FAOSTAT answers a code it does not know with no rows, so for
 the five domains whose code tables ship with the package, QCL, TCL, FBS, PP and RL,
@@ -81,15 +96,32 @@ its column, as `area` in TM, whose rows print the reporter and partner countries
 `area`, `item` and `year` in MDDW, which prints surveys. Every column no field names stays
 under FAOSTAT's header in `columns`, TM's countries and MDDW's surveys among them. A row
 whose value is missing prints no `Value`, flagged `O`, and has `value` and `value_number`
-`None`.
+`None`. In French and Spanish the headers are translated as the labels are (`Code zone`,
+`Valeur`), so a row is read by the type and the dimension that the answer's `metadata.dsd`
+gives each column, and has the same fields in each language; a column that no field reads
+stays under the header FAOSTAT prints in that language.
 
-`get_series(domain_code, *, area, item, element, since, until)` is one `get_data` request
-for a yearly series: `since` and `until` become the year filter, the years from one to
-the other as upstream's comma list, or no year filter when both are left out, which
-answers every year the domain holds; one without the other is refused before sending.
-The rows come in upstream's order, area, item, year ascending in the recorded answers,
-and a year the domain does not hold has no row. The codes are checked as `get_data` checks them, and `meta` is
-`get_data`'s, with `since` and `until` added to `meta.request`.
+`get_series(domain_code, *, area, item, element, filters, since, until, lang)` is one
+`get_data` request for a yearly series, filtered as `get_data` filters, an area, an item
+and an element only where the dataset has them: `since` and `until` become the years from
+one to the other, or no year filter when both are left out, which answers every year the
+domain holds; one without the other is refused before sending. With both, the dataset's
+structure is read first, and kept for a day: the years go as upstream's comma list to
+`year`, or to `year3` where the dataset has that instead. FS has `year3`, ignores `year`
+and answers neither the single years nor the codes its rows print there, so `get_series`
+sends the codes of its own `year3` list, one per middle year of three, those whose label
+opens with a year from `since` to `until` (`20013`, `2001 / 2000-2002`), the list kept for
+a day too. A dataset with neither, MDDW or WCAD say, refuses `since` and `until`, once its
+structure is read and before any data is asked for. The rows come in upstream's order,
+area, item, year ascending in the recorded answers, and a year the domain does not hold
+has no row. The codes are checked as `get_data` checks them, and `meta` is `get_data`'s,
+with `since` and `until` added to `meta.request`.
+
+`list_domains(*, search, section, lang)` lists the domains and subgroups of
+`groupsanddomains`, each with its group and release dates; `search` keeps the rows whose
+code or name, or whose group's name, contains the text. `section` asks for the list of a
+section of FAOSTAT's portal: `download` lists every domain and subgroup, as the list
+without it does, `browse` leaves the subgroups out, and `compare` some datasets too.
 
 `list_areas(domain_code, *, search)`, `list_elements(domain_code, *, search)` and
 `list_items(domain_code, *, search)` list the codes those filters take, for the same five
@@ -201,9 +233,9 @@ exactly tasks.__all__, and tasks_write.__all__ where the package has write tasks
 
 | Upstream operation | Task function | MCP tool | Status |
 | --- | --- | --- | --- |
-| `get_data` (`GET /{lang}/data/{domain_code}`), the release date from `get_groupsanddomains` | `get_data(domain_code, area, item, element, year, area_cs, item_cs, page_size, page_number)`, a domain's rows | `faostat_get_data` | alpha |
-| `get_data` with a `year` list, the release date from `get_groupsanddomains` | `get_series(domain_code, area, item, element, since, until)`, one domain's series over a year range | `faostat_get_series` | alpha |
-| `get_groupsanddomains` (`GET /{lang}/groupsanddomains`) | `list_domains(search)`, the domains and subgroups with their groups and release dates | `faostat_list_domains` | alpha |
+| `get_data` (`GET /{lang}/data/{domain_code}`), the release date from `get_groupsanddomains` | `get_data(domain_code, area, item, element, year, filters, area_cs, item_cs, null_values, page_size, page_number, lang)`, a domain's rows by any of its dimensions | `faostat_get_data` | alpha |
+| `get_data` with a `year` list, or FS's `year3` codes from `getCodeList`, after `get_dimensions`; the release date from `get_groupsanddomains` | `get_series(domain_code, area, item, element, filters, since, until, lang)`, one domain's series over a year range | `faostat_get_series` | alpha |
+| `get_groupsanddomains` (`GET /{lang}/groupsanddomains`) | `list_domains(search, section, lang)`, the domains and subgroups with their groups and release dates | `faostat_list_domains` | alpha |
 | `get_dimensions` (`GET /{lang}/dimensions/{domain_code}`) | `list_dimensions(domain_code, lang)`, a dataset's dimensions and their parts | `faostat_list_dimensions` | alpha |
 | `getCodeList` (`GET /{lang}/codes/{dimension_id}/{domain_code}`), any dataset's dimension or part | `list_codes(domain_code, dimension_id, search, show_lists, lang)`, the codes of one dimension | `faostat_list_codes` | alpha |
 | `getCodeList`, `area`, packaged for QCL, TCL, FBS, PP and RL | `list_areas(domain_code, search)`, a domain's area codes | `faostat_list_areas` | alpha |
@@ -232,19 +264,21 @@ names them. Eight are left out: `post_rankings`, `post_reportdata` and
 data, and
 `get_search`, `get_suggestions`, `get_documents`, `get_metadata_print` and `get_ping`,
 since they serve FAOSTAT's portal: its search, its suggestions, its list of documents, its
-printable metadata and its ping. A caller cannot set yet these documented parameters of
-the wrapped operations: `lang` on `get_data` and `get_groupsanddomains`, which the
-package sends as `en` (https://github.com/xippios/sdk-faostat/issues/64); `List1Codes` to `List9Codes` on
-`get_data` (https://github.com/xippios/sdk-faostat/issues/22), the value `csv` of its
-`output_type` (https://github.com/xippios/sdk-faostat/issues/41) and its `datasource`
-(https://github.com/xippios/sdk-faostat/issues/72);
-and `datasource` and `section` on `get_groupsanddomains` and `datasource` on
-`get_dimensions` (https://github.com/xippios/sdk-faostat/issues/72). The packaged tables
-leave `show_lists` of `getCodeList` at upstream's default, which `list_codes` takes. Three
-of `get_dimensions`'s are left out: `full`, since it adds only the names of FAOSTAT's
-procedure (`List1Codes` and on), which the data query ignores as filters, and the
-portal's form options; `report_code`, which serves the report tables left out above; and
-the query's `domain_code`, which repeats the path's.
+printable metadata and its ping. One documented parameter of the wrapped operations waits:
+the value `csv` of `get_data`'s `output_type`
+(https://github.com/xippios/sdk-faostat/issues/41). These are left out: `datasource` on
+`get_data`, `get_groupsanddomains` and `get_dimensions`, since it has one value, the
+`PRODUCTION` that every answer's `metadata` names
+(https://github.com/xippios/sdk-faostat/issues/72); `List1Codes` to `List9Codes` on
+`get_data`, since FAOSTAT ignores them where another filter stands beside them and refuses
+a query by them alone, and `filters` sends each dimension under its id instead
+(https://github.com/xippios/sdk-faostat/issues/22); and three of `get_dimensions`'s:
+`full`, since it adds only the names of FAOSTAT's procedure (`List1Codes` and on), which
+the data query ignores as filters, and the portal's form options; `report_code`, which
+serves the report tables left out above; and the query's `domain_code`, which repeats the
+path's. The packaged tables leave `show_lists` of `getCodeList` at upstream's default,
+which `list_codes` takes, and hold English labels, so `list_areas`, `list_elements` and
+`list_items` take no `lang`.
 
 ## Upstream terms and attribution
 
