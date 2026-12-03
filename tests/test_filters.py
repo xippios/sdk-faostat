@@ -156,8 +156,10 @@ OWN_PARAMETERS = [
     "show_flags",
     "show_notes",
     "output_type",
+    "no_records",
 ]
-"""The parameters ``get_data`` sends itself, which a filter's id may not name, in any case."""
+"""The parameters ``get_data`` sends itself, which a filter's id may not name, in any case:
+``no_records`` is ``count_data``'s, for the count in place of the rows."""
 
 
 @pytest.mark.parametrize("dimension", OWN_PARAMETERS)

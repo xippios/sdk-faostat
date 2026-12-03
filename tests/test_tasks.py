@@ -342,6 +342,69 @@ def test_get_data_page(replay_fixture: ReplayFixture) -> None:
     assert result.meta.total is None
 
 
+@pytest.mark.parametrize(
+    ("paging", "case"),
+    [
+        ({"page_number": 2}, "QCL_page_number_alone"),
+        ({"page_size": 0, "page_number": 1}, "QCL_page_size_0"),
+    ],
+)
+def test_faostat_answers_a_paging_without_a_page_with_every_row(
+    paging: dict[str, int], case: str
+) -> None:
+    """The recordings of the two pagings that ``get_data`` refuses: FAOSTAT answered each with
+    every row of the query, its seven years, as if it had been sent unpaged."""
+    query = recorded_query(recorded(GET_DATA, case))
+    assert {name: query[name] for name in paging} == {
+        name: str(value) for name, value in paging.items()
+    }
+    assert "page_size" in paging or "page_size" not in query
+    assert [row.year for row in recorded_rows(case)] == [str(year) for year in range(2015, 2022)]
+
+
+@pytest.mark.parametrize(
+    ("paging", "start"),
+    [
+        ({"page_number": 2}, "page_number=2 pages nothing without page_size"),
+        ({"page_size": 0, "page_number": 1}, "page_size=0 holds no row"),
+        ({"page_size": 0}, "page_size=0 holds no row"),
+        ({"page_size": -1, "page_number": 1}, "page_size=-1 holds no row"),
+    ],
+)
+def test_get_data_refuses_a_paging_without_a_page_before_sending(
+    respx_mock: respx.MockRouter, paging: dict[str, Any], start: str
+) -> None:
+    """``page_number`` without ``page_size``, and a ``page_size`` below 1, are refused, since
+    FAOSTAT answered the first and ``page_size=0`` with every row
+    (https://github.com/xippios/sdk-faostat/issues/24)."""
+    with pytest.raises(InvalidRequestError) as raised:
+        get_data("QCL", **QCL_ARGUMENTS, **paging)
+    assert str(raised.value).startswith(start), str(raised.value)
+    assert str(raised.value).endswith(NOTHING_SENT)
+    assert not respx_mock.calls, "nothing sent, not even the login or the structure"
+
+
+NO_SEGMENT = ["", ".", ".."]
+"""Texts that name no path segment: an empty one leaves ``//``, and a URL resolves the dot
+segments away, so the request would ask for another path than the operation's."""
+
+
+@pytest.mark.parametrize("value", NO_SEGMENT)
+@pytest.mark.parametrize("name", ["get_data", "get_series", "count_data"])
+def test_a_data_task_refuses_a_dataset_that_names_no_segment(
+    respx_mock: respx.MockRouter, name: str, value: str
+) -> None:
+    """As ``list_codes`` and ``list_dimensions`` refuse it, before any request
+    (https://github.com/xippios/sdk-faostat/issues/108)."""
+    with pytest.raises(InvalidRequestError) as raised:
+        getattr(tasks, name)(value, area="231")
+    assert str(raised.value) == (
+        f"domain_code={value!r} names no dataset: give the code of one, as list_domains lists "
+        f"them, e.g. 'QCL' or 'FS'. {NOTHING_SENT}"
+    )
+    assert not respx_mock.calls
+
+
 FS_ELEMENTS: dict[str, Any] = {"domain_code": "FS", "area": "2", "element": ["6120", "6121"]}
 """Two element codes of FS, the second the code that its rows print, which no filter takes."""
 FS_REFUSAL = "InvalidRequestError: '6121' is not a code of FS's element list."
@@ -1225,6 +1288,7 @@ async def test_download_dataset_is_served_by_no_adapter() -> None:
 
 
 CODED_TASKS = (
+    "count_data",
     "get_data",
     "get_series",
     "list_areas",
