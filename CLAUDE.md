@@ -149,11 +149,8 @@ the provenance rows of `reference/README.md`; no enum is generated. They come fr
 dimension ids, which the data endpoint filters by, not from the subdimension ids the
 OpenAPI document's examples name; `docs/upstream/OBSERVED.md` notes what
 `codes/area/QCL` and `codes/countries/QCL` answer. `list_areas`, `list_elements`
-and `list_items` answer from them; `get_data` refuses an area, element or item code a
-packaged domain's table lacks with `UnknownCode` before sending, area codes only when
-`area_cs` is `None` or `FAO`, item codes likewise with `item_cs`, and sends any other
-domain's codes unchecked. Only QCL's three answers and `codes/countries/QCL` are recorded
-as fixtures; the other twelve tables are packaged, not recorded.
+and `list_items` answer from them, and how `get_data` checks a code stands in the docstring
+of `tasks.py`. Of the fifteen tables' answers, QCL's three alone are recorded as fixtures.
 
 ### What FAOSTAT does beyond its document
 
