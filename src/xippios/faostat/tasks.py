@@ -442,7 +442,8 @@ def _filters(filters: Mapping[str, Codes | None] | None) -> dict[str, str]:
 
     Raises:
         InvalidRequestError: An id is empty or names a parameter that ``get_data`` sends
-            itself (``SENT_ITSELF``), or its codes are none or a text with commas.
+            itself, or ``count_data`` its ``no_records`` (``SENT_ITSELF``), or its codes are
+            none or a text with commas.
     """
     sent: dict[str, str] = {}
     for dimension, codes in (filters or {}).items():
@@ -454,11 +455,18 @@ def _filters(filters: Mapping[str, Codes | None] | None) -> dict[str, str]:
             )
         own = dimension.lower()
         if own in SENT_ITSELF:
-            argument = (
-                f", by its argument {own}" if own in {*OWN_ARGUMENTS, *PATH_ARGUMENTS} else ""
-            )
+            if own == COUNT_OPTION:
+                sender = (
+                    f"count_data sends {dimension} itself, and in get_data it would ask for a "
+                    "count in place of the rows"
+                )
+            else:
+                argument = (
+                    f", by its argument {own}" if own in {*OWN_ARGUMENTS, *PATH_ARGUMENTS} else ""
+                )
+                sender = f"get_data sends {dimension} itself{argument}"
             raise InvalidRequestError(
-                f"filters[{dimension!r}]: get_data sends {dimension} itself{argument}, so "
+                f"filters[{dimension!r}]: {sender}, so "
                 "filters cannot; filters takes the ids of the other dimensions, as "
                 f"list_dimensions lists them (over MCP, the tool "
                 f"{tool_name(SOURCE, 'list_dimensions')}). {NOTHING_SENT}",
