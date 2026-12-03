@@ -13,10 +13,10 @@ prints is among theirs.
 Each row must read as printed: a header that ``DataRecord`` names under its field, every
 other header under its own name in ``columns``, and each named field whose column the row
 lacks ``None``, nothing renamed or dropped (sdk-core ADR-0028). ``get_data`` sends the
-recorded query where its arguments say it all. The answers to a filter by another dimension
-(``survey``, ``recipientarea``, ``reporterarea``), to ``List1Codes`` or to
-``null_values=true``, which it does not send, are replayed through the package's client with
-their recorded query and parsed as ``get_data``'s wrapper parses them.
+recorded query where its arguments say it all, a filter by another dimension (``survey``,
+``recipientarea``, ``reporterarea``) in ``filters`` and ``null_values=true`` among them. The
+answer to ``List1Codes``, which it does not send, is replayed through the package's client
+with its recorded query and parsed as ``get_data``'s wrapper parses it.
 
 The release date: where ``get_groupsanddomains`` fails, ``get_data`` and ``get_series`` keep
 the rows that came, with ``meta.vintage`` ``None`` and a note
@@ -24,6 +24,7 @@ the rows that came, with ``meta.vintage`` ``None`` and a note
 """
 
 import json
+import re
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -103,6 +104,11 @@ TAKEN = frozenset({"area", "item", "element", "year", "area_cs", "item_cs"})
 PAGING = frozenset({"page_size", "page_number"})
 """The paging arguments of ``get_data``, whole numbers."""
 
+IGNORED = re.compile(r"List\dCodes")
+"""The names of FAOSTAT's procedure, ``List1Codes`` to ``List9Codes``, which it ignores as
+filters (``docs/upstream/OBSERVED.md``): ``get_data`` sends a dimension's id instead, so a
+recorded query with one is not ``get_data``'s."""
+
 
 @pytest.fixture(autouse=True)
 def logged_in(replay_fixture: ReplayFixture) -> Iterator[None]:
@@ -140,21 +146,25 @@ def date_update(domain: str) -> str | None:
 def arguments(case: str) -> dict[str, Any] | None:
     """``get_data``'s arguments that send the recorded query of ``case``; ``None`` where none do.
 
-    The query must hold the output options ``get_data`` sends and, beside them, only its
-    filters and its paging: a filter by another dimension, ``List1Codes`` or
-    ``null_values=true`` is no argument of it.
+    The query must hold the output options ``get_data`` sends and, beside them, its filters,
+    ``null_values``, its paging and the ids of other dimensions, which go in ``filters``:
+    ``List1Codes`` is no argument of it.
     """
     query = recorded_query(recorded(GET_DATA, case))
     options = {name: str(value).lower() for name, value in tasks.OUTPUT_OPTIONS.items()}
     if any(query.get(name) != value for name, value in options.items()):
         return None
     given = {name: value for name, value in query.items() if name not in options}
-    if not set(given) <= TAKEN | PAGING:
+    if any(IGNORED.fullmatch(name) for name in given):
         return None
-    return {
-        name: int(value) if name in PAGING else value.split(",") if "," in value else value
-        for name, value in given.items()
+    taken: dict[str, Any] = {
+        "null_values": given.pop("null_values") == "true",
+        **{name: int(given.pop(name)) for name in PAGING & set(given)},
     }
+    listed = {name: value.split(",") if "," in value else value for name, value in given.items()}
+    filters = {name: value for name, value in listed.items() if name not in TAKEN}
+    taken |= {name: value for name, value in listed.items() if name in TAKEN}
+    return taken | ({"filters": filters} if filters else {})
 
 
 ASKED = [case for case in SHAPES if arguments(case) is not None]
@@ -303,6 +313,7 @@ def test_get_series_keeps_its_rows_when_the_release_date_is_not_read(
     replay_fixture: ReplayFixture, respx_mock: respx.MockRouter
 ) -> None:
     replay_fixture(GET_DATA, QCL)
+    replay_fixture("get_dimensions", "QCL")
     domains_refused(respx_mock)
     result = get_series("QCL", area="231", item="15", element="2510", since=2015, until=2021)
     assert_read_as_printed(QCL, result.data)

@@ -4,15 +4,22 @@
 
 They need the FAO account: ``FAOSTAT_USERNAME`` and ``FAOSTAT_PASSWORD`` in the
 environment (``live.yml`` passes the org secrets to its ``pytest -m live`` step only).
+Three tests come first, so that they run first: ``get_series`` on FS by the codes of its
+``year3`` list, Afghanistan's (area 2) item 21010 for the middle year 2001, which sends FS's
+structure, its ``year3`` list and the data, three requests, the structure and the list kept
+for a day for the two tests that read them later; ``get_data`` on PP by its ``month`` in
+French, January's wheat price in the United States of America in 2020, one request; and
+``list_domains`` with ``section=compare``, one request.
 ``get_data`` has one per domain whose tables the package ships (``params.DOMAINS``): QCL,
 TCL, FBS, PP and RL, each on the smallest slice with codes every one of them has, the
 United States of America (area 231) in 2020, cut to its first five rows with
 ``page_size=5`` and ``page_number=1``. ``get_series`` has one, on the replay tests'
 slice: wheat production in the United States of America, 2015 to 2021, QCL's
-``area`` 231, ``item`` 15 and ``element`` 2510. ``list_domains`` has one, and the three
+``area`` 231, ``item`` 15 and ``element`` 2510, which reads QCL's structure first, two
+requests. ``list_domains`` has one, and the three
 code-list tasks one each per domain, answered from the packaged tables without a request.
 ``list_dimensions`` has one, FS's structure, and ``list_codes`` one, FS's ``year3`` codes,
-one request each, two in all, which the client's cache keeps for a day. The other look-ups
+which the client's cache keeps for a day from the first test. The other look-ups
 of the release dates, ``get_series``'s among them, and ``list_domains`` answer from the
 client's cache, which lives for the run, and each ``get_data`` test's check that every
 column the answer prints is named or kept in ``columns`` reads its data request from the
@@ -58,6 +65,8 @@ from xippios.faostat.models import (
     DataRecord,
     Dimension,
     Domain,
+    Lang,
+    Section,
 )
 from xippios.faostat.parse import parse_bulk_codes, parse_bulk_csv
 from xippios.faostat.parse.bulk_csv import MEMBER_SUFFIX
@@ -118,6 +127,44 @@ def assert_dated_by_its_reads(retrieved_at: datetime, *reads: datetime) -> None:
     earlier test kept dates a later answer, whatever the order of the run.
     """
     assert retrieved_at == min(reads), f"{retrieved_at} is not the oldest of {sorted(reads)}"
+
+
+async def test_get_series_fs_by_its_year3_codes() -> None:
+    """FS's periods by the codes of its ``year3`` list: the middle year 2001 alone sends the
+    list's code for it, and fewer periods come than the whole series of the slice."""
+    result = await tasks.get_series_async("FS", area="2", item="21010", since=2001, until=2001)
+    rows = result.data
+    assert 0 < len(rows) < 24, "the period around 2001, not every period"
+    assert all(isinstance(row, DataRecord) for row in rows)
+    assert {(row.domain_code, row.area_code, row.item_code) for row in rows} == {
+        ("FS", "2", "21010")
+    }
+    assert set(result.meta.request["filters"]) == {"year3"}
+    assert "year" not in result.meta.request
+    assert (result.meta.request["since"], result.meta.request["until"]) == (2001, 2001)
+
+
+async def test_get_data_by_month_in_french() -> None:
+    """PP's January by its dimension's id, in French: every header read under its field."""
+    result = await tasks.get_data_async(
+        "PP", area="231", item="15", year=2020, filters={"month": "7001"}, lang=Lang.FR
+    )
+    rows = result.data
+    assert 0 < len(rows) <= 5, "January's prices of one item in one year"
+    assert {(row.area_code, row.item_code, row.months_code) for row in rows} == {
+        ("231", "15", "7001")
+    }
+    assert all(row.area and row.element and row.unit for row in rows)
+    assert all(row.columns == {} for row in rows), "no French header left unread"
+    assert result.meta.request["lang"] == "fr"
+
+
+async def test_list_domains_by_section() -> None:
+    """``compare`` leaves out the subgroups and some datasets of the whole list."""
+    compared = await tasks.list_domains_async(section=Section.COMPARE)
+    assert compared.data
+    assert all(row.subgroup_flag != "1" for row in compared.data)
+    assert compared.meta.request["section"] == "compare"
 
 
 @pytest.mark.parametrize("domain", DOMAINS)

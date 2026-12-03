@@ -517,10 +517,16 @@ def openapi_lang() -> tuple[str, list[str]]:
 
 def test_lang_holds_the_values_of_the_openapi_document() -> None:
     """``Lang``, written by hand, holds the ``lang`` schema's values in its order, and both
-    tasks take its default (sdk-core ADR-0061, decision 12)."""
+    tasks that take it take its default (sdk-core ADR-0061, decision 12)."""
     default, values = openapi_lang()
     assert [member.value for member in Lang] == values
-    for task in (tasks.list_codes, tasks.list_dimensions):
+    for task in (
+        tasks.get_data,
+        tasks.get_series,
+        tasks.list_codes,
+        tasks.list_dimensions,
+        tasks.list_domains,
+    ):
         assert inspect.signature(task).parameters["lang"].default == default
     text = OPENAPI.read_text(encoding="utf-8")
     code_list = text[text.index("operationId: getCodeList") :]

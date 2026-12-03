@@ -22,8 +22,9 @@ replay tests of ``get_data`` and ``list_domains`` send exactly the recorded quer
 (``sent_query`` against ``recorded_query``); the MCP test of ``get_data`` sends two
 years where the fixture recorded seven, and checks the years sent.
 
-``get_series`` replays ``QCL_231_2510_15_2015_2021`` too, its recorded query being the
-year list ``since=2015, until=2021`` sends: the route matches the recorded ``area``,
+``get_series`` replays ``QCL_231_2510_15_2015_2021`` too, after QCL's structure
+(``tests/fixtures/get_dimensions/QCL``), which tells it that QCL has ``year``, its recorded
+query being the year list ``since=2015, until=2021`` sends: the route matches the recorded ``area``,
 ``item``, ``element`` and ``year`` (``match_params``), so a request with other years finds
 no route. Without ``since`` and ``until`` the same answer is served at its path, whatever
 the query, and the test checks that no ``year`` filter was sent; the refusals send
@@ -114,6 +115,7 @@ from xippios.faostat.parse import parse_bulk_csv
 FIXTURES = Path(__file__).parent / "fixtures"
 GET_DATA = "get_data"
 DOMAINS = "get_groupsanddomains"
+DIMENSIONS = "get_dimensions"
 QCL = "QCL_231_2510_15_2015_2021"
 QCL_ARGUMENTS: dict[str, Any] = {
     "area": "231",
@@ -598,7 +600,9 @@ def test_get_data_without_a_filter_is_refused_before_sending(
     with pytest.raises(InvalidRequestError) as raised:
         get_data("QCL", **arguments)
     assert f'"{FILTER_REFUSAL}"' in str(raised.value)
-    assert str(raised.value).endswith(f"pass area, item, element or year. {NOTHING_SENT}")
+    assert str(raised.value).endswith(
+        f"pass area, item, element, year or a dimension's id in filters. {NOTHING_SENT}"
+    )
     assert not respx_mock.calls, "nothing sent, not even the login"
 
 
@@ -724,12 +728,14 @@ SERIES_FILTERS = ["area", "item", "element", "year"]
 def test_get_series_qcl(replay_fixture: ReplayFixture) -> None:
     route = replay_fixture(GET_DATA, QCL, match_params=SERIES_FILTERS)
     domains = replay_fixture(DOMAINS, "all")
+    structure = replay_fixture(DIMENSIONS, "QCL")
     before = datetime.now(UTC)
     result = get_series(**SERIES, since=2015, until=2021)
     after = datetime.now(UTC)
     assert route.call_count == 1
     assert sent_query(route) == recorded_query(recorded(GET_DATA, QCL))
     assert domains.call_count == 1, "the release date, as get_data looks it up"
+    assert structure.call_count == 1, "QCL's dimensions, which name year"
     assert result.data == recorded_rows(QCL)
     assert [row.year for row in result.data] == [str(year) for year in range(2015, 2022)]
     assert {(row.area_code, row.item_code, row.element_code) for row in result.data} == {
@@ -810,6 +816,7 @@ def test_get_series_one_year(replay_fixture: ReplayFixture) -> None:
     """``since`` equal to ``until``: one year in the filter."""
     route = replay_fixture(GET_DATA, QCL)
     replay_fixture(DOMAINS, "all")
+    replay_fixture(DIMENSIONS, "QCL")
     result = get_series(**SERIES, since=2020, until=2020)
     assert sent_query(route)["year"] == "2020"
     assert result.meta.request["year"] == "2020"
@@ -833,6 +840,7 @@ def test_get_series_checks_codes_as_get_data_does(respx_mock: respx.MockRouter) 
 async def test_get_series_tool_end_to_end(replay_fixture: ReplayFixture) -> None:
     route = replay_fixture(GET_DATA, QCL, match_params=SERIES_FILTERS)
     replay_fixture(DOMAINS, "all")
+    replay_fixture(DIMENSIONS, "QCL")
     payload = await mcp_call(server, "faostat_get_series", {**SERIES, "since": 2015, "until": 2021})
     assert sent_query(route) == recorded_query(recorded(GET_DATA, QCL))
     assert [row["year"] for row in payload["data"]] == [str(year) for year in range(2015, 2022)]
@@ -852,6 +860,7 @@ async def test_get_series_tool_cap_note_names_since_and_until(
     """``MCP_CAPS``'s note, through a server built as ``mcp.py`` builds it, rows cut to 2."""
     replay_fixture(GET_DATA, QCL, match_params=SERIES_FILTERS)
     replay_fixture(DOMAINS, "all")
+    replay_fixture(DIMENSIONS, "QCL")
     cap = tasks.MCP_CAPS["get_series"]
     assert cap.max_rows == 200
     narrow = build_server(
