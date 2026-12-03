@@ -14,14 +14,13 @@ element codes, the second the code that FS's rows print, refused after FS's elem
 one request, the structure read from the cache, and no data request; and ``count_data`` on
 QCL, the United States' wheat production in every year, which reads QCL's structure, kept
 for ``get_series``'s test, and sends the count, two requests, one of them new to the run.
-``get_data`` has one per domain whose tables the package ships (``params.DOMAINS``): QCL,
-TCL, FBS, PP and RL, each on the smallest slice with codes every one of them has, the
+``get_data`` has one per domain of ``DOMAINS``, QCL, TCL, FBS, PP and RL, each on the
+smallest slice with codes every one of them has, the
 United States of America (area 231) in 2020, cut to its first five rows with
 ``page_size=5`` and ``page_number=1``. ``get_series`` has one, on the replay tests'
 slice: wheat production in the United States of America, 2015 to 2021, QCL's
 ``area`` 231, ``item`` 15 and ``element`` 2510, which reads QCL's structure first, from
-the cache that the count filled, one request. ``list_domains`` has one, and the three
-code-list tasks one each per domain, answered from the packaged tables without a request.
+the cache that the count filled, one request. ``list_domains`` has one.
 ``list_dimensions`` has one, FS's structure, and ``list_codes`` one, FS's ``year3`` codes,
 which the client's cache keeps for a day from the first test. The other look-ups
 of the release dates, ``get_series``'s among them, and ``list_domains`` answer from the
@@ -34,9 +33,8 @@ MDDW's ZIP, the smallest dataset's, to a temporary file and reads its table with
 file kind ``bulk-csv`` (sdk-core ADR-0020, decision 6), its look-up in the catalogue a cache
 hit, and a guard fails either test if a request goes through the account's login.
 
-Core's nightly comparison, collected by the star import below, compares each of the fifteen
-packaged tables, all declared in ``LIVE_LISTS``, with the list ``getCodeList`` serves now,
-one request each under the account (sdk-core ADR-0055). Core's testing plugin prints the
+The package ships no code list (ADR-0001), so no list is compared with upstream's each night
+and core's comparison is not imported (sdk-core ADR-0055). Core's testing plugin prints the
 run's requests as ``requests sent by the live run: <n>``, the count that ``live.yml``'s log
 holds. The tests assert shape and release metadata, never values, which FAOSTAT revises.
 A test that checks an answer's time reads the answer's reads back from the client's
@@ -48,7 +46,6 @@ import csv
 import io
 import re
 import zipfile
-from collections.abc import Awaitable, Callable
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -56,10 +53,9 @@ from typing import Any
 
 import httpx
 import pytest
-from xippios.core import InvalidRequestError, PackagedCodes, UnknownCode
-from xippios.core.testing.live import *  # noqa: F403
+from xippios.core import InvalidRequestError, UnknownCode
 
-from xippios.faostat import api, params, tasks
+from xippios.faostat import api, tasks
 from xippios.faostat._client import auth
 from xippios.faostat.models import (
     BulkCode,
@@ -78,30 +74,8 @@ from xippios.faostat.parse.bulk_csv import MEMBER_SUFFIX
 pytestmark = [pytest.mark.live, pytest.mark.anyio]
 
 
-def _live_codes(dimension: str, domain: str) -> Callable[[], Awaitable[list[CodeItem]]]:
-    """The fetch of ``codes/<dimension>/<domain>`` as ``getCodeList`` serves it now."""
-
-    async def fetch() -> list[CodeItem]:
-        answer = await api.get_code_list.get_code_list(tasks.LANG, dimension, domain)
-        return answer.payload.data
-
-    return fetch
-
-
-LIVE_LISTS: dict[str, tuple[PackagedCodes, Callable[[], Awaitable[list[CodeItem]]]]] = {
-    params.table_name(dimension, domain): (
-        params.table(params.table_name(dimension, domain)),
-        _live_codes(dimension, domain),
-    )
-    for domain in params.DOMAINS
-    for dimension in params.DIMENSIONS
-}
-"""The fifteen packaged tables, each compared with upstream's list each night (ADR-0055)."""
-NO_LIVE_LIST: dict[str, str] = {}
-"""No packaged table is left out of the nightly comparison."""
-
 DOMAINS = ("QCL", "TCL", "FBS", "PP", "RL")
-"""The domains whose tables ship: production, trade, food balances, prices, land use."""
+"""The data tests' domains: production, trade, food balances, prices, land use."""
 SLICE: dict[str, Any] = {"area": "231", "year": 2020, "page_size": 5, "page_number": 1}
 """The smallest slice with codes every domain has: one area, one year, five rows."""
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -171,10 +145,9 @@ async def test_list_domains_by_section() -> None:
     assert compared.meta.request["section"] == "compare"
 
 
-async def test_get_data_refuses_a_wrong_element_of_a_dataset_without_a_table() -> None:
-    """FS ships no table: its element list, read before the data, refuses the code its rows
-    print, naming the closest codes and ``list_codes``."""
-    assert "FS" not in params.DOMAINS
+async def test_get_data_refuses_a_wrong_element_of_fs() -> None:
+    """FS's element list, read before the data, refuses the code its rows print, naming the
+    closest codes and ``list_codes``."""
     with pytest.raises(InvalidRequestError) as raised:
         await tasks.get_data_async("FS", area="2", element=["6120", "6121"])
     message = str(raised.value)
@@ -290,37 +263,6 @@ async def test_list_domains() -> None:
     assert result.meta.endpoint == "get_groupsanddomains"
     assert result.meta.vintage is None
     assert result.meta.total is None
-
-
-@pytest.mark.parametrize("domain", DOMAINS)
-async def test_list_elements(domain: str) -> None:
-    """Answered from the packaged table, without a request; core's comparison fetches it."""
-    result = await tasks.list_elements_async(domain)
-    table = params.packaged(f"element_{domain}")
-    assert result.data == table.parse(CodeItem, source="faostat")
-    assert result.meta.endpoint == "getCodeList"
-    assert result.meta.retrieved_at == table.fetched
-
-
-@pytest.mark.parametrize("domain", DOMAINS)
-async def test_list_areas(domain: str) -> None:
-    """Answered from the packaged table, without a request; 231 is the data tests' area."""
-    result = await tasks.list_areas_async(domain)
-    assert result.data
-    assert "231" in {code.code for code in result.data}, "the area the data tests read"
-    assert result.meta.endpoint == "getCodeList"
-    assert result.meta.retrieved_at == params.packaged(f"area_{domain}").fetched
-    assert result.meta.vintage is None
-
-
-@pytest.mark.parametrize("domain", DOMAINS)
-async def test_list_items(domain: str) -> None:
-    """Answered from the packaged table, without a request."""
-    result = await tasks.list_items_async(domain)
-    assert result.data
-    assert all(code.code and code.label for code in result.data)
-    assert result.meta.endpoint == "getCodeList"
-    assert result.meta.retrieved_at == params.packaged(f"item_{domain}").fetched
 
 
 DATE_UPDATE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$")

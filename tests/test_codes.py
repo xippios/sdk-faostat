@@ -41,7 +41,7 @@ from xippios.core.testing import (
     sent_query,
 )
 
-from xippios.faostat import get_data, get_series, params, tasks
+from xippios.faostat import get_data, get_series, tasks
 from xippios.faostat._client import BASE_URL, auth
 from xippios.faostat.mcp import server
 from xippios.faostat.models import CodeResponse, DataResponse
@@ -116,8 +116,8 @@ def test_one_code_per_filter_with_rows_sends_the_data_and_its_release_date_alone
 def test_a_code_that_the_live_list_alone_holds_is_sent(
     replay_fixture: ReplayFixture, respx_mock: respx.MockRouter
 ) -> None:
-    """PP's months, one of the five datasets whose area, element and item tables ship: no
-    table holds a month, and the list that FAOSTAT serves holds both codes, so both are sent.
+    """PP's months by the list that FAOSTAT serves: it holds both codes, so both are sent,
+    after the structure and that list.
 
     NOT RECORDED: PP's structure as ``full_structure`` serves it, and the recorded answer to
     January alone serves the query for two months, a test that asserts what was sent
@@ -125,7 +125,6 @@ def test_a_code_that_the_live_list_alone_holds_is_sent(
     """
     months = labels("month_PP")
     assert {"7001", "7021"} <= set(months)
-    assert "month" not in params.DIMENSIONS, "no packaged table holds a month"
     full_structure(replay_fixture, "PP")
     replay_fixture(CODES, "month_PP")
     route = replay_fixture(GET_DATA, "PP_231_15_2020_month_7001")
@@ -146,12 +145,10 @@ def test_a_code_that_the_live_list_alone_holds_is_sent(
 def test_a_wrong_code_among_several_is_refused_before_the_data_naming_the_closest(
     replay_fixture: ReplayFixture, respx_mock: respx.MockRouter
 ) -> None:
-    """FS is none of the five datasets whose tables ship: its element list refuses the code
-    that its rows print, ``6121``, naming the codes a filter takes (conventions §10, kind 3:
-    FS's structure as ``full_structure`` serves it)."""
+    """FS's element list refuses the code that its rows print, ``6121``, naming the codes a
+    filter takes (conventions §10, kind 3: FS's structure as ``full_structure`` serves it)."""
     elements = labels("element_FS")
     assert "6121" not in elements
-    assert "FS" not in params.DOMAINS
     full_structure(replay_fixture, "FS")
     replay_fixture(CODES, "element_FS")
     with pytest.raises(InvalidRequestError) as raised:
