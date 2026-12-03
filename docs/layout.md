@@ -32,9 +32,10 @@ src/xippios/faostat/
                    element and item of QCL, TCL, FBS, PP and RL
 tests/
   fixtures/        recorded exchanges, one directory per wrapper or task: auth_login,
-                   datasets_e, download_dataset, get_code_list, get_data and
-                   get_groupsanddomains
-  fixtures/files/bulk-csv/  MDDW's whole ZIP and RL's table cut to 20 rows
+                   datasets_e, download_dataset, get_code_list, get_data,
+                   get_groupsanddomains, and get_dimensions, which has no wrapper yet
+  fixtures/files/bulk-csv/  MDDW's whole ZIP, RL's table cut to 20 rows, and TCLI's cut
+                   likewise beside its four code lists
   test_api.py      the endpoint wrappers on their recordings: get_code_list and datasets_e
   test_client.py   the login and classify on the recorded exchanges
   test_parse.py    parse_bulk_csv and parse_bulk_codes on the samples under

@@ -1,4 +1,5 @@
-"""The two ``bulk-csv`` parsers on the samples, two ZIPs recorded on 2026-10-29.
+"""The two ``bulk-csv`` parsers on the samples, two ZIPs recorded on 2026-10-29 and a third
+recorded on 2026-12-03.
 
 ``parse_bulk_csv`` reads a ZIP's normalized table and ``parse_bulk_codes`` the code lists
 beside it. The samples under ``tests/fixtures/files/bulk-csv/``: ``MDDW.zip``, MDDW's
@@ -7,7 +8,8 @@ which the first test checks, its normalized table with MDDW's own columns (surve
 groups, indicators, geographic levels) beside four code lists; and ``RL_first_rows.zip``, a
 new ZIP holding RL's normalized table cut to its header and first rows, the
 production-shaped header (area with its M49 code, item, element, year, unit, value, flag,
-note).
+note). The later one is ``TCLI_first_rows.zip``, TCLI's table cut likewise, with the items'
+CPC codes, beside its four code lists, the areas and the items among them.
 ``tests/fixtures/files/README.md`` gives their provenance (sdk-core ADR-0020, decision
 6). The tests assert the parsers' shape against the samples' own text, read here with
 the standard library's ``zipfile`` and ``csv``, never values or sizes typed into a test
@@ -37,6 +39,7 @@ FILES = FIXTURES / "files"
 SAMPLES = FILES / "bulk-csv"
 MDDW = SAMPLES / "MDDW.zip"
 RL = SAMPLES / "RL_first_rows.zip"
+TCLI = SAMPLES / "TCLI_first_rows.zip"
 RECORDED = FIXTURES / "download_dataset" / "MDDW.json"
 CATALOGUE = FIXTURES / "datasets_e" / "all.json"
 ZIP_MAGIC = b"PK\x03\x04"
@@ -75,7 +78,7 @@ def table_of(sample: Path) -> tuple[list[str], list[list[str]]]:
 
 def lists_of(sample: Path) -> dict[str, tuple[list[str], list[list[str]]]]:
     """The header and the rows of each code list, by its member's name, as the stdlib reads
-    them, each header without the space that it opens with in MDDW's."""
+    them, each header without the space that some of them open with."""
     lists = {}
     for name, data in members_of(sample).items():
         if name != table_name(sample):
@@ -152,11 +155,15 @@ def test_samples_are_the_recorded_body_and_a_real_cut() -> None:
     assert f"| `{listed['RL'].date_update.isoformat()}` (DateUpdate) |" in line
     assert f"first {len(table_of(RL)[1])} rows" in line, "the rows kept"
     assert list(members_of(RL)) == [table_name(RL)], "one member of the archive"
-    for sample in (MDDW, RL):
+    line = provenance(readme, TCLI)
+    assert f"| {listed['TCLI'].file_location} |" in line, "the full file's URL"
+    assert f"first {len(table_of(TCLI)[1])} rows" in line, "the rows kept"
+    assert all(f"_{name.rpartition('_')[2]}" in line for name in members_of(TCLI)), "its lists"
+    for sample in (MDDW, RL, TCLI):
         assert sample.read_bytes()[:4] == ZIP_MAGIC
 
 
-@pytest.mark.parametrize("sample", [MDDW, RL], ids=["MDDW", "RL"])
+@pytest.mark.parametrize("sample", [MDDW, RL, TCLI], ids=["MDDW", "RL", "TCLI"])
 def test_parse_bulk_csv_reads_every_row_as_printed(sample: Path) -> None:
     header, table = table_of(sample)
     others = [column for column in header if column not in NAMED]
@@ -206,6 +213,23 @@ def test_parse_bulk_csv_names_every_column_of_rl() -> None:
     assert all(row.item_code_cpc is None for row in rows), "RL prints no CPC code"
     assert all((row.area_code_m49 or "").startswith("'") for row in rows), "'004, as printed"
     assert [row.note for row in rows] == [cells[header.index("Note")] for cells in table]
+
+
+def test_parse_bulk_csv_names_the_cpc_code_of_tcli() -> None:
+    """TCLI prints the item's CPC code beside FAO's, with a leading apostrophe, and an
+    indicator in place of the element; the item list beside the table prints both alike."""
+    header, _ = table_of(TCLI)
+    assert "Item Code (CPC)" in header
+    assert {"Element Code", "Element"}.isdisjoint(header)
+    [items] = [
+        rows for name, (_, rows) in lists_of(TCLI).items() if name.endswith("_ItemCodes.csv")
+    ]
+    listed = {code: (cpc, item) for code, cpc, item in items}
+    for row in parse_bulk_csv(TCLI):
+        assert (row.item_code_cpc or "").startswith("'"), "'01341, as printed"
+        assert (row.item_code_cpc, row.item) == listed[row.item_code or ""]
+        assert (row.element_code, row.element) == (None, None), "columns not printed"
+        assert list(row.columns) == ["Indicator Code", "Indicator"]
 
 
 def test_parse_bulk_csv_is_a_generator(tmp_path: Path) -> None:
@@ -409,32 +433,25 @@ def test_parse_bulk_codes_names_the_flags_and_the_elements_as_the_table_does() -
     assert not any(column.startswith(" ") for column in header)
 
 
-def test_parse_bulk_codes_names_the_areas_and_the_items_with_both_their_codes(
-    tmp_path: Path,
-) -> None:
-    """RL's sample with four lists added, written here in the form of TCLI's, which
-    ``docs/upstream/OBSERVED.md`` notes: no cell quoted, a semicolon in a label where the
-    table has a comma, the M49 and the CPC code with a leading apostrophe, and a space before
-    one header alone.
-
-    The sample so changed is an input of the test, not an answer from FAOSTAT.
-    """
-    lists = {
-        "AreaCodes": b"Area Code,M49 Code,Area\r\n41,'156,China; mainland\r\n",
-        "Flags": b"Flag, Description\r\nE,Estimated value\r\n",
-        "Indicators": b"Indicator Code,Indicator\r\n506,Terms of trade\r\n",
-        "ItemCodes": b"Item Code,CPC Code,Item\r\n515,'01341,Apples\r\n",
-    }
-    prefix = table_name(RL).removesuffix(MEMBER_SUFFIX)
-    members = {f"{prefix}_{name}.csv": data for name, data in lists.items()}
-    path = zipped(tmp_path / "lists.zip", {**members_of(RL), **members})
-    area, flag, indicator, item = codes = list(parse_bulk_codes(path))
-    assert [code.member for code in codes] == list(members), "one row of each list"
-    assert (area.area_code, area.m49_code, area.area) == ("41", "'156", "China; mainland")
-    assert (flag.flag, flag.description) == ("E", "Estimated value")
-    assert (item.item_code, item.cpc_code, item.item) == ("515", "'01341", "Apples")
-    assert all(code.columns == {} for code in (area, flag, item)), "every column a field"
-    assert indicator.columns == {"Indicator Code": "506", "Indicator": "Terms of trade"}
+def test_parse_bulk_codes_names_the_areas_and_the_items_with_both_their_codes() -> None:
+    """TCLI's lists head the M49 and the CPC code otherwise than its table and print them
+    alike, with a leading apostrophe, and a name with a semicolon where a comma would stand."""
+    lists = {name.rpartition("_")[2]: rows for name, (_, rows) in lists_of(TCLI).items()}
+    read: dict[str, list[BulkCode]] = {name: [] for name in lists}
+    for code in parse_bulk_codes(TCLI):
+        read[code.member.rpartition("_")[2]].append(code)
+    areas, items, flags = read["AreaCodes.csv"], read["ItemCodes.csv"], read["Flags.csv"]
+    assert [[code.area_code, code.m49_code, code.area] for code in areas] == lists["AreaCodes.csv"]
+    assert [[code.item_code, code.cpc_code, code.item] for code in items] == lists["ItemCodes.csv"]
+    assert [[code.flag, code.description] for code in flags] == lists["Flags.csv"]
+    assert all(code.columns == {} for code in [*areas, *items, *flags]), "every column a field"
+    indicators = read["Indicators.csv"]
+    assert [list(code.columns.values()) for code in indicators] == lists["Indicators.csv"]
+    assert all((code.m49_code or "").startswith("'") for code in areas), "'004, as printed"
+    assert any(";" in (code.area or "") for code in areas), "China; mainland, as printed"
+    row = next(parse_bulk_csv(TCLI))
+    [area] = [code for code in areas if code.area_code == row.area_code]
+    assert (area.m49_code, area.area) == (row.area_code_m49, row.area), "as the table has them"
 
 
 def test_parse_bulk_codes_is_a_generator() -> None:
