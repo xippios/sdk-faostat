@@ -10,6 +10,9 @@ The import path is `xippios.faostat` (sdk-core ADR-0006); `src/xippios/` is a
 namespace package.
 Where the API's operation ids repeat across its services, `api/` keeps one module per service
 instead, named after the service, and this file says so (conventions §2).
+The package holds no `errors.py`, since it refuses with core's errors, and none of the
+reference scaffold, `params.py`, `enums.py`, `reference/` and `scripts/refresh_reference.py`,
+since it ships no code list (ADR-0001).
 
 ```
 src/xippios/faostat/
@@ -35,12 +38,6 @@ src/xippios/faostat/
                    which read the list of domains and the structure after an empty
                    HTTP 500, and list_bulk_datasets and download_dataset over the bulk
                    catalogue
-  params.py        also DIMENSIONS and DOMAINS, the axes of the fifteen tables, and table,
-                   each table's declaration, which core's check reads; the package holds
-                   no errors.py and no enums.py, since it refuses with core's errors and no
-                   table makes an enum
-  reference/       fifteen code tables, <dimension>_<domain>.json: the dimensions area,
-                   element and item of QCL, TCL, FBS, PP and RL
 tests/
   fixtures/        recorded exchanges, one directory per wrapper or task: auth_login,
                    datasets_e, download_dataset, get_code_list, get_data,
@@ -70,9 +67,6 @@ tests/
   test_structure.py  list_dimensions and list_codes on their recordings, each path after
                    an empty HTTP 500 with the requests it sends, and Lang against the
                    OpenAPI document
-  test_refresh_reference.py  the reference script's declaration on the recorded code
-                   lists, the logins it names among core's count, and the committed tables
-                   and provenance rows against each other
   test_refresh_upstream.py   the snapshot script's declaration and hooks, offline: its
                    pages, the keyed samples, the attribution and vocabulary, the fields
                    of the document's info, the terms page's converter, the pages' notes,
