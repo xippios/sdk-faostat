@@ -1,3 +1,18 @@
 {
-  "records": []
+  "records": [
+    {
+      "id": "ADR-0001",
+      "number": 1,
+      "title": "The package ships no code list and reads every dataset's codes live",
+      "path": "docs/adr/0001-the-package-ships-no-code-list-and-reads-every-dataset-s.md",
+      "status": "Accepted",
+      "date": "2026-12-03",
+      "decided_by": "https://github.com/xippios/sdk-faostat/issues/93",
+      "amended": [],
+      "amends": [],
+      "supersedes": [],
+      "other": [],
+      "superseded_by": null
+    }
+  ]
 }
