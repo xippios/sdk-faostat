@@ -284,14 +284,23 @@ def test_count_data_without_a_filter_is_refused_before_sending(
     assert not respx_mock.calls, "nothing sent, not even the login"
 
 
-@pytest.mark.parametrize("option", ["no_records", "page_size", "show_codes", "area"])
+@pytest.mark.parametrize(
+    ("option", "sender"),
+    [
+        ("no_records", "count_data"),
+        ("page_size", "get_data"),
+        ("show_codes", "get_data"),
+        ("area", "get_data"),
+    ],
+)
 def test_count_data_refuses_a_filter_of_a_parameter_the_package_sends(
-    respx_mock: respx.MockRouter, option: str
+    respx_mock: respx.MockRouter, option: str, sender: str
 ) -> None:
-    """``no_records`` above all, which ``count_data`` sends ``true`` for the count itself."""
+    """``no_records`` above all, which ``count_data`` sends ``true`` for the count itself, and
+    the parameters of ``get_data``'s request, which the refusal names as ``get_data``'s."""
     with pytest.raises(InvalidRequestError) as raised:
         count_data("QCL", item="15", filters={option: "false"})
-    assert str(raised.value).startswith(f"filters[{option!r}]: get_data sends {option} itself")
+    assert str(raised.value).startswith(f"filters[{option!r}]: {sender} sends {option} itself")
     assert str(raised.value).endswith(NOTHING_SENT)
     assert not respx_mock.calls
 
