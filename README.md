@@ -57,7 +57,7 @@ periods.meta.request["filters"]  # {"year3": "20013,20023"}: FS's codes for thos
 list_domains(search="prices").data  # PP, CP, PD, PE (group Prices) and PA, an archive
 list_domains(section=Section.COMPARE).data  # the portal's compare list: no subgroups, no CP
 list_elements("QCL", search="production").data[0]  # code "2510", "Production Quantity"
-get_data("QCL", area="231", element="5510")  # UnknownCode: Nothing was sent. Did you mean 2510?
+get_data("QCL", area="231", element="5510")  # no rows: InvalidRequestError, Did you mean 2510?
 
 [dimension.id for dimension in list_dimensions("FS").data]  # area, element, item, year3
 list_codes("FS", "year3").data[0]  # code "20253", "2025 / 2024-2026": one per middle year
@@ -81,12 +81,19 @@ one page. A whole year of TM, EA or FT takes FAOSTAT longer than its gateway wai
 answers HTTP 504, so name a country there. `null_values=True` adds the rows of which
 FAOSTAT holds nothing, without a unit, a value or flags. A query filters by the element
 codes of the domain's element list (2510, Production Quantity), and the rows print other
-codes (5510, Production). FAOSTAT answers a code it does not know with no rows, so for
-the five domains whose code tables ship with the package, QCL, TCL, FBS, PP and RL,
-`get_data` checks every area, element and item code before sending and refuses one the
-domain's table lacks with `UnknownCode`, naming the table, its fetch date and the
-closest codes; another domain's codes are sent unchecked, and a code that matches nothing
-there gives an empty list. An unknown domain raises `NotFoundError`. `meta.vintage` is
+codes (5510, Production). FAOSTAT answers a code it does not know with no rows, so
+`get_data` checks the codes against the dataset's own lists (`getCodeList`), by one rule
+in each of the 69 datasets: a filter of several codes is checked against its list before
+the data is asked for, and with one code per filter the rows prove the codes, so only an
+answer without rows has the list of each filter read. A wrong code, or a year or a
+dimension that the dataset lacks, raises `InvalidRequestError`, naming the closest codes
+and `list_codes`; where every code is right, the answer without rows comes with each
+code's name in `meta.names`. `area_cs` and `item_cs` choose the coding system in which the
+rows print the area and item codes, one that the dataset's dimension names (M49, FAO, ISO2
+or ISO3 for QCL's areas, CPC or FAO for its items), checked against its structure before
+the data; the filter takes FAO's codes whatever the system. A call sends at most twelve
+requests: the structure, one list per filtered dimension, the data and the release date,
+the structure and the lists kept for a day. An unknown domain raises `NotFoundError`. `meta.vintage` is
 the domain's `date_update` from `list_domains` (`groupsanddomains`); `meta.published_at`
 stays `None`, since a date is no release time. Where that list cannot be read, the rows
 come all the same, with `meta.vintage` `None` and a note in `meta.notes` naming the error.
@@ -115,8 +122,9 @@ opens with a year from `since` to `until` (`20013`, `2001 / 2000-2002`), the lis
 a day too. A dataset with neither, MDDW or WCAD say, refuses `since` and `until`, once its
 structure is read and before any data is asked for. The rows come in upstream's order,
 area, item, year ascending in the recorded answers, and a year the domain does not hold
-has no row. The codes are checked as `get_data` checks them, and `meta` is `get_data`'s,
-with `since` and `until` added to `meta.request`.
+has no row. The codes are checked as `get_data` checks them, the years as a range, refused
+only where an answer without rows comes and the dataset's year list holds none of them, and
+`meta` is `get_data`'s, with `since` and `until` added to `meta.request`.
 
 `list_domains(*, search, section, lang)` lists the domains and subgroups of
 `groupsanddomains`, each with its group and release dates; `search` keeps the rows whose
@@ -125,9 +133,11 @@ section of FAOSTAT's portal: `download` lists every domain and subgroup, as the 
 without it does, `browse` leaves the subgroups out, and `compare` some datasets too.
 
 `list_areas(domain_code, *, search)`, `list_elements(domain_code, *, search)` and
-`list_items(domain_code, *, search)` list the codes those filters take, for the same five
-domains, from the package's copies of FAOSTAT's code lists (`getCodeList`,
-`codes/<dimension>/<domain>`, `src/xippios/faostat/reference/`), without a request;
+`list_items(domain_code, *, search)` list the codes those filters take, for the five domains
+whose code tables ship with the package, QCL, TCL, FBS, PP and RL, from the package's
+copies of FAOSTAT's code lists (`getCodeList`, `codes/<dimension>/<domain>`,
+`src/xippios/faostat/reference/`), without a request; another domain is refused, naming
+`list_codes`, which lists the codes of any dataset;
 `search` keeps the codes whose code or label contains the text. The element lists hold
 the filter codes, not the codes the rows print. `meta.retrieved_at` is when the package
 fetched the list.
@@ -234,8 +244,8 @@ exactly tasks.__all__, and tasks_write.__all__ where the package has write tasks
 
 | Upstream operation | Task function | MCP tool | Status |
 | --- | --- | --- | --- |
-| `get_data` (`GET /{lang}/data/{domain_code}`), the release date from `get_groupsanddomains` | `get_data(domain_code, area, item, element, year, filters, area_cs, item_cs, null_values, page_size, page_number, lang)`, a domain's rows by any of its dimensions | `faostat_get_data` | alpha |
-| `get_data` with a `year` list, or FS's `year3` codes from `getCodeList`, after `get_dimensions`; the release date from `get_groupsanddomains` | `get_series(domain_code, area, item, element, filters, since, until, lang)`, one domain's series over a year range | `faostat_get_series` | alpha |
+| `get_data` (`GET /{lang}/data/{domain_code}`), the codes checked by `get_dimensions` and `getCodeList`, the release date from `get_groupsanddomains` | `get_data(domain_code, area, item, element, year, filters, area_cs, item_cs, null_values, page_size, page_number, lang)`, a domain's rows by any of its dimensions | `faostat_get_data` | alpha |
+| `get_data` with a `year` list, or FS's `year3` codes from `getCodeList`, after `get_dimensions`; the codes checked as `get_data` checks them; the release date from `get_groupsanddomains` | `get_series(domain_code, area, item, element, filters, since, until, lang)`, one domain's series over a year range | `faostat_get_series` | alpha |
 | `get_groupsanddomains` (`GET /{lang}/groupsanddomains`) | `list_domains(search, section, lang)`, the domains and subgroups with their groups and release dates | `faostat_list_domains` | alpha |
 | `get_dimensions` (`GET /{lang}/dimensions/{domain_code}`) | `list_dimensions(domain_code, lang)`, a dataset's dimensions and their parts | `faostat_list_dimensions` | alpha |
 | `getCodeList` (`GET /{lang}/codes/{dimension_id}/{domain_code}`), any dataset's dimension or part | `list_codes(domain_code, dimension_id, search, show_lists, lang)`, the codes of one dimension | `faostat_list_codes` | alpha |
