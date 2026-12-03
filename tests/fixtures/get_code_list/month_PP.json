@@ -1,0 +1,45 @@
+{
+  "recorded_at": "2026-12-03T09:40:39.179198Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/en/codes/month/PP"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 25,\"datasource\": \"PRODUCTION\",\"output_type\": \"OBJECTS\"},\"data\": [{\"code\":\"7021\",\"label\":\"Annual value\",\"aggregate_type\":\"0\"},{\"code\":\"7001\",\"label\":\"January\",\"aggregate_type\":\"0\"},{\"code\":\"7002\",\"label\":\"February\",\"aggregate_type\":\"0\"},{\"code\":\"7003\",\"label\":\"March\",\"aggregate_type\":\"0\"},{\"code\":\"7004\",\"label\":\"April\",\"aggregate_type\":\"0\"},{\"code\":\"7005\",\"label\":\"May\",\"aggregate_type\":\"0\"},{\"code\":\"7006\",\"label\":\"June\",\"aggregate_type\":\"0\"},{\"code\":\"7007\",\"label\":\"July\",\"aggregate_type\":\"0\"},{\"code\":\"7008\",\"label\":\"August\",\"aggregate_type\":\"0\"},{\"code\":\"7009\",\"label\":\"September\",\"aggregate_type\":\"0\"},{\"code\":\"7010\",\"label\":\"October\",\"aggregate_type\":\"0\"},{\"code\":\"7011\",\"label\":\"November\",\"aggregate_type\":\"0\"},{\"code\":\"7012\",\"label\":\"December\",\"aggregate_type\":\"0\"}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Thu, 03 Dec 2026 09:40:38 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Miss from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 94c51a8bc199735f3232bfc29391d104.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 200
+  }
+}

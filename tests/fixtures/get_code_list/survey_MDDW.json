@@ -1,0 +1,45 @@
+{
+  "recorded_at": "2026-12-03T09:41:51.911966Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/en/codes/survey/MDDW"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 23,\"datasource\": \"PRODUCTION\",\"output_type\": \"OBJECTS\"},\"data\": [{\"code\":\"024_2024\",\"label\":\"Angola - 2024\",\"aggregate_type\":\"0\"},{\"code\":\"076_2009\",\"label\":\"Brazil - 2009\",\"aggregate_type\":\"0\"},{\"code\":\"076_2014\",\"label\":\"Brazil - 2014\",\"aggregate_type\":\"0\"},{\"code\":\"076_2018\",\"label\":\"Brazil - 2018\",\"aggregate_type\":\"0\"},{\"code\":\"854_2021\",\"label\":\"Burkina Faso - 2021\",\"aggregate_type\":\"0\"},{\"code\":\"116_2021\",\"label\":\"Cambodia - 2021\",\"aggregate_type\":\"0\"},{\"code\":\"116_2022\",\"label\":\"Cambodia - 2022\",\"aggregate_type\":\"0\"},{\"code\":\"384_2021\",\"label\":\"C\u00f4te d\\u0027Ivoire - 2021\",\"aggregate_type\":\"0\"},{\"code\":\"180_2024\",\"label\":\"Democratic Republic of the Congo - 2024\",\"aggregate_type\":\"0\"},{\"code\":\"231_2021\",\"label\":\"Ethiopia - 2021\",\"aggregate_type\":\"0\"},{\"code\":\"231_2022\",\"label\":\"Ethiopia - 2022\",\"aggregate_type\":\"0\"},{\"code\":\"231_2025\",\"label\":\"Ethiopia - 2025\",\"aggregate_type\":\"0\"},{\"code\":\"242_2021\",\"label\":\"Fiji - 2021\",\"aggregate_type\":\"0\"},{\"code\":\"288_2022\",\"label\":\"Ghana - 2022\",\"aggregate_type\":\"0\"},{\"code\":\"288_2023\",\"label\":\"Ghana - 2023\",\"aggregate_type\":\"0\"},{\"code\":\"400_2023\",\"label\":\"Jordan - 2023\",\"aggregate_type\":\"0\"},{\"code\":\"404_2022\",\"label\":\"Kenya - 2022\",\"aggregate_type\":\"0\"},{\"code\":\"426_2024\",\"label\":\"Lesotho - 2024\",\"aggregate_type\":\"0\"},{\"code\":\"454_2024\",\"label\":\"Malawi - 2024\",\"aggregate_type\":\"0\"},{\"code\":\"466_2024\",\"label\":\"Mali - 2024\",\"aggregate_type\":\"0\"},{\"code\":\"484_2012\",\"label\":\"Mexico - 2012\",\"aggregate_type\":\"0\"},{\"code\":\"484_2016\",\"label\":\"Mexico - 2016\",\"aggregate_type\":\"0\"},{\"code\":\"508_2023\",\"label\":\"Mozambique - 2023\",\"aggregate_type\":\"0\"},{\"code\":\"520_2023\",\"label\":\"Naoero - 2023\",\"aggregate_type\":\"0\"},{\"code\":\"524_2016\",\"label\":\"Nepal - 2016\",\"aggregate_type\":\"0\"},{\"code\":\"524_2017\",\"label\":\"Nepal - 2017\",\"aggregate_type\":\"0\"},{\"code\":\"524_2022\",\"label\":\"Nepal - 2022\",\"aggregate_type\":\"0\"},{\"code\":\"566_2018\",\"label\":\"Nigeria - 2018\",\"aggregate_type\":\"0\"},{\"code\":\"566_2023\",\"label\":\"Nigeria - 2023\",\"aggregate_type\":\"0\"},{\"code\":\"566_2024a\",\"label\":\"Nigeria - 2024a\",\"aggregate_type\":\"0\"},{\"code\":\"566_2024b\",\"label\":\"Nigeria - 2024b\",\"aggregate_type\":\"0\"},{\"code\":\"608_2022\",\"label\":\"Philippines - 2022\",\"aggregate_type\":\"0\"},{\"code\":\"646_2015\",\"label\":\"Rwanda - 2015\",\"aggregate_type\":\"0\"},{\"code\":\"646_2018\",\"label\":\"Rwanda - 2018\",\"aggregate_type\":\"0\"},{\"code\":\"646_2024\",\"label\":\"Rwanda - 2024\",\"aggregate_type\":\"0\"},{\"code\":\"646_2025\",\"label\":\"Rwanda - 2025\",\"aggregate_type\":\"0\"},{\"code\":\"659_2021\",\"label\":\"Saint Kitts and Nevis - 2021\",\"aggregate_type\":\"0\"},{\"code\":\"686_2023\",\"label\":\"Senegal - 2023\",\"aggregate_type\":\"0\"},{\"code\":\"694_2019\",\"label\":\"Sierra Leone - 2019\",\"aggregate_type\":\"0\"},{\"code\":\"762_2017\",\"label\":\"Tajikistan - 2017\",\"aggregate_type\":\"0\"},{\"code\":\"762_2023\",\"label\":\"Tajikistan - 2023\",\"aggregate_type\":\"0\"},{\"code\":\"788_1996\",\"label\":\"Tunisia - 1996\",\"aggregate_type\":\"0\"},{\"code\":\"788_1997\",\"label\":\"Tunisia - 1997\",\"aggregate_type\":\"0\"},{\"code\":\"800_2019\",\"label\":\"Uganda - 2019\",\"aggregate_type\":\"0\"},{\"code\":\"800_2020\",\"label\":\"Uganda - 2020\",\"aggregate_type\":\"0\"},{\"code\":\"834_2022\",\"label\":\"United Republic of Tanzania - 2022\",\"aggregate_type\":\"0\"},{\"code\":\"548_2023\",\"label\":\"Vanuatu - 2023\",\"aggregate_type\":\"0\"},{\"code\":\"894_2024\",\"label\":\"Zambia - 2024\",\"aggregate_type\":\"0\"}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Thu, 03 Dec 2026 09:41:50 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Miss from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 94c51a8bc199735f3232bfc29391d104.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 200
+  }
+}

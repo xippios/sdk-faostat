@@ -1,0 +1,49 @@
+{
+  "recorded_at": "2026-12-03T10:14:15.372797Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/en/codes/year3/FS"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 26,\"datasource\": \"PRODUCTION\",\"output_type\": \"OBJECTS\"},\"data\": [{\"code\":\"20253\",\"label\":\"2025 / 2024-2026\",\"aggregate_type\":\"0\"},{\"code\":\"20243\",\"label\":\"2024 / 2023-2025\",\"aggregate_type\":\"0\"},{\"code\":\"20233\",\"label\":\"2023 / 2022-2024\",\"aggregate_type\":\"0\"},{\"code\":\"20223\",\"label\":\"2022 / 2021-2023\",\"aggregate_type\":\"0\"},{\"code\":\"20213\",\"label\":\"2021 / 2020-2022\",\"aggregate_type\":\"0\"},{\"code\":\"20203\",\"label\":\"2020 / 2019-2021\",\"aggregate_type\":\"0\"},{\"code\":\"20193\",\"label\":\"2019 / 2018-2020\",\"aggregate_type\":\"0\"},{\"code\":\"20183\",\"label\":\"2018 / 2017-2019\",\"aggregate_type\":\"0\"},{\"code\":\"20173\",\"label\":\"2017 / 2016-2018\",\"aggregate_type\":\"0\"},{\"code\":\"20163\",\"label\":\"2016 / 2015-2017\",\"aggregate_type\":\"0\"},{\"code\":\"20153\",\"label\":\"2015 / 2014-2016\",\"aggregate_type\":\"0\"},{\"code\":\"20143\",\"label\":\"2014 / 2013-2015\",\"aggregate_type\":\"0\"},{\"code\":\"20133\",\"label\":\"2013 / 2012-2014\",\"aggregate_type\":\"0\"},{\"code\":\"20123\",\"label\":\"2012 / 2011-2013\",\"aggregate_type\":\"0\"},{\"code\":\"20113\",\"label\":\"2011 / 2010-2012\",\"aggregate_type\":\"0\"},{\"code\":\"20103\",\"label\":\"2010 / 2009-2011\",\"aggregate_type\":\"0\"},{\"code\":\"20093\",\"label\":\"2009 / 2008-2010\",\"aggregate_type\":\"0\"},{\"code\":\"20083\",\"label\":\"2008 / 2007-2009\",\"aggregate_type\":\"0\"},{\"code\":\"20073\",\"label\":\"2007 / 2006-2008\",\"aggregate_type\":\"0\"},{\"code\":\"20063\",\"label\":\"2006 / 2005-2007\",\"aggregate_type\":\"0\"},{\"code\":\"20053\",\"label\":\"2005 / 2004-2006\",\"aggregate_type\":\"0\"},{\"code\":\"20043\",\"label\":\"2004 / 2003-2005\",\"aggregate_type\":\"0\"},{\"code\":\"20033\",\"label\":\"2003 / 2002-2004\",\"aggregate_type\":\"0\"},{\"code\":\"20023\",\"label\":\"2002 / 2001-2003\",\"aggregate_type\":\"0\"},{\"code\":\"20013\",\"label\":\"2001 / 2000-2002\",\"aggregate_type\":\"0\"},{\"code\":\"20003\",\"label\":\"2000 / 1999-2001\",\"aggregate_type\":\"0\"}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Tue, 01 Dec 2026 10:18:41 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Hit from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 a8b33ff40e244f67d922fbfab23360e6.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ],
+      [
+        "age",
+        "172532"
+      ]
+    ],
+    "status": 200
+  }
+}

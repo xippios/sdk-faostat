@@ -1,0 +1,49 @@
+{
+  "recorded_at": "2026-12-03T09:40:46.993233Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/en/codes/year/QCL"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 25,\"datasource\": \"PRODUCTION\",\"output_type\": \"OBJECTS\"},\"data\": [{\"code\":\"2024\",\"label\":\"2024\",\"aggregate_type\":\"0\"},{\"code\":\"2023\",\"label\":\"2023\",\"aggregate_type\":\"0\"},{\"code\":\"2022\",\"label\":\"2022\",\"aggregate_type\":\"0\"},{\"code\":\"2021\",\"label\":\"2021\",\"aggregate_type\":\"0\"},{\"code\":\"2020\",\"label\":\"2020\",\"aggregate_type\":\"0\"},{\"code\":\"2019\",\"label\":\"2019\",\"aggregate_type\":\"0\"},{\"code\":\"2018\",\"label\":\"2018\",\"aggregate_type\":\"0\"},{\"code\":\"2017\",\"label\":\"2017\",\"aggregate_type\":\"0\"},{\"code\":\"2016\",\"label\":\"2016\",\"aggregate_type\":\"0\"},{\"code\":\"2015\",\"label\":\"2015\",\"aggregate_type\":\"0\"},{\"code\":\"2014\",\"label\":\"2014\",\"aggregate_type\":\"0\"},{\"code\":\"2013\",\"label\":\"2013\",\"aggregate_type\":\"0\"},{\"code\":\"2012\",\"label\":\"2012\",\"aggregate_type\":\"0\"},{\"code\":\"2011\",\"label\":\"2011\",\"aggregate_type\":\"0\"},{\"code\":\"2010\",\"label\":\"2010\",\"aggregate_type\":\"0\"},{\"code\":\"2009\",\"label\":\"2009\",\"aggregate_type\":\"0\"},{\"code\":\"2008\",\"label\":\"2008\",\"aggregate_type\":\"0\"},{\"code\":\"2007\",\"label\":\"2007\",\"aggregate_type\":\"0\"},{\"code\":\"2006\",\"label\":\"2006\",\"aggregate_type\":\"0\"},{\"code\":\"2005\",\"label\":\"2005\",\"aggregate_type\":\"0\"},{\"code\":\"2004\",\"label\":\"2004\",\"aggregate_type\":\"0\"},{\"code\":\"2003\",\"label\":\"2003\",\"aggregate_type\":\"0\"},{\"code\":\"2002\",\"label\":\"2002\",\"aggregate_type\":\"0\"},{\"code\":\"2001\",\"label\":\"2001\",\"aggregate_type\":\"0\"},{\"code\":\"2000\",\"label\":\"2000\",\"aggregate_type\":\"0\"},{\"code\":\"1999\",\"label\":\"1999\",\"aggregate_type\":\"0\"},{\"code\":\"1998\",\"label\":\"1998\",\"aggregate_type\":\"0\"},{\"code\":\"1997\",\"label\":\"1997\",\"aggregate_type\":\"0\"},{\"code\":\"1996\",\"label\":\"1996\",\"aggregate_type\":\"0\"},{\"code\":\"1995\",\"label\":\"1995\",\"aggregate_type\":\"0\"},{\"code\":\"1994\",\"label\":\"1994\",\"aggregate_type\":\"0\"},{\"code\":\"1993\",\"label\":\"1993\",\"aggregate_type\":\"0\"},{\"code\":\"1992\",\"label\":\"1992\",\"aggregate_type\":\"0\"},{\"code\":\"1991\",\"label\":\"1991\",\"aggregate_type\":\"0\"},{\"code\":\"1990\",\"label\":\"1990\",\"aggregate_type\":\"0\"},{\"code\":\"1989\",\"label\":\"1989\",\"aggregate_type\":\"0\"},{\"code\":\"1988\",\"label\":\"1988\",\"aggregate_type\":\"0\"},{\"code\":\"1987\",\"label\":\"1987\",\"aggregate_type\":\"0\"},{\"code\":\"1986\",\"label\":\"1986\",\"aggregate_type\":\"0\"},{\"code\":\"1985\",\"label\":\"1985\",\"aggregate_type\":\"0\"},{\"code\":\"1984\",\"label\":\"1984\",\"aggregate_type\":\"0\"},{\"code\":\"1983\",\"label\":\"1983\",\"aggregate_type\":\"0\"},{\"code\":\"1982\",\"label\":\"1982\",\"aggregate_type\":\"0\"},{\"code\":\"1981\",\"label\":\"1981\",\"aggregate_type\":\"0\"},{\"code\":\"1980\",\"label\":\"1980\",\"aggregate_type\":\"0\"},{\"code\":\"1979\",\"label\":\"1979\",\"aggregate_type\":\"0\"},{\"code\":\"1978\",\"label\":\"1978\",\"aggregate_type\":\"0\"},{\"code\":\"1977\",\"label\":\"1977\",\"aggregate_type\":\"0\"},{\"code\":\"1976\",\"label\":\"1976\",\"aggregate_type\":\"0\"},{\"code\":\"1975\",\"label\":\"1975\",\"aggregate_type\":\"0\"},{\"code\":\"1974\",\"label\":\"1974\",\"aggregate_type\":\"0\"},{\"code\":\"1973\",\"label\":\"1973\",\"aggregate_type\":\"0\"},{\"code\":\"1972\",\"label\":\"1972\",\"aggregate_type\":\"0\"},{\"code\":\"1971\",\"label\":\"1971\",\"aggregate_type\":\"0\"},{\"code\":\"1970\",\"label\":\"1970\",\"aggregate_type\":\"0\"},{\"code\":\"1969\",\"label\":\"1969\",\"aggregate_type\":\"0\"},{\"code\":\"1968\",\"label\":\"1968\",\"aggregate_type\":\"0\"},{\"code\":\"1967\",\"label\":\"1967\",\"aggregate_type\":\"0\"},{\"code\":\"1966\",\"label\":\"1966\",\"aggregate_type\":\"0\"},{\"code\":\"1965\",\"label\":\"1965\",\"aggregate_type\":\"0\"},{\"code\":\"1964\",\"label\":\"1964\",\"aggregate_type\":\"0\"},{\"code\":\"1963\",\"label\":\"1963\",\"aggregate_type\":\"0\"},{\"code\":\"1962\",\"label\":\"1962\",\"aggregate_type\":\"0\"},{\"code\":\"1961\",\"label\":\"1961\",\"aggregate_type\":\"0\"}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Wed, 02 Dec 2026 12:18:20 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Hit from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 94c51a8bc199735f3232bfc29391d104.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ],
+      [
+        "age",
+        "76945"
+      ]
+    ],
+    "status": 200
+  }
+}

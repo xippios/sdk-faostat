@@ -156,7 +156,8 @@ of `tasks.py`. Of the fifteen tables' answers, QCL's three alone are recorded as
 ### What FAOSTAT does beyond its document
 
 Paging (`page_size` with `page_number`, `limit` with `offset`), `no_records`, the `show_*`
-and `null_values` options, the coding-system parameters `area_cs` and `item_cs`, the two
-element code systems, the columns that differ by domain, the refusals (HTTP 500), the
-absence of rate-limit headers, and the bulk downloads' catalogue, files and tables are
-noted, each with its probe, in `docs/upstream/OBSERVED.md`, the one file that dates them.
+and `null_values` options, the coding-system parameters `area_cs` and `item_cs`, the filter
+by a dimension's id, the translated headers, the two element code systems, the dimensions
+and the columns of each of the 69 datasets, the refusals (HTTP 500), the absence of
+rate-limit headers, and the bulk downloads' catalogue, files and tables are noted, each with
+its probe, in `docs/upstream/OBSERVED.md`, the one file that dates them.

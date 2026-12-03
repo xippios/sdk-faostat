@@ -1,0 +1,45 @@
+{
+  "recorded_at": "2026-12-03T09:41:23.881685Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/fr/data/QCL?area=231&element=2510&item=15&year=2020&show_codes=true&show_unit=true&show_flags=true&show_notes=true&null_values=false&output_type=objects"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 84,\"datasource\": \"PRODUCTION\",\"dsd\": [{\"label\": \"Code Domaine\",\"type\": \"code\",\"key\": \"Code Domaine\",\"data_type\": \"string\"},{\"label\": \"Domaine\",\"type\": \"label\",\"key\": \"Domaine\",\"data_type\": \"string\"},{\"label\": \"Code zone\",\"type\": \"code\",\"key\": \"Code zone\",\"dimension_id\": \"area\",\"data_type\": \"string\"},{\"label\": \"Zone\",\"type\": \"label\",\"key\": \"Zone\",\"dimension_id\": \"area\",\"data_type\": \"string\"},{\"label\": \"Code \u00c9l\u00e9ment\",\"type\": \"code\",\"key\": \"Code \u00c9l\u00e9ment\",\"dimension_id\": \"element\",\"data_type\": \"string\"},{\"label\": \"\u00c9l\u00e9ment\",\"type\": \"label\",\"key\": \"\u00c9l\u00e9ment\",\"dimension_id\": \"element\",\"data_type\": \"string\"},{\"label\": \"Code Produit\",\"type\": \"code\",\"key\": \"Code Produit\",\"dimension_id\": \"item\",\"data_type\": \"string\"},{\"label\": \"Produit\",\"type\": \"label\",\"key\": \"Produit\",\"dimension_id\": \"item\",\"data_type\": \"string\"},{\"label\": \"Code ann\u00e9e\",\"type\": \"code\",\"key\": \"Code ann\u00e9e\",\"dimension_id\": \"year\",\"data_type\": \"string\"},{\"label\": \"Ann\u00e9e\",\"type\": \"label\",\"key\": \"Ann\u00e9e\",\"dimension_id\": \"year\",\"data_type\": \"string\"},{\"label\": \"Unit\u00e9\",\"key\": \"Unit\u00e9\",\"type\": \"unit\",\"dimension_id\": \"unit\",\"data_type\": \"string\"},{\"label\": \"Valeur\",\"key\": \"Valeur\",\"type\": \"value\",\"dimension_id\": \"value\",\"data_type\": \"string\"},{\"label\": \"Symbole\",\"key\": \"Symbole\",\"type\": \"flag\",\"dimension_id\": \"flag\",\"data_type\": \"string\"},{\"label\": \"Description du Symbole\",\"key\": \"Description du Symbole\",\"type\": \"flag_label\",\"dimension_id\": \"flag\",\"data_type\": \"string\"},{\"label\": \"Note\",\"type\": \"label\",\"key\": \"Note\",\"data_type\": \"string\"}],\"output_type\": \"OBJECTS\"},\"data\": [{\"Code Domaine\":\"QCL\",\"Domaine\":\"Cultures et produits animaux\",\"Code zone\":\"231\",\"Zone\":\"\u00c9tats-Unis d\\u0027Am\u00e9rique\",\"Code \u00c9l\u00e9ment\":\"5510\",\"\u00c9l\u00e9ment\":\"Production\",\"Code Produit\":\"15\",\"Produit\":\"Bl\u00e9\",\"Code ann\u00e9e\":\"2020\",\"Ann\u00e9e\":\"2020\",\"Unit\u00e9\":\"tonnes\",\"Valeur\":\"49751180\",\"Symbole\":\"A\",\"Description du Symbole\":\"Valeur officielle\",\"Note\":\"\"}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Thu, 03 Dec 2026 09:41:22 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Miss from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 94c51a8bc199735f3232bfc29391d104.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 200
+  }
+}
