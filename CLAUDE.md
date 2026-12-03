@@ -19,7 +19,7 @@ this file.
 | Credentials | a FAO account: `FAOSTAT_USERNAME` (the account's e-mail) and `FAOSTAT_PASSWORD` from the environment, both in `ENV_VARS`; the package logs in at `POST /auth/login` (operation `auth_login`) through core's `RenewingBearerAuth` and sends the access token as a bearer (sdk-core ADR-0025, amendment 2026-11-18, point c); the nightly `live.yml` passes both, each from the secret of the same name |
 | Rate limit | 30 requests per minute, burst 1; a self-imposed pace: upstream documents no per-second or per-minute limit (sdk-core ADR-0033); enforced client-side in `_client.py`; FAOSTAT documents no hourly or daily quota, so no `QuotaPolicy` is installed |
 | Write tools | no, this package is read-only |
-| Files | the bulk downloads on `bulks-faostat.fao.org`, without the account: the catalogue `production/datasets_E.json` (`api.datasets_e`) and one ZIP per dataset, holding its normalized table `<Name>_E_All_Data_(Normalized).csv` beside small code lists, the file kind `bulk-csv`, read by `parse/bulk_csv.py`, the ZIP opened with the standard library's `zipfile` and its table's rows read through core's `decode_csv`, the header alone through `csv`; the parser tests read the samples under `tests/fixtures/files/`, their provenance in its `README.md` (sdk-core ADR-0020) |
+| Files | the bulk downloads on `bulks-faostat.fao.org`, without the account: the catalogue `production/datasets_E.json` (`api.datasets_e`) and one ZIP per dataset, holding its normalized table `<Name>_E_All_Data_(Normalized).csv` beside small code lists, the file kind `bulk-csv`, read by `parse/bulk_csv.py`, `parse_bulk_csv` the table and `parse_bulk_codes` the code lists, each member opened with the standard library's `zipfile` and its rows read through core's `decode_csv`, the header alone through `csv`; the parser tests read the samples under `tests/fixtures/files/`, their provenance in its `README.md` (sdk-core ADR-0020) |
 
 The snapshot listed in `docs/upstream/FETCHED.md` is the reference for names, parameters and
 semantics; a wrapper is never written from memory of the API.
@@ -41,10 +41,6 @@ uv run mypy
 uv run pre-commit run --all-files
 python3 -I scripts/adr_index.py --check   # the index matches the records in docs/adr/
 uv run pytest -m live --tb=short --assert=plain   # needs XIPPIOS_LIVE_TESTS=1, FAOSTAT_USERNAME, FAOSTAT_PASSWORD
-
-# refreshes the fifteen code tables under reference/: one login and fifteen requests, each
-# sent once, the count printed; --only element_QCL ... fetches the tables named alone
-direnv exec . uv run python scripts/refresh_reference.py
 
 uv run xippios-faostat-mcp   # stdio; add --http for streamable HTTP
 ```
@@ -138,20 +134,17 @@ A recording that spends the account's calls:
   `REDACTED`, and the refusal's message in `wrong_password.json`). A match outside these:
   delete the file and stop.
 
-### The packaged code tables
+### The code lists
 
-`reference/` holds fifteen tables, `getCodeList`'s answers for `codes/<dimension>/<domain>`
-of the dimensions `area`, `element` and `item` of QCL, TCL, FBS, PP and RL, the domains
-https://github.com/xippios/sdk-faostat/pull/4 packaged, each `<dimension>_<domain>.json`
-with the dimension as `param` and `getCodeList` as `endpoint`, upstream's records as sent
-(`CodeItem.dump_upstream` leaves out a named field the record lacked), fetched with the
-account by `scripts/refresh_reference.py` through `direnv exec .`, which also rewrites
-the provenance rows of `reference/README.md`; no enum is generated. They come from the
-dimension ids, which the data endpoint filters by, not from the subdimension ids the
-OpenAPI document's examples name; `docs/upstream/OBSERVED.md` notes what
-`codes/area/QCL` and `codes/countries/QCL` answer. `list_areas`, `list_elements`
-and `list_items` answer from them, and how `get_data` checks a code stands in the docstring
-of `tasks.py`. Of the fifteen tables' answers, QCL's three alone are recorded as fixtures.
+The package ships no code list (ADR-0001): `list_codes` reads the codes of any dimension of
+any dataset from `getCodeList`, `codes/<dimension_id>/<domain_code>`, through the client's
+cache, which keeps them for a day, and how `get_data`, `get_series` and `count_data` check a
+code against them stands in the docstring of `tasks.py`. A dimension's id, which the data
+endpoint filters by, is the one `list_dimensions` names, not the subdimension ids that the
+OpenAPI document's examples name; `docs/upstream/OBSERVED.md` notes what `codes/area/QCL`
+and `codes/countries/QCL` answer. `.copier-answers.yml` answers `has_reference_data` with
+`false`, so no template update brings back `params.py`, `reference/`,
+`scripts/refresh_reference.py` or `/refresh-reference-data`.
 
 ### What FAOSTAT does beyond its document
 

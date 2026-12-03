@@ -19,12 +19,10 @@ lists what they check in an endpoint.
    `Field(alias=...)`, and a time upstream prints is read into the type that keeps
    everything it sends, with no text beside it. A code field marks where its codes' names
    come from with `NamedBy(...)` in its annotation (conventions §4):
-   `Annotated[str, NamedBy(REGIONS)]` for the packaged list of step 5, whose names the
-   answer puts in `meta.names`, or `Annotated[int, NamedBy("item")]` for the field in
-   which upstream sends the name, which stands on the record beside its code and takes no
-   entry there. An enumeration written by hand, for a value set upstream documents and no
-   packaged list renders, lives here too, since `enums.py` is generated whole
-   (`/refresh-reference-data`), and an offline test reads it against `docs/upstream/`.
+   `Annotated[int, NamedBy("item")]` for the field in which upstream sends the name, which
+   stands on the record beside its code and takes no entry in `meta.names`. An
+   enumeration written by hand, for a value set upstream documents, lives here too, and an
+   offline test reads it against `docs/upstream/`.
 
 3. **Endpoint wrapper** in `src/xippios/faostat/api/<wrapper>.py`, or in the
    service's module where operation ids repeat and `docs/layout.md` keeps one module per
@@ -76,19 +74,13 @@ lists what they check in an endpoint.
      before the first request, and `fetch_periods(periods, fetch, skip=...)`; a lower
      ceiling on the MCP server takes `mcp=` and `option=` (conventions §4);
    - a file it downloads: the client's `download`, and `check_dest(dest, source=...)`
-     before the task's first request (conventions §6);
-   - a code that its answer names: core's decorator `names_codes` with the list's
-     declaration of step 5, `@names_codes(region_code=REGIONS)` (conventions §4).
+     before the task's first request (conventions §6).
 
 5. **Docstring for agents** on the task, as conventions §8 has it: one sentence, then an
    `Args:` block with valid values for each parameter; the tool's description and the
    route's summary come from it. Errors come from the taxonomy of conventions §5,
    `NotFoundError` where upstream signals absence, and a refusal of the task's own before
    any request says `Nothing was sent.` after its first sentence, as core's do.
-   A code the packaged list lacks is refused before the call by the list's declaration,
-   `PackagedList.codes(code, name, fold_case=...)`, kept as a constant of the module,
-   whose `check(param, value)` takes one code or a list of them and raises core's
-   `UnknownCode`, so no task raises it itself (conventions §5).
 
 6. **Tests.** Run `/record-fixture <wrapper> <case> <parameters>` for at least one
    realistic case, or `/record-fixture <task> <case> <parameters>` for a task that sends
@@ -99,8 +91,6 @@ lists what they check in an endpoint.
    was sent is read with `sent_query`, `sent_urls` or `sent_bodies`, and a test that
    builds an answer marks it by its kind, `NOT RECORDED: <where it comes from>
    (conventions §10, kind 2)`, which core's check in `tests/test_built_answers.py` holds.
-   A test of a task that answers from a packaged list reads the list's fetch date and
-   counts from the packaged file, so a refresh of the list breaks no test.
    Grep the fixture for key patterns before committing.
 
 7. **Docs.** A changelog fragment under `changelog/`, one file holding the change's

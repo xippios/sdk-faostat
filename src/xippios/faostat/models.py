@@ -213,7 +213,7 @@ class DataRecord(_KeepsColumns):
     ``element_code`` is the code the answer prints, which is not the code a query filters
     by: a query with ``element=2510`` (Production Quantity in ``codes/element/QCL``)
     answers rows with ``element_code`` ``"5510"`` (Production), and nothing is translated
-    (sdk-core ADR-0028); ``list_elements`` lists the filter codes.
+    (sdk-core ADR-0028); ``list_codes(domain_code, "element")`` lists the filter codes.
 
     Attributes:
         domain_code: The domain, e.g. ``"QCL"``; upstream's ``Domain Code``.
@@ -529,11 +529,11 @@ class CodeItem(_KeepsColumns):
     columns: Mapping[str, Any] = Field(default_factory=dict)
 
     def dump_upstream(self) -> dict[str, Any]:
-        """This code as upstream sent it, for a packaged table (conventions §3).
+        """This code as upstream sent it (conventions §3).
 
         The named fields the list carried, under upstream's names, which are the
         fields' own, then ``columns`` as sent: a named field the list lacked
-        (``parent`` in an area list) is left out, so a packaged record is upstream's.
+        (``parent`` in an area list) is left out, so the record is upstream's.
 
         Returns:
             E.g. ``{"code": "231", "label": "United States of America",

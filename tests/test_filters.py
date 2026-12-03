@@ -17,7 +17,6 @@ recorded with ``full=true``, whose ids are the same without it), and for FS, whi
 them.
 """
 
-import inspect
 import json
 import re
 from collections.abc import Iterator
@@ -653,11 +652,3 @@ def test_get_data_route_takes_filters_in_its_body(replay_fixture: ReplayFixture)
         answered = http.post("/faostat/get_data", json=body)
     assert answered.status_code == 200
     assert sent_query(route) == recorded_query(recorded(GET_DATA, MONTH))
-
-
-@pytest.mark.parametrize("name", ["list_areas", "list_elements", "list_items"])
-def test_the_packaged_lists_say_that_their_labels_are_english(name: str) -> None:
-    """The packaged tables hold the English labels, so the three tasks take no ``lang``."""
-    task = getattr(tasks, name)
-    assert "English" in (task.__doc__ or "")
-    assert "lang" not in inspect.signature(task).parameters

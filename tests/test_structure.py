@@ -204,7 +204,7 @@ def test_list_codes_qcl_countries_answers_its_210_codes(replay_fixture: ReplayFi
         ("QCL", "year", "year_QCL"),
     ],
 )
-def test_list_codes_answers_a_dataset_without_a_packaged_table_as_printed(
+def test_list_codes_answers_any_dataset_as_printed(
     replay_fixture: ReplayFixture, domain: str, dimension: str, case: str
 ) -> None:
     """FS's ``year3`` codes are one per middle year, ``"20013"`` for ``2001 / 2000-2002``."""

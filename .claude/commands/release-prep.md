@@ -10,9 +10,8 @@ The release's pull request changes only the files of conventions §12: `pyprojec
 `uv.lock`, `CHANGELOG.md`, `README.md`, `CLAUDE.md` and the fragments under
 `changelog/`, which it deletes. §12 also names `docs/handover.md`, which is sdk-core's
 file and not one a source must have. What a release needs beyond these files comes in a
-pull request of its own before it: the removal of a core pin (step 1) and a refresh of
-the packaged reference data that changed a record (step 2). A template release is taken
-in a pull request of its own as well, never in a release's:
+pull request of its own before it: the removal of a core pin (step 1). A template release
+is taken in a pull request of its own as well, never in a release's:
 `uvx --from 'copier>=9.19' copier update --defaults --vcs-ref=<tag>`, with
 `-d core_version=X.Y.Z` where it carries a new core minor, its conflicts resolved and the
 Hand-apply entries of sdk-template's `CHANGELOG.md` since the tag `.copier-answers.yml`
@@ -35,10 +34,8 @@ checklist, https://github.com/xippios/sdk-core/blob/main/docs/review-checklist.m
    core bound, in a pull request of its own before the release's: it changes
    `.copier-answers.yml`, which a release does not. `publish.yml` refuses to tag a pinned
    release as well.
-2. **Reference data.** Run `/refresh-reference-data` before the release, whose pull
-   request fetches nothing. The refresh is a pull request of its own only where a record
-   changed or `fetched` went from a bare date to the full time, and the release's pull
-   request cites the run otherwise (conventions §12).
+2. **Reference data.** None: the source packages no lists (`has_reference_data` is
+   false in `.copier-answers.yml`), so the release cites no refresh.
 3. **Live evidence.** The release's pull request cites a green run of `live.yml` on the
    commit of `main` it starts from: the nightly run, or one dispatch of `live.yml` on
    `main`. A run on an earlier commit of `main` is no such run, whatever the pull requests
@@ -77,8 +74,8 @@ checklist, https://github.com/xippios/sdk-core/blob/main/docs/review-checklist.m
    current.
 8. Run the checks,
    `uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest && uv run pre-commit run --all-files`.
-9. **The report.** The release's pull request names the version and cites the
-   reference-data run of step 2 and the live run of step 3. Then stop: once it is on
+9. **The report.** The release's pull request names the version and cites the live run
+   of step 3. Then stop: once it is on
    `main`, `publish.yml` tags `v<version>` and waits for a maintainer's approval of the
    `pypi` run. A first release needs PyPI's pending publisher before that approval, with
    project name `xippios-faostat`, the distribution's name in `pyproject.toml`,

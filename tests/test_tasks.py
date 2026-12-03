@@ -31,11 +31,6 @@ no route. Without ``since`` and ``until`` the same answer is served at its path,
 the query, and the test checks that no ``year`` filter was sent; the refusals send
 nothing.
 
-``list_areas``, ``list_elements`` and ``list_items`` answer from the fifteen packaged
-tables under ``src/xippios/faostat/reference/``, without a request; their tests read the
-codes, labels, counts and fetch times from the packaged files (``params``), never pinning
-them, so a refresh of the tables breaks no test.
-
 ``list_bulk_datasets`` and ``download_dataset`` read the bulk catalogue recorded as
 ``tests/fixtures/datasets_e/all.json`` (69 datasets) and ``download_dataset`` replays
 ``tests/fixtures/download_dataset/MDDW.json``, the GET of MDDW's ZIP, the smallest
@@ -49,6 +44,7 @@ import dataclasses
 import importlib.util
 import inspect
 import json
+import re
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -88,12 +84,8 @@ from xippios.faostat import (
     download_dataset,
     get_data,
     get_series,
-    list_areas,
     list_bulk_datasets,
     list_domains,
-    list_elements,
-    list_items,
-    params,
     tasks,
 )
 from xippios.faostat._client import BASE_URL, FILTER_REFUSAL, SOURCE, auth, config
@@ -102,7 +94,6 @@ from xippios.faostat.mcp import server
 from xippios.faostat.models import (
     BulkDataset,
     BulkRecord,
-    CodeItem,
     DataRecord,
     DataResponse,
     DatasetsCatalogue,
@@ -882,153 +873,71 @@ async def test_list_domains_tool_end_to_end(replay_fixture: ReplayFixture) -> No
     assert payload["meta"]["request"] == {"lang": "en", "search": "QCL"}
 
 
-LIST_TASKS = [(list_areas, "area"), (list_elements, "element"), (list_items, "item")]
-
-
-def packaged_codes(dimension: str, domain: str) -> list[CodeItem]:
-    """The packaged table's codes as the list task must return them."""
-    return params.packaged(f"{dimension}_{domain}").parse(CodeItem, source=SOURCE)
-
-
-@pytest.mark.parametrize("domain", params.DOMAINS)
-@pytest.mark.parametrize(("task", "dimension"), LIST_TASKS, ids=[d for _, d in LIST_TASKS])
-def test_list_task_answers_the_packaged_table(
-    respx_mock: respx.MockRouter, task: Any, dimension: str, domain: str
-) -> None:
-    result = task(domain)
-    table = params.packaged(f"{dimension}_{domain}")
-    assert result.data == packaged_codes(dimension, domain)
-    assert len(result.data) == len(table.records)
-    assert all(isinstance(code, CodeItem) for code in result.data)
-    meta = result.meta
-    assert meta.source == SOURCE
-    assert meta.endpoint == "getCodeList"
-    assert meta.retrieved_at == table.fetched, "the packaged file's fetch time"
-    assert meta.published_at is None
-    assert meta.vintage is None, "a fetch date is no vintage"
-    assert meta.total is None
-    assert meta.request == {"lang": "en", "dimension_id": dimension, "domain_code": domain}
-    assert not respx_mock.calls, "answered from the package"
-
-
-@pytest.mark.parametrize(
-    ("task", "dimension", "domain", "search"),
-    [
-        (list_areas, "area", "QCL", "united"),
-        (list_areas, "area", "TCL", "231"),
-        (list_areas, "area", "RL", "AFRICA"),
-        (list_elements, "element", "QCL", "production"),
-        (list_elements, "element", "TCL", "export"),
-        (list_items, "item", "QCL", "wheat"),
-        (list_items, "item", "FBS", "Wheat"),
-        (list_items, "item", "PP", "15"),
-    ],
+CODES = "get_code_list"
+TOOLS = (
+    "count_data",
+    "get_data",
+    "get_series",
+    "list_bulk_datasets",
+    "list_codes",
+    "list_dimensions",
+    "list_domains",
 )
-def test_list_task_search(task: Any, dimension: str, domain: str, search: str) -> None:
-    result = task(domain, search=search)
-    expected = [
-        code for code in packaged_codes(dimension, domain) if matches(search, code.code, code.label)
-    ]
-    assert result.data == expected
-    assert result.data, f"the packaged {dimension}_{domain} has a code for {search!r}"
-    assert len(result.data) < len(packaged_codes(dimension, domain))
-    assert result.meta.request["search"] == search
-
-
-@pytest.mark.parametrize(("task", "dimension"), LIST_TASKS, ids=[d for _, d in LIST_TASKS])
-def test_list_task_search_without_a_hit(task: Any, dimension: str) -> None:
-    result = task("QCL", search="no such code anywhere")
-    assert result.data == []
-    assert result.meta.endpoint == "getCodeList"
-
-
-@pytest.mark.parametrize(("task", "dimension"), LIST_TASKS, ids=[d for _, d in LIST_TASKS])
-def test_list_task_refuses_a_domain_without_a_table(
-    respx_mock: respx.MockRouter, task: Any, dimension: str
-) -> None:
-    with pytest.raises(InvalidRequestError) as raised:
-        task("QV")
-    message = str(raised.value)
-    assert not isinstance(raised.value, UnknownCode)
-    assert f"QCL, TCL, FBS, PP, RL, not 'QV'. {NOTHING_SENT} list_codes(" in message
-    assert message.endswith(
-        f'list_codes("QV", "{dimension}") lists the codes of any dataset (over MCP, the tool '
-        "faostat_list_codes)."
-    )
-    assert "print" not in message, "the rows print another element code than a filter takes"
-    assert not respx_mock.calls
-    with pytest.raises(
-        InvalidRequestError, match=rf"not 'qcl'\. {NOTHING_SENT} Did you mean QCL\?"
-    ):
-        task("qcl")
+"""The tasks that the MCP server serves, seven, ``list_codes`` the one that lists codes."""
+PACKAGE_DIR = Path(tasks.__file__).parent
+"""The package's folder, ``src/xippios/faostat/``, which the wheel holds whole."""
+PACKAGED_TABLE = re.compile(
+    r"reference/|PackagedList|PackagedCodes|packaged tables?\b|refresh_reference|"
+    r"\bparams\.|\blist_(?:areas|elements|items)\b"
+)
+"""What names a packaged code table, its folder, core's readers of one or its three tasks."""
 
 
 @pytest.mark.anyio
-async def test_list_elements_tool_end_to_end() -> None:
-    payload = await mcp_call(server, "faostat_list_elements", {"domain_code": "QCL"})
-    assert [row["code"] for row in payload["data"]] == [
-        code.code for code in packaged_codes("element", "QCL")
+async def test_list_codes_takes_the_place_of_the_three_tasks_of_the_packaged_tables() -> None:
+    """Seven tools, ``list_codes`` for the codes of any dataset, where ``list_areas``,
+    ``list_elements`` and ``list_items`` read the packaged tables of five (ADR-0001)."""
+    tools = {tool.name: tool for tool in await server.list_tools()}
+    assert set(tools) == {f"faostat_{name}" for name in TOOLS}
+    assert all(len(tool.description or "") < 1000 for tool in tools.values())
+    assert set(tasks.__all__) == {*TOOLS, *tasks.BULK_TASKS}
+    assert set(tasks.MCP_CAPS) <= set(TOOLS), "a cap for each served tool alone"
+
+
+def test_no_file_of_the_package_names_a_packaged_table() -> None:
+    """The package ships no code list, so the wheel holds none (ADR-0001)."""
+    assert not (PACKAGE_DIR / "reference").exists()
+    assert importlib.util.find_spec("xippios.faostat.params") is None
+    assert sorted(PACKAGE_DIR.rglob("*.json")) == [], "no data file in the package"
+    named = [
+        path.relative_to(PACKAGE_DIR).as_posix()
+        for path in sorted(PACKAGE_DIR.rglob("*.py"))
+        if PACKAGED_TABLE.search(path.read_text(encoding="utf-8"))
     ]
-    assert payload["data"][0]["columns"] == {}
-    assert "note" not in payload, "a whole table, under the cap"
-    assert payload["meta"]["endpoint"] == "getCodeList"
-    assert payload["meta"]["request"] == {
-        "lang": "en",
-        "dimension_id": "element",
-        "domain_code": "QCL",
-    }
+    assert named == []
 
 
 @pytest.mark.anyio
-async def test_list_items_tool_search(respx_mock: respx.MockRouter) -> None:
-    payload = await mcp_call(
-        server, "faostat_list_items", {"domain_code": "QCL", "search": "wheat"}
-    )
-    assert [row["code"] for row in payload["data"]] == [
-        code.code
-        for code in packaged_codes("item", "QCL")
-        if matches("wheat", code.code, code.label)
-    ]
-    assert payload["meta"]["request"]["search"] == "wheat"
-    assert not respx_mock.calls
-
-
-@pytest.mark.parametrize("name", ["list_areas", "list_elements", "list_items"])
-@pytest.mark.anyio
-async def test_list_task_tool_cap_note_names_search(name: str) -> None:
+async def test_list_codes_tool_cap_note_names_search(replay_fixture: ReplayFixture) -> None:
     """``MCP_CAPS``'s note, through a server built as ``mcp.py`` builds it, rows cut to 2."""
-    cap = tasks.MCP_CAPS[name]
+    replay_fixture(CODES, "countries_QCL")
+    cap = tasks.MCP_CAPS["list_codes"]
     assert cap.max_rows == 1000
     assert cap.note is not None
     assert cap.note.startswith("pass search")
     narrow = build_server(
-        ToolSet(SOURCE, [getattr(tasks, name)], caps={name: dataclasses.replace(cap, max_rows=2)})
+        ToolSet(
+            SOURCE, [tasks.list_codes], caps={"list_codes": dataclasses.replace(cap, max_rows=2)}
+        )
     )
-    payload = await mcp_call(narrow, f"faostat_{name}", {"domain_code": "QCL"})
-    dimension = name.removeprefix("list_").removesuffix("s")
-    total = len(params.packaged(f"{dimension}_QCL").records)
+    arguments = {"domain_code": "QCL", "dimension_id": "countries"}
+    payload = await mcp_call(narrow, "faostat_list_codes", arguments)
+    total = len(json.loads(recorded(CODES, "countries_QCL").response.body)["data"])
     assert len(payload["data"]) == 2
     assert payload["note"] == (
         f"showing 2 of {total} rows (cap: 2 rows or {cap.max_bytes} bytes); {cap.note}; "
         "continue with offset=2"
     )
-
-
-def test_list_areas_route_is_a_get() -> None:
-    """Every parameter is a scalar, so the route is a GET with a query (sdk-core ADR-0007)."""
-    app = FastAPI()
-    app.include_router(router)
-    with TestClient(app) as http:
-        answered = http.get(
-            "/faostat/list_areas", params={"domain_code": "QCL", "search": "united"}
-        )
-    assert answered.status_code == 200
-    expected = [
-        code.code
-        for code in packaged_codes("area", "QCL")
-        if matches("united", code.code, code.label)
-    ]
-    assert [row["code"] for row in answered.json()["data"]] == expected
 
 
 CATALOGUE = "datasets_e"
@@ -1291,10 +1200,7 @@ CODED_TASKS = (
     "count_data",
     "get_data",
     "get_series",
-    "list_areas",
     "list_dimensions",
-    "list_elements",
-    "list_items",
 )
 """The tasks that send FAOSTAT's path parameter ``domain_code``, under upstream's name."""
 
@@ -1333,15 +1239,12 @@ def test_get_series_takes_its_codes_by_keyword(respx_mock: respx.MockRouter) -> 
 
 
 PAGED_TOOLS = (
-    "list_areas",
     "list_bulk_datasets",
     "list_codes",
     "list_dimensions",
     "list_domains",
-    "list_elements",
-    "list_items",
 )
-"""The tools whose next page runs the task again on a packaged table or a cached answer."""
+"""The tools whose next page runs the task again on a cached answer."""
 
 
 @pytest.mark.anyio
@@ -1388,17 +1291,6 @@ def test_get_data_names_no_code_in_meta_names(replay_fixture: ReplayFixture) -> 
     result = get_data("QCL", **QCL_ARGUMENTS)
     assert result.meta.names == {}, "the name stands on the row, as FAOSTAT sends it"
     assert {row.area for row in result.data} == {"United States of America"}
-
-
-def test_the_packaged_dimensions_are_the_ones_faostat_documents() -> None:
-    """``params.DIMENSIONS``, written by hand, against QCL's dimensions and the data filters."""
-    snapshot = Path(__file__).parents[1] / "docs" / "upstream"
-    sample = json.loads((snapshot / "samples" / "dimensions_QCL.json").read_text())
-    documented = {dimension["id"] for dimension in sample["data"]}
-    assert set(params.DIMENSIONS) <= documented
-    spec = (snapshot / "openapi" / "faostat_openapi.yaml").read_text()
-    for dimension in params.DIMENSIONS:
-        assert f"Alias for {dimension} dimension codes." in spec, dimension
 
 
 @pytest.mark.parametrize(
