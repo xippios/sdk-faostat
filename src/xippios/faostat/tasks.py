@@ -280,10 +280,11 @@ names ``search``.
 
 ``list_codes`` takes up to 1,000 rows within the family's 64 KB (sdk-core ADR-0038,
 decision 4), as sdk-eurostat's ``list_codes`` does, so a list an agent needs whole comes
-whole up to the byte bound: a code is about 85 to 110 bytes as compact JSON, so QCL's 338
-items fit at 32,872 bytes, and TCL's 674 items, 66,970 bytes, are cut by the bytes at 657
-rows, with the note naming ``search``; ``list_dimensions`` keeps the family's, a dataset
-having a handful of dimensions.
+whole up to the byte bound: QCL's item list as recorded
+(``tests/fixtures/get_code_list/item_QCL.json``) holds 338 codes of 76 to 202 bytes each
+as compact JSON, 32,872 bytes together, and comes whole. A list past the bound is cut with
+the note naming ``search``; ``list_dimensions`` keeps the family's, a dataset having a
+handful of dimensions.
 
 ``list_bulk_datasets`` takes a cap of its own, 100 rows and 160 KiB (163,840 bytes), so
 the whole catalogue, which an agent needs to choose a dataset, comes uncut (sdk-core
