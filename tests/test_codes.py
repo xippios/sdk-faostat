@@ -468,10 +468,16 @@ def test_a_coding_system_prints_the_codes_of_the_fao_codes_sent(
         ),
         (
             "TM",
+            {"area_cs": "CRS"},
+            "area_cs='CRS' is no coding system of TM: TM's dimensions reporterarea and "
+            "partnerarea name the coding systems M49, FAO, ISO2 and ISO3.",
+        ),
+        (
+            "MDDW",
             {"area_cs": "M49"},
-            "area_cs='M49' is no coding system of TM: TM has no dimension area, whose codes it "
-            "would choose: its structure names reporterarea, partnerarea, element, item and "
-            "year.",
+            "area_cs='M49' is no coding system of MDDW: MDDW has no dimension area, "
+            "reporterarea, partnerarea or recipientarea, whose codes it would choose: its "
+            "structure names survey, geolevel, foodgroup, indicator and element.",
         ),
     ],
 )
@@ -482,17 +488,70 @@ def test_a_coding_system_that_the_dimension_does_not_name_is_refused_before_the_
     system: dict[str, Any],
     reason: str,
 ) -> None:
-    """The systems are those that the parts of ``area`` and ``item`` name in the structure
-    (conventions §10, kind 3: FS's and TM's structures as ``full_structure`` serves them)."""
+    """The systems are those that the parts of ``area`` and ``item`` name in the structure, or
+    where a dataset has no ``area`` those of its countries' dimensions (conventions §10, kind
+    3: FS's, TM's and MDDW's structures as ``full_structure`` serves them)."""
     if dataset == "QCL":
         replay_fixture(DIMENSIONS, "QCL")
     else:
         full_structure(replay_fixture, dataset)
+    held = {"filters": {"survey": "024_2024"}} if dataset == "MDDW" else {"item": "15"}
     with pytest.raises(InvalidRequestError) as raised:
-        get_data(dataset, item="15", **system)
+        get_data(dataset, **held, **system)
     message = str(raised.value)
     assert message.startswith(f"{reason} {STRUCTURE_ASKED}"), message
     assert requests(respx_mock) == [f"/en/dimensions/{dataset}"]
+
+
+@pytest.mark.parametrize(
+    ("case", "arguments"),
+    [
+        (
+            "TM_231_110_15_2020",
+            {
+                "item": "15",
+                "year": 2020,
+                "filters": {"reporterarea": "231", "partnerarea": "110"},
+                "area_cs": "M49",
+            },
+        ),
+        (
+            "EA_page_size_2",
+            {
+                "year": 2022,
+                "filters": {"recipientarea": "2"},
+                "page_size": 2,
+                "page_number": 1,
+                "area_cs": "CRS",
+            },
+        ),
+    ],
+)
+def test_area_cs_takes_the_systems_of_the_countries_dimensions_where_no_area_is(
+    replay_fixture: ReplayFixture,
+    respx_mock: respx.MockRouter,
+    case: str,
+    arguments: dict[str, Any],
+) -> None:
+    """TM's ``reporterarea`` and ``partnerarea`` and EA's ``recipientarea`` name the systems
+    that ``area_cs`` takes in a dataset without ``area``, EA's CRS among them.
+
+    NOT RECORDED: the recorded answer to the query without ``area_cs`` serves it with
+    ``area_cs``, which was not recorded on these dimensions, and the test asserts what was
+    sent; the structure as ``full_structure`` serves it (conventions §10, kind 3).
+    """
+    route = replay_fixture(GET_DATA, case)
+    dataset = case.partition("_")[0]
+    full_structure(replay_fixture, dataset)
+    replay_fixture(DOMAINS, "all")
+    result = get_data(dataset, **arguments)
+    assert sent_query(route)["area_cs"] == arguments["area_cs"]
+    assert result.data
+    assert requests(respx_mock) == [
+        f"/en/dimensions/{dataset}",
+        f"/en/data/{dataset}",
+        "/en/groupsanddomains",
+    ]
 
 
 def test_an_area_code_of_another_system_is_refused_as_faos(
