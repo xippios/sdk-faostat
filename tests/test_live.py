@@ -16,10 +16,10 @@ answer from the client's cache, which lives for the run, and each ``get_data`` t
 that every column the answer prints is named or kept in ``columns`` reads its data request
 from the cache as well. The bulk tasks have one each, without the account:
 ``list_bulk_datasets``'s fetches the catalogue, and ``download_dataset``'s downloads
-MDDW's ZIP, the smallest dataset's, to a temporary file and reads it with
-``parse_bulk_csv``, the live parser test of the file kind ``bulk-csv`` (sdk-core ADR-0020,
-decision 6), its look-up in the catalogue a cache hit, and a guard fails either test if a
-request goes through the account's login.
+MDDW's ZIP, the smallest dataset's, to a temporary file and reads its table with
+``parse_bulk_csv`` and its code lists with ``parse_bulk_codes``, the live parser test of the
+file kind ``bulk-csv`` (sdk-core ADR-0020, decision 6), its look-up in the catalogue a cache
+hit, and a guard fails either test if a request goes through the account's login.
 
 Core's nightly comparison, collected by the star import below, compares each of the fifteen
 packaged tables, all declared in ``LIVE_LISTS``, with the list ``getCodeList`` serves now,
@@ -48,8 +48,15 @@ from xippios.core.testing.live import *  # noqa: F403
 
 from xippios.faostat import api, params, tasks
 from xippios.faostat._client import auth
-from xippios.faostat.models import BulkDataset, BulkRecord, CodeItem, DataRecord, Domain
-from xippios.faostat.parse import parse_bulk_csv
+from xippios.faostat.models import (
+    BulkCode,
+    BulkDataset,
+    BulkRecord,
+    CodeItem,
+    DataRecord,
+    Domain,
+)
+from xippios.faostat.parse import parse_bulk_codes, parse_bulk_csv
 from xippios.faostat.parse.bulk_csv import MEMBER_SUFFIX
 
 pytestmark = [pytest.mark.live, pytest.mark.anyio]
@@ -255,7 +262,8 @@ async def test_list_bulk_datasets() -> None:
 
 @pytest.mark.usefixtures("without_the_account")
 async def test_download_dataset_mddw(tmp_path: Path) -> None:
-    """MDDW's ZIP, read with ``parse_bulk_csv``: every column of its table named or kept."""
+    """MDDW's ZIP, read with both parsers: every column of its table named or kept, and every
+    code list beside it read, the flags and the elements by their fields."""
     dest = tmp_path / "MDDW.zip"
     result = await tasks.download_dataset_async("MDDW", dest=dest)
     assert result.data.path == dest
@@ -273,6 +281,18 @@ async def test_download_dataset_mddw(tmp_path: Path) -> None:
     assert all(list(row.columns) == others for row in rows), "every other column in columns"
     assert all(isinstance(row.value, str | None) for row in rows)
     assert all(isinstance(row.value_number, Decimal | None) for row in rows)
+    codes = list(parse_bulk_codes(dest))
+    assert all(isinstance(code, BulkCode) for code in codes)
+    with zipfile.ZipFile(dest) as archive:
+        listed = [name for name in archive.namelist() if name.endswith(".csv")]
+    lists = [name for name in listed if name not in tables]
+    assert list(dict.fromkeys(code.member for code in codes)) == lists, "each list, in order"
+    flags = [code for code in codes if code.member.endswith("_Flags.csv")]
+    assert flags, "the list of flags"
+    assert all(code.flag and code.description for code in flags)
+    elements = [code for code in codes if code.member.endswith("_Elements.csv")]
+    assert elements, "the list of elements"
+    assert all(code.element_code and code.element for code in elements)
     meta = result.meta
     assert meta.endpoint == "All_Data_(Normalized).csv"
     assert meta.vintage is not None

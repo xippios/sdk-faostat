@@ -190,13 +190,31 @@ as the capture of 2026-11-25 wrote it.
 
 A dataset's ZIP holds one table whose name ends in `_E_All_Data_(Normalized).csv` and
 small code lists beside it, RL's `_AreaCodes.csv`, `_Elements.csv`, `_Flags.csv` and
-`_ItemCodes.csv`, and MDDW's `_Elements.csv`, `_Flags.csv`, `_Indicators.csv` and
-`_Surveys.csv`. The table is UTF-8 without a byte order mark, and its lines end in CRLF.
+`_ItemCodes.csv`, MDDW's `_Elements.csv`, `_Flags.csv`, `_Indicators.csv` and
+`_Surveys.csv`, and TCLI's `_AreaCodes.csv`, `_Flags.csv`, `_Indicators.csv` and
+`_ItemCodes.csv`. The table and the lists are UTF-8 without a byte order mark, and their
+lines end in CRLF.
 
-Probe: 2026-10-29, the ZIPs that the catalogue's `FileLocation` names for RL and MDDW;
-samples `tests/fixtures/files/bulk-csv/MDDW.zip`, whole, and
+A list is written in another way than its table:
+
+- The table quotes its cells, its header apart, and the lists quote none. Where the table
+  prints a comma in a name, the list prints a semicolon: `China, mainland` is
+  `China; mainland` in TCLI's `_AreaCodes.csv`. Each row of TCLI's four lists and of MDDW's
+  has as many cells as its header.
+- Some headers open with a space: each one of MDDW's lists (` Survey Code`), and the second
+  of TCLI's `_Flags.csv` (`Flag, Description`).
+- The M49 and the CPC code have other headers: `M49 Code` in `_AreaCodes.csv` and `CPC Code`
+  in `_ItemCodes.csv`, where the table prints `Area Code (M49)` and `Item Code (CPC)`. Both
+  print them with the leading apostrophe.
+- A list can hold more than the table: TCLI's names 249 areas and its table 186.
+
+Probe: 2026-10-29, the ZIPs that the catalogue's `FileLocation` names for RL and MDDW, of
+which RL's lists were not read; samples `tests/fixtures/files/bulk-csv/MDDW.zip`, whole, and
 `tests/fixtures/files/bulk-csv/RL_first_rows.zip`, RL's table cut to its first rows, each
-with its URL, bytes and sha256 in `tests/fixtures/files/README.md`.
+with its URL, bytes and sha256 in `tests/fixtures/files/README.md`. And 2026-12-03, TCLI's
+ZIP, its table and lists read whole, 535,516 bytes with the sha256
+`cc02691f5dc148c671b0e8fcb9ea3a892b515727c6f68661931a158d678dac15`,
+https://bulks-faostat.fao.org/production/Trade_CropsLivestockIndicators_E_All_Data_(Normalized).zip.
 
 ### The tables' columns are the dataset's own
 

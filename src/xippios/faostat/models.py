@@ -17,11 +17,12 @@ and ``CodeItem`` schemas (``docs/upstream/samples/codes_element_QCL.json``). Eac
 is upstream's name snake_cased, the upstream spelling accepted with ``validation_alias``,
 so every output surface stays snake_case.
 
-Two models mirror the bulk downloads, which are files on ``bulks-faostat.fao.org``, not
+Three models mirror the bulk downloads, which are files on ``bulks-faostat.fao.org``, not
 answers of the API: ``DatasetsCatalogue`` with ``Datasets`` and ``BulkDataset`` is the
-catalogue ``datasets_E.json`` (``docs/upstream/bulk/datasets_E.json``), and
+catalogue ``datasets_E.json`` (``docs/upstream/bulk/datasets_E.json``),
 ``BulkRecord`` one row of a dataset's normalized CSV, ``<Name>_E_All_Data_(Normalized).csv``
-in its ZIP, the fields the file's headers snake_cased (sdk-core ADR-0020, decision 2).
+in its ZIP, and ``BulkCode`` one row of a code list beside it, ``<Name>_E_Flags.csv`` say,
+the fields the files' headers snake_cased (sdk-core ADR-0020, decision 2).
 """
 
 from collections.abc import Mapping
@@ -35,6 +36,7 @@ from xippios.core import NamedBy, UpstreamModel, parse_decimal
 __all__ = [
     "Auth",
     "AuthenticationResult",
+    "BulkCode",
     "BulkDataset",
     "BulkRecord",
     "CodeItem",
@@ -54,10 +56,10 @@ __all__ = [
 class _KeepsColumns(UpstreamModel):
     """A model that keeps every column no field of its own names in its ``columns``.
 
-    ``DataRecord``, ``CodeItem`` and ``BulkRecord`` share it: each declares ``columns``
-    itself, last, and the validator below fills it with the keys that no field and no
-    ``validation_alias`` names, under upstream's names, as sent and in the record's order
-    (sdk-core ADR-0028: nothing dropped), so a named column is never there too.
+    ``DataRecord``, ``CodeItem``, ``BulkRecord`` and ``BulkCode`` share it: each declares
+    ``columns`` itself, last, and the validator below fills it with the keys that no field
+    and no ``validation_alias`` names, under upstream's names, as sent and in the record's
+    order (sdk-core ADR-0028: nothing dropped), so a named column is never there too.
     """
 
     @model_validator(mode="before")
@@ -544,7 +546,7 @@ class BulkRecord(_KeepsColumns):
             (RL's 85 values flagged ``L``, "Missing value",
             ``docs/upstream/OBSERVED.md``). Upstream's ``Value``.
         flag: The value's flag, e.g. ``"A"`` (Official value) or ``"E"`` (Estimated
-            value); the ZIP's ``..._Flags.csv`` lists them.
+            value); the ZIP's ``..._Flags.csv`` lists them, which ``parse_bulk_codes`` reads.
         note: The value's note as printed, ``""`` when it has none (every row of RL);
             ``None`` in a dataset without the column (MDDW).
         columns: The row's other columns, under upstream's headers, as printed, in the
@@ -580,3 +582,62 @@ class BulkRecord(_KeepsColumns):
         ``None`` for an empty cell and where the dataset prints no ``Value``.
         """
         return None if self.value is None else parse_decimal(self.value)
+
+
+class BulkCode(_KeepsColumns):
+    """One row of a code list beside a bulk dataset's normalized table, as its CSV prints it.
+
+    The file is a member of the dataset's ZIP, ``<Name>_E_<List>.csv``: one header row, then
+    one row per code (sdk-core ADR-0020, decision 2: the model mirrors the file, whose name
+    stays on the record). Which lists a ZIP holds, and so which columns, is the dataset's own.
+    The named fields are the columns of the four lists that RL's ZIP holds, as the ZIPs of MDDW
+    and TCLI print them (``docs/upstream/OBSERVED.md``): ``Area Code``, ``M49 Code`` and
+    ``Area`` of ``..._AreaCodes.csv``, ``Item Code``, ``CPC Code`` and ``Item`` of
+    ``..._ItemCodes.csv``, ``Element Code`` and ``Element`` of ``..._Elements.csv``, and
+    ``Flag`` and ``Description`` of ``..._Flags.csv``. A header that the table prints too has
+    its field of ``BulkRecord``; the M49 and the CPC code, which the table heads otherwise,
+    are ``m49_code`` and ``cpc_code`` here. Each is ``None`` in a list that does not print the
+    column, and every other column is kept under its header in ``columns``, as MDDW's
+    ``Survey Code`` and ``Survey``, which its rows print there too, so nothing is dropped
+    (sdk-core ADR-0028). A header reads without the outer space that some lists print with
+    it, and every value is text as printed, an empty cell ``""``.
+
+    Attributes:
+        member: The list's name in the ZIP as the archive prints it, e.g.
+            ``"Minimum_Dietary_Diversity_for_Women_(MDD-W)_Food_and_Diet_E_Flags.csv"``.
+        area_code: The area's FAO code, e.g. ``"41"``; upstream's ``Area Code``.
+        m49_code: The area's M49 code as printed, with a leading apostrophe, e.g.
+            ``"'156"``; upstream's ``M49 Code``, which the table prints as ``Area Code
+            (M49)``, ``BulkRecord``'s ``area_code_m49``.
+        area: The area's name, e.g. ``"China; mainland"``, a semicolon where the table prints
+            a comma.
+        item_code: The item's FAO code, e.g. ``"515"``; upstream's ``Item Code``.
+        cpc_code: The item's CPC code as printed, with a leading apostrophe, e.g.
+            ``"'01341"``; upstream's ``CPC Code``, which the table prints as ``Item Code
+            (CPC)``, ``BulkRecord``'s ``item_code_cpc``.
+        item: The item's name, e.g. ``"Apples"``, a semicolon where the table prints a comma.
+        element_code: The element's code, e.g. ``"6121"``; upstream's ``Element Code``.
+        element: The element's name, e.g. ``"Value"``.
+        flag: The flag, e.g. ``"A"``.
+        description: What the flag means, e.g. ``"Official figure"``.
+        columns: The row's other columns, under upstream's headers, as printed, in the
+            row's order, e.g. ``{"Survey Code": "076_2014", "Survey": "Brazil - 2014"}`` in
+            MDDW's ``..._Surveys.csv``; ``{}`` in a list whose columns are all named.
+    """
+
+    member: str
+    area_code: Annotated[str | None, NamedBy("area")] = Field(
+        default=None, validation_alias="Area Code"
+    )
+    m49_code: Annotated[str | None, NamedBy("area")] = Field(
+        default=None, validation_alias="M49 Code"
+    )
+    area: str | None = Field(default=None, validation_alias="Area")
+    item_code: str | None = Field(default=None, validation_alias="Item Code")
+    cpc_code: str | None = Field(default=None, validation_alias="CPC Code")
+    item: str | None = Field(default=None, validation_alias="Item")
+    element_code: str | None = Field(default=None, validation_alias="Element Code")
+    element: str | None = Field(default=None, validation_alias="Element")
+    flag: str | None = Field(default=None, validation_alias="Flag")
+    description: str | None = Field(default=None, validation_alias="Description")
+    columns: Mapping[str, str] = Field(default_factory=dict)

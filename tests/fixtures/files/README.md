@@ -6,9 +6,10 @@ file, or the first rows of one as conventions §10 allows, never typed in by han
 one row here: the release id, the URL, the bytes and sha256 of the full file as upstream
 serves it, and the UTC time it was fetched, with `Z`.
 
-`bulk-csv/` holds the ZIPs `parse_bulk_csv` reads, recorded on 2026-10-29 without the
-account by a one-off recording script, which fetched the catalogue and both files: MDDW's
-whole ZIP, the smallest dataset's, the response body of the recorded exchange
+`bulk-csv/` holds the ZIPs `parse_bulk_csv` and `parse_bulk_codes` read, recorded on
+2026-10-29 without the account by a one-off recording script, which fetched the catalogue
+and both files: MDDW's whole ZIP, the smallest dataset's and the one sample with code
+lists, the response body of the recorded exchange
 `tests/fixtures/download_dataset/MDDW.json` byte for byte; and, for a header of the
 production shape (area, item, element, year), a new ZIP the script wrote from RL's fetched
 file, holding one member of it, the normalized table, cut to its header and first rows as

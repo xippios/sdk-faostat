@@ -1,13 +1,15 @@
-"""``parse_bulk_csv`` on the ``bulk-csv`` samples, two ZIPs recorded on 2026-10-29.
+"""The two ``bulk-csv`` parsers on the samples, two ZIPs recorded on 2026-10-29.
 
-The samples under ``tests/fixtures/files/bulk-csv/``: ``MDDW.zip``, MDDW's whole ZIP, the
-response body of the recorded ``download_dataset/MDDW.json`` byte for byte, which the
-first test checks, its normalized table with MDDW's own columns (surveys, food groups,
-indicators, geographic levels) beside four code lists; and ``RL_first_rows.zip``, a new
-ZIP holding RL's normalized table cut to its header and first rows, the production-shaped
-header (area with its M49 code, item, element, year, unit, value, flag, note).
+``parse_bulk_csv`` reads a ZIP's normalized table and ``parse_bulk_codes`` the code lists
+beside it. The samples under ``tests/fixtures/files/bulk-csv/``: ``MDDW.zip``, MDDW's
+whole ZIP, the response body of the recorded ``download_dataset/MDDW.json`` byte for byte,
+which the first test checks, its normalized table with MDDW's own columns (surveys, food
+groups, indicators, geographic levels) beside four code lists; and ``RL_first_rows.zip``, a
+new ZIP holding RL's normalized table cut to its header and first rows, the
+production-shaped header (area with its M49 code, item, element, year, unit, value, flag,
+note).
 ``tests/fixtures/files/README.md`` gives their provenance (sdk-core ADR-0020, decision
-6). The tests assert the parser's shape against the samples' own text, read here with
+6). The tests assert the parsers' shape against the samples' own text, read here with
 the standard library's ``zipfile`` and ``csv``, never values or sizes typed into a test
 (conventions §10). A sample changed in memory to show a refusal is an input of its test,
 which its docstring says in conventions §10's sentence.
@@ -25,8 +27,8 @@ import pytest
 from xippios.core import ValidationError
 from xippios.core.testing import load_fixture
 
-from xippios.faostat.models import BulkRecord, DatasetsCatalogue
-from xippios.faostat.parse import parse_bulk_csv
+from xippios.faostat.models import BulkCode, BulkRecord, DatasetsCatalogue
+from xippios.faostat.parse import parse_bulk_codes, parse_bulk_csv
 from xippios.faostat.parse.bulk_csv import MEMBER_SUFFIX
 
 TESTS = Path(__file__).parent
@@ -44,6 +46,12 @@ NAMED = {
     if isinstance(field.validation_alias, str)
 }
 """The headers ``BulkRecord`` names, each to its field."""
+NAMED_IN_A_LIST = {
+    field.validation_alias: name
+    for name, field in BulkCode.model_fields.items()
+    if isinstance(field.validation_alias, str)
+}
+"""The headers ``BulkCode`` names, each to its field."""
 
 
 def members_of(sample: Path) -> dict[str, bytes]:
@@ -65,6 +73,28 @@ def table_of(sample: Path) -> tuple[list[str], list[list[str]]]:
     return header, rows
 
 
+def lists_of(sample: Path) -> dict[str, tuple[list[str], list[list[str]]]]:
+    """The header and the rows of each code list, by its member's name, as the stdlib reads
+    them, each header without the space that it opens with in MDDW's."""
+    lists = {}
+    for name, data in members_of(sample).items():
+        if name != table_name(sample):
+            header, *rows = csv.reader(io.StringIO(data.decode("utf-8"), newline=""))
+            lists[name] = ([column.strip() for column in header], rows)
+    return lists
+
+
+def list_name(suffix: str) -> str:
+    """The name of MDDW's code list that ends in ``suffix``, e.g. ``"_Flags.csv"``."""
+    [name] = [name for name in lists_of(MDDW) if name.endswith(suffix)]
+    return name
+
+
+def mddw_with(path: Path, name: str, data: bytes) -> Path:
+    """MDDW's ZIP at ``path`` with ``data`` as the member ``name``, in its place or added."""
+    return zipped(path, {**members_of(MDDW), name: data})
+
+
 def zipped(path: Path, members: dict[str, bytes]) -> Path:
     """A ZIP at ``path`` holding ``members``, deflated: a sample changed in memory."""
     with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -81,6 +111,21 @@ def rl_lines() -> list[bytes]:
 def rl_with(path: Path, lines: list[bytes]) -> Path:
     """A ZIP at ``path`` holding RL's table with ``lines`` in place of its own."""
     return zipped(path, {table_name(RL): b"\r\n".join(lines)})
+
+
+def damaged(path: Path, name: str) -> Path:
+    """MDDW's ZIP at ``path``, the first byte of the deflated data of its member ``name`` set
+    to a block type deflate does not have (RFC 1951: ``BTYPE`` 11)."""
+    data = bytearray(MDDW.read_bytes())
+    with zipfile.ZipFile(MDDW) as archive:
+        member = archive.getinfo(name)
+    assert member.compress_type == zipfile.ZIP_DEFLATED
+    local = member.header_offset
+    names = int.from_bytes(data[local + 26 : local + 28], "little")
+    extra = int.from_bytes(data[local + 28 : local + 30], "little")
+    data[local + 30 + names + extra] = 0b111
+    path.write_bytes(bytes(data))
+    return path
 
 
 def provenance(readme: str, sample: Path) -> str:
@@ -235,22 +280,12 @@ def test_parse_bulk_csv_refuses_a_file_that_is_no_whole_zip(tmp_path: Path, cut:
 
 
 def test_parse_bulk_csv_refuses_a_damaged_member(tmp_path: Path) -> None:
-    """MDDW's ZIP with the first byte of its table's deflated data set, in
-    memory, to a block type deflate does not have (RFC 1951: ``BTYPE`` 11); the archive's
+    """MDDW's ZIP with its table's deflated data damaged in memory; the archive's
     directory still reads, the table's first read does not.
 
     The sample so changed is an input of the test, not an answer from FAOSTAT.
     """
-    data = bytearray(MDDW.read_bytes())
-    with zipfile.ZipFile(MDDW) as archive:
-        member = archive.getinfo(table_name(MDDW))
-    assert member.compress_type == zipfile.ZIP_DEFLATED
-    local = member.header_offset
-    names = int.from_bytes(data[local + 26 : local + 28], "little")
-    extra = int.from_bytes(data[local + 28 : local + 30], "little")
-    data[local + 30 + names + extra] = 0b111
-    path = tmp_path / "damaged.zip"
-    path.write_bytes(bytes(data))
+    path = damaged(tmp_path / "damaged.zip", table_name(MDDW))
     with pytest.raises(ValidationError, match=r"^faostat: damaged\.zip is not a whole ZIP file: "):
         list(parse_bulk_csv(path))
 
@@ -319,3 +354,212 @@ def test_parse_bulk_csv_refuses_csv_the_csv_module_cannot_read(tmp_path: Path) -
         f"faostat: {table_name(RL)} is not CSV the csv module reads: field larger "
         f"than field limit ({csv.field_size_limit()})"
     )
+
+
+def test_parse_bulk_codes_reads_every_row_of_mddws_four_lists() -> None:
+    lists = lists_of(MDDW)
+    assert {name.rpartition("_")[2] for name in lists} == {
+        "Elements.csv",
+        "Flags.csv",
+        "Indicators.csv",
+        "Surveys.csv",
+    }
+    printed = [
+        (name, dict(zip(header, cells, strict=True)))
+        for name, (header, rows) in lists.items()
+        for cells in rows
+    ]
+    codes = list(parse_bulk_codes(MDDW))
+    assert len(codes) == len(printed), "one record per data line, none dropped"
+    for code, (name, record) in zip(codes, printed, strict=True):
+        assert isinstance(code, BulkCode)
+        assert code.member == name, "the list it stands in, in the archive's order"
+        for column, field in NAMED_IN_A_LIST.items():
+            assert getattr(code, field) == record.get(column), "as printed, or no such column"
+        others = {column: text for column, text in record.items() if column not in NAMED_IN_A_LIST}
+        assert code.columns == others, "every other column under its header"
+
+
+def test_parse_bulk_codes_names_the_flags_and_the_elements_as_the_table_does() -> None:
+    """A code's columns read under the names its table's row has them under: the fields that
+    ``BulkRecord`` has for a header, and in MDDW's lists the same headers in ``columns``."""
+    header, _ = table_of(MDDW)
+    row = next(parse_bulk_csv(MDDW))
+    lists = lists_of(MDDW)
+    shared = {"Area Code", "Area", "Item Code", "Item", "Element Code", "Element", "Flag"}
+    assert NAMED.keys() & NAMED_IN_A_LIST.keys() == shared
+    assert all(NAMED[column] == NAMED_IN_A_LIST[column] for column in shared)
+    named = {*lists[list_name("_Elements.csv")][0], *lists[list_name("_Flags.csv")][0]}
+    assert named <= NAMED_IN_A_LIST.keys()
+    for code in parse_bulk_codes(MDDW):
+        if code.member.endswith("_Flags.csv"):
+            assert code.flag
+            assert code.description
+        elif code.member.endswith("_Elements.csv"):
+            assert code.element_code
+            assert code.element
+        else:
+            assert set(code.columns) <= set(row.columns), "the headers the table prints"
+    assert {"Flag", "Element Code", "Element"} <= set(header)
+    assert all(
+        column.startswith(" ")
+        for name in lists
+        for column in members_of(MDDW)[name].decode("utf-8").splitlines()[0].split(",")
+    ), "the space that each header of MDDW's lists opens with, and none of its table's"
+    assert not any(column.startswith(" ") for column in header)
+
+
+def test_parse_bulk_codes_names_the_areas_and_the_items_with_both_their_codes(
+    tmp_path: Path,
+) -> None:
+    """RL's sample with four lists added, written here in the form of TCLI's, which
+    ``docs/upstream/OBSERVED.md`` notes: no cell quoted, a semicolon in a label where the
+    table has a comma, the M49 and the CPC code with a leading apostrophe, and a space before
+    one header alone.
+
+    The sample so changed is an input of the test, not an answer from FAOSTAT.
+    """
+    lists = {
+        "AreaCodes": b"Area Code,M49 Code,Area\r\n41,'156,China; mainland\r\n",
+        "Flags": b"Flag, Description\r\nE,Estimated value\r\n",
+        "Indicators": b"Indicator Code,Indicator\r\n506,Terms of trade\r\n",
+        "ItemCodes": b"Item Code,CPC Code,Item\r\n515,'01341,Apples\r\n",
+    }
+    prefix = table_name(RL).removesuffix(MEMBER_SUFFIX)
+    members = {f"{prefix}_{name}.csv": data for name, data in lists.items()}
+    path = zipped(tmp_path / "lists.zip", {**members_of(RL), **members})
+    area, flag, indicator, item = codes = list(parse_bulk_codes(path))
+    assert [code.member for code in codes] == list(members), "one row of each list"
+    assert (area.area_code, area.m49_code, area.area) == ("41", "'156", "China; mainland")
+    assert (flag.flag, flag.description) == ("E", "Estimated value")
+    assert (item.item_code, item.cpc_code, item.item) == ("515", "'01341", "Apples")
+    assert all(code.columns == {} for code in (area, flag, item)), "every column a field"
+    assert indicator.columns == {"Indicator Code": "506", "Indicator": "Terms of trade"}
+
+
+def test_parse_bulk_codes_is_a_generator() -> None:
+    codes = parse_bulk_codes(MDDW)
+    assert inspect.isgenerator(codes)
+    first = next(codes)
+    codes.close()
+    assert first == next(parse_bulk_codes(str(MDDW))), "a path as text works too"
+
+
+def test_parse_bulk_codes_yields_nothing_where_no_list_has_a_row(tmp_path: Path) -> None:
+    """RL's sample holds its table alone, and MDDW's flags are cut in memory to their header
+    and to nothing.
+
+    The sample so changed is an input of the test, not an answer from FAOSTAT.
+    """
+    assert list(parse_bulk_codes(RL)) == [], "a ZIP without a list"
+    flags = list_name("_Flags.csv")
+    others = [code for code in parse_bulk_codes(MDDW) if code.member != flags]
+    for data in (members_of(MDDW)[flags].splitlines(keepends=True)[0], b""):
+        path = mddw_with(tmp_path / "flags.zip", flags, data)
+        assert list(parse_bulk_codes(path)) == others, "the other lists, and no flag"
+
+
+def test_parse_bulk_codes_reads_a_quoted_comma_and_a_byte_order_mark(tmp_path: Path) -> None:
+    """MDDW's flags with a comma put into a description, its cell quoted, and a byte order
+    mark before the header, in memory.
+
+    The sample so changed is an input of the test, not an answer from FAOSTAT.
+    """
+    flags = list_name("_Flags.csv")
+    data = members_of(MDDW)[flags].replace(b"Official figure", b'"Official figure, revised"')
+    path = mddw_with(tmp_path / "quoted.zip", flags, b"\xef\xbb\xbf" + data)
+    [first, *_] = [code for code in parse_bulk_codes(path) if code.member == flags]
+    assert first.flag == "A"
+    assert first.description == "Official figure, revised"
+
+
+def test_parse_bulk_codes_reads_the_csv_members_alone(tmp_path: Path) -> None:
+    """MDDW's ZIP with a text file added in memory, which is no table of codes.
+
+    The sample so changed is an input of the test, not an answer from FAOSTAT.
+    """
+    path = mddw_with(tmp_path / "note.zip", "README.txt", b"a note, and no list\r\n\xff")
+    assert list(parse_bulk_codes(path)) == list(parse_bulk_codes(MDDW))
+
+
+@pytest.mark.parametrize("case", ["no table", "two tables", "half", "no ZIP"])
+def test_parse_bulk_codes_refuses_an_archive_as_parse_bulk_csv_does(
+    tmp_path: Path, case: str
+) -> None:
+    """MDDW's lists alone, MDDW's ZIP with RL's table added, its first half, and RL's table on
+    its own, no ZIP: no bulk file, refused before any row in the table's parser's words.
+
+    The sample so changed is an input of the test, not an answer from FAOSTAT.
+    """
+    path = tmp_path / "refused.zip"
+    members = members_of(MDDW)
+    if case == "no table":
+        zipped(path, {name: members[name] for name in lists_of(MDDW)})
+    elif case == "two tables":
+        zipped(path, {**members, **members_of(RL)})
+    elif case == "half":
+        path.write_bytes(MDDW.read_bytes()[: MDDW.stat().st_size // 2])
+    else:
+        path.write_bytes(members_of(RL)[table_name(RL)])
+    with pytest.raises(ValidationError, match=r"^faostat: refused\.zip ") as refused:
+        next(parse_bulk_codes(path))
+    with pytest.raises(ValidationError) as table_refused:
+        next(parse_bulk_csv(path))
+    assert str(refused.value) == str(table_refused.value)
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "reason"),
+    [
+        (
+            b"Official figure",
+            b"Official figure, revised",
+            "has a row, line 2, whose values do not match its header",
+        ),
+        (
+            b"E,Estimated value",
+            b"E",
+            "has a row, line 3, whose values do not match its header",
+        ),
+        (b" Description", b" Flag", "names a column twice in its header: Flag"),
+        (b" Description", b"Flag", "names a column twice in its header: Flag"),
+        (b"Estimated", b"\xffEstimated", "is not UTF-8 text: invalid start byte"),
+        (
+            b"Estimated value",
+            b"n" * (csv.field_size_limit() + 1),
+            "is not CSV the csv module reads: field larger than field limit "
+            f"({csv.field_size_limit()})",
+        ),
+    ],
+    ids=["unquoted comma", "short row", "twice", "twice but for its space", "latin", "wide"],
+)
+def test_parse_bulk_codes_refuses_a_list_it_cannot_read_whole(
+    tmp_path: Path, old: bytes, new: bytes, reason: str
+) -> None:
+    """MDDW's flags changed in memory, refused by the list's name once the list before them,
+    the elements, is read: a row is never cut or filled to fit its header.
+
+    The sample so changed is an input of the test, not an answer from FAOSTAT.
+    """
+    flags = list_name("_Flags.csv")
+    data = members_of(MDDW)[flags]
+    assert data.count(old) == 1
+    codes = parse_bulk_codes(mddw_with(tmp_path / "changed.zip", flags, data.replace(old, new)))
+    assert next(codes).member == list_name("_Elements.csv")
+    with pytest.raises(ValidationError) as refused:
+        list(codes)
+    assert str(refused.value) == f"faostat: {flags} {reason}"
+
+
+def test_parse_bulk_codes_refuses_a_damaged_list(tmp_path: Path) -> None:
+    """MDDW's ZIP with the deflated data of its surveys damaged in memory; the lists before
+    them read.
+
+    The sample so changed is an input of the test, not an answer from FAOSTAT.
+    """
+    surveys = list_name("_Surveys.csv")
+    codes = parse_bulk_codes(damaged(tmp_path / "damaged.zip", surveys))
+    before = [code for code in parse_bulk_codes(MDDW) if code.member != surveys]
+    assert [next(codes) for _ in before] == before
+    with pytest.raises(ValidationError, match=r"^faostat: damaged\.zip is not a whole ZIP file: "):
+        next(codes)
