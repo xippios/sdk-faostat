@@ -684,6 +684,23 @@ API_PATH: Final = httpx.URL(BASE_URL).path
 """The base URL's path, ``/api/v1``, which a refusal names before a wrapper's path."""
 LISTED: Final = 20
 """The most values of one list a refusal names before how many more (conventions §5)."""
+NO_SEGMENT: Final = frozenset({"", ".", ".."})
+"""Path parameters that name no segment: an empty one leaves ``//``, and a URL resolves the
+dot segments away, so the request would ask for another path than the operation's."""
+
+
+def _check_dataset(domain_code: str) -> None:
+    """Refuse a ``domain_code`` that names no path segment, before any request.
+
+    Raises:
+        InvalidRequestError: ``domain_code`` is empty, ``"."`` or ``".."``.
+    """
+    if domain_code in NO_SEGMENT:
+        raise InvalidRequestError(
+            f"domain_code={domain_code!r} names no dataset: give the code of one, as "
+            f"list_domains lists them, e.g. 'QCL' or 'FS'. {NOTHING_SENT}",
+            source=SOURCE,
+        )
 
 
 def _language(lang: Lang | str) -> Lang:
@@ -775,9 +792,10 @@ async def list_dimensions_async(
         domain_code: The dataset's code, as ``list_domains`` lists it, e.g. ``"QCL"``
             (Crops and livestock products), ``"PP"`` (Producer Prices), ``"MDDW"``
             (Minimum Dietary Diversity for Women) or ``"FS"`` (Suite of Food Security
-            Indicators).
+            Indicators). An empty text, ``"."`` or ``".."`` is refused before sending.
         lang: Language of the parts' labels: ``"en"`` (the default), ``"fr"`` or ``"es"``.
     """
+    _check_dataset(domain_code)
     language = _language(lang)
     try:
         answer = await api.get_dimensions.get_dimensions(language.value, domain_code)
@@ -874,10 +892,12 @@ async def list_codes_async(
     Args:
         domain_code: The dataset's code, as ``list_domains`` lists it, e.g. ``"QCL"``
             (Crops and livestock products), ``"MDDW"`` (Minimum Dietary Diversity for
-            Women) or ``"FS"`` (Suite of Food Security Indicators).
+            Women) or ``"FS"`` (Suite of Food Security Indicators). An empty text,
+            ``"."`` or ``".."`` is refused before sending.
         dimension_id: A dimension's id or a part's, as ``list_dimensions`` lists them,
             e.g. ``"area"``, ``"countries"``, ``"year"``, ``"month"`` in PP,
-            ``"survey"`` in MDDW or ``"year3"`` in FS.
+            ``"survey"`` in MDDW or ``"year3"`` in FS; an empty text, ``"."`` or ``".."``
+            is refused before sending.
         search: Text to look for in the code or the label, ignoring case, e.g.
             ``"united"``, ``"231"`` or ``"2001"``; ``None`` lists every code.
         show_lists: ``True``, upstream's default, lists the codes that stand for a list of
@@ -885,6 +905,13 @@ async def list_codes_async(
             leaves them out.
         lang: Language of the labels: ``"en"`` (the default), ``"fr"`` or ``"es"``.
     """
+    _check_dataset(domain_code)
+    if dimension_id in NO_SEGMENT:
+        raise InvalidRequestError(
+            f"dimension_id={dimension_id!r} names no dimension: give the id of one, as "
+            f"list_dimensions lists them, e.g. 'area' or 'countries'. {NOTHING_SENT}",
+            source=SOURCE,
+        )
     language = _language(lang)
     try:
         answer = await api.get_code_list.get_code_list(
