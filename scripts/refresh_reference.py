@@ -78,8 +78,7 @@ LISTS = Lists(
     client=client,
     quota_header=None,
 )
-"""The fifteen tables, domain by domain, the codes ``get_data`` checks and the list tasks
-answer with; no enum."""
+"""The fifteen tables, domain by domain, the codes the list tasks answer with; no enum."""
 
 
 class Logins:

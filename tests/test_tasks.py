@@ -6,9 +6,7 @@ The fixtures were recorded on 2026-10-29 through the package's client, with the 
 account's token (``tests/test_client.py`` covers the login). ``get_data``'s are under
 ``tests/fixtures/get_data/``: ``QCL_231_2510_15_2015_2021``, wheat production in the
 United States of America over seven years (7 rows); ``QCL_page_2``, the same query with
-``page_size=2&page_number=2`` (rows 3 and 4); ``QCL_element_5510_empty``, the same query
-with the answer's element code as the filter (no rows), which ``get_data`` now refuses
-before sending, the route mounted to show it is never called; ``PP_231_2020_page_size_2``, the
+``page_size=2&page_number=2`` (rows 3 and 4); ``PP_231_2020_page_size_2``, the
 first two producer prices of 2020, whose rows carry ``Months Code`` and ``Months`` and no
 ``Note``; ``XXX_unknown_domain_500``, an unknown domain; ``no_filter_500``, a query
 without a filter, sent through the wrapper since the task refuses it before sending.
@@ -20,7 +18,10 @@ to ``area_cs=M49``: no rows, and a ``metadata.dsd`` naming ``Area Code (M49)``;
 row whose code columns are ``Area Code (FAO)`` and ``Item Code (FAO)``. The
 replay tests of ``get_data`` and ``list_domains`` send exactly the recorded query
 (``sent_query`` against ``recorded_query``); the MCP test of ``get_data`` sends two
-years where the fixture recorded seven, and checks the years sent.
+years where the fixture recorded seven, and checks the years sent. A query of several
+years reads QCL's structure and year list first (``tests/fixtures/get_dimensions/QCL``,
+``tests/fixtures/get_code_list/year_QCL``), by the check that ``tests/test_codes.py``
+tests, as a coding system reads the structure.
 
 ``get_series`` replays ``QCL_231_2510_15_2015_2021`` too, after QCL's structure
 (``tests/fixtures/get_dimensions/QCL``), which tells it that QCL has ``year``, its recorded
@@ -31,10 +32,9 @@ the query, and the test checks that no ``year`` filter was sent; the refusals se
 nothing.
 
 ``list_areas``, ``list_elements`` and ``list_items`` answer from the fifteen packaged
-tables under ``src/xippios/faostat/reference/``, without a request; their tests, and
-``get_data``'s refusals of a code a table lacks, read the codes, labels, counts and fetch
-times from the packaged files (``params``), never pinning them, so a refresh of the
-tables breaks no test.
+tables under ``src/xippios/faostat/reference/``, without a request; their tests read the
+codes, labels, counts and fetch times from the packaged files (``params``), never pinning
+them, so a refresh of the tables breaks no test.
 
 ``list_bulk_datasets`` and ``download_dataset`` read the bulk catalogue recorded as
 ``tests/fixtures/datasets_e/all.json`` (69 datasets) and ``download_dataset`` replays
@@ -162,14 +162,6 @@ def date_update(domain: str) -> str | None:
     return found
 
 
-def packaged_labels(name: str) -> dict[str, str]:
-    """The packaged table ``name``'s codes to their labels, the first record's for a code twice."""
-    named: dict[str, str] = {}
-    for code in params.codes(name):
-        named.setdefault(code.code, code.label)
-    return named
-
-
 def named_by(model: type[DataRecord] | type[BulkRecord], field: str) -> object:
     """What the one ``NamedBy`` of ``model``'s ``field`` names its codes by."""
     (mark,) = [mark for mark in model.model_fields[field].metadata if isinstance(mark, NamedBy)]
@@ -189,6 +181,15 @@ def logged_in(replay_fixture: ReplayFixture) -> Iterator[None]:
     auth.reset()
 
 
+@pytest.fixture
+def qcl_years(replay_fixture: ReplayFixture) -> None:
+    """QCL's structure and year list, which ``get_data`` reads before the data to check a
+    filter of several years, ``QCL_ARGUMENTS``'s seven among them."""
+    replay_fixture(DIMENSIONS, "QCL")
+    replay_fixture("get_code_list", "year_QCL")
+
+
+@pytest.mark.usefixtures("qcl_years")
 def test_get_data_qcl(replay_fixture: ReplayFixture) -> None:
     route = replay_fixture(GET_DATA, QCL)
     domains = replay_fixture(DOMAINS, "all")
@@ -228,6 +229,7 @@ def test_get_data_qcl(replay_fixture: ReplayFixture) -> None:
     }
 
 
+@pytest.mark.usefixtures("qcl_years")
 def test_get_data_dates_its_answer_by_the_older_of_its_two_reads(
     replay_fixture: ReplayFixture,
 ) -> None:
@@ -248,6 +250,7 @@ def test_get_data_dates_its_answer_by_the_older_of_its_two_reads(
     assert result.meta.retrieved_at <= between, "older than the data request"
 
 
+@pytest.mark.usefixtures("qcl_years")
 def test_a_later_data_call_is_dated_by_the_release_date_an_earlier_call_kept(
     replay_fixture: ReplayFixture,
 ) -> None:
@@ -287,6 +290,7 @@ def load_live() -> ModuleType:
     return module
 
 
+@pytest.mark.usefixtures("qcl_years")
 @pytest.mark.anyio
 async def test_the_live_assertion_refuses_an_answer_dated_by_its_data_read_alone(
     replay_fixture: ReplayFixture,
@@ -322,6 +326,7 @@ async def test_the_live_assertion_refuses_an_answer_dated_by_its_data_read_alone
         live.assert_dated_by_its_reads(data.retrieved_at, data.retrieved_at, kept.retrieved_at)
 
 
+@pytest.mark.usefixtures("qcl_years")
 def test_get_data_page(replay_fixture: ReplayFixture) -> None:
     case = "QCL_page_2"
     route = replay_fixture(GET_DATA, case)
@@ -337,158 +342,45 @@ def test_get_data_page(replay_fixture: ReplayFixture) -> None:
     assert result.meta.total is None
 
 
-def test_get_data_refuses_the_rows_element_code_before_sending(
-    replay_fixture: ReplayFixture, respx_mock: respx.MockRouter
-) -> None:
-    """Upstream answers the rows' element code with no rows: refused, naming the filter code."""
-    case = "QCL_element_5510_empty"
-    assert recorded_rows(case) == [], "upstream's recorded answer to element=5510"
-    route = replay_fixture(GET_DATA, case)
-    replay_fixture(DOMAINS, "all")
-    with pytest.raises(UnknownCode) as raised:
-        get_data("QCL", **{**QCL_ARGUMENTS, "element": 5510})
-    assert route.call_count == 0
-    assert not respx_mock.calls, "nothing sent, not even the login"
-    refusal = raised.value
-    table = params.packaged("element_QCL")
-    labels = packaged_labels("element_QCL")
-    assert isinstance(refusal, InvalidRequestError)
-    assert (refusal.param, refusal.value, refusal.list_name) == ("element", "5510", "element_QCL")
-    assert refusal.fetched == table.fetched
-    assert ("2510", labels["2510"]) in refusal.closest, "the filter code of the rows' 5510"
-    message = str(refusal)
-    assert f"in the packaged element_QCL list (fetched {table.fetched:%Y-%m-%d})" in message
-    assert f"{NOTHING_SENT} Did you mean 2510 ({labels['2510']})" in message
-    assert (
-        'list_elements("QCL") lists the codes a filter takes (over MCP, the tool '
-        "faostat_list_elements)"
-    ) in message
-    assert "not the element_code the rows print" in message
+FS_ELEMENTS: dict[str, Any] = {"domain_code": "FS", "area": "2", "element": ["6120", "6121"]}
+"""Two element codes of FS, the second the code that its rows print, which no filter takes."""
+FS_REFUSAL = "InvalidRequestError: '6121' is not a code of FS's element list."
+"""How the refusal of ``FS_ELEMENTS`` begins, its class named."""
 
 
-@pytest.mark.parametrize(
-    ("arguments", "dimension", "code"),
-    [
-        ({"area": "99999", "year": 2020}, "area", "99999"),
-        ({"area": ["231", "99999"], "year": 2020}, "area", "99999"),
-        ({"area": "231", "item": "999999"}, "item", "999999"),
-        ({"area": "231", "element": "1"}, "element", "1"),
-    ],
-)
-def test_get_data_refuses_a_code_the_domain_table_lacks(
-    respx_mock: respx.MockRouter, arguments: dict[str, Any], dimension: str, code: str
-) -> None:
-    name = f"{dimension}_QCL"
-    assert code not in packaged_labels(name)
-    with pytest.raises(UnknownCode) as raised:
-        get_data("QCL", **arguments)
-    assert not respx_mock.calls
-    assert (raised.value.param, raised.value.value) == (dimension, code)
-    assert raised.value.list_name == name
-    assert raised.value.fetched == params.packaged(name).fetched
-    assert f'{tasks.LIST_TASKS[dimension]}("QCL") lists the codes' in str(raised.value)
-    assert f"(over MCP, the tool faostat_{tasks.LIST_TASKS[dimension]})" in str(raised.value)
-    assert NOTHING_SENT in str(raised.value)
+def mount_fs_elements(replay_fixture: ReplayFixture) -> None:
+    """FS's structure and element list, which ``get_data`` reads before the data to check two
+    element codes.
 
-
-@pytest.mark.parametrize(
-    ("arguments", "code"),
-    [({"area": 231, "element": [2510, 5510]}, "5510"), ({"area": ("231", 99999)}, "99999")],
-)
-def test_get_data_checks_a_list_of_codes_in_one_call_naming_the_first_refused(
-    respx_mock: respx.MockRouter, arguments: dict[str, Any], code: str
-) -> None:
-    """Codes given as integers are checked as the text they are sent as, a list in its order."""
-    with pytest.raises(UnknownCode) as raised:
-        get_data("QCL", **arguments)
-    assert raised.value.value == code
-    assert not respx_mock.calls
-
-
-@pytest.mark.parametrize(
-    ("arguments", "dimension", "label"),
-    [({"area": "germany"}, "area", "germany"), ({"area": "231", "item": "wheat"}, "item", "wheat")],
-)
-def test_get_data_names_the_closest_codes_by_label(
-    respx_mock: respx.MockRouter, arguments: dict[str, Any], dimension: str, label: str
-) -> None:
-    """A name given for a code: the refusal names the code whose label it is."""
-    labels = packaged_labels(f"{dimension}_QCL")
-    codes = [code for code, text in labels.items() if text.lower() == label]
-    assert codes, f"the packaged {dimension}_QCL labels {label!r}"
-    with pytest.raises(UnknownCode) as raised:
-        get_data("QCL", **arguments)
-    assert (codes[0], labels[codes[0]]) in raised.value.closest
-    assert not respx_mock.calls
-
-
-def test_get_data_sends_a_domain_without_a_table_unchecked(replay_fixture: ReplayFixture) -> None:
-    """QV has no packaged table: an area code no table holds is sent, as before.
-
-    NOT RECORDED: the recorded QCL answer served at QV's path, for a test that asserts only what
-    was sent (conventions §10, kind 3).
+    NOT RECORDED: FS's structure, recorded with ``full=true``, which the package does not
+    send, serves the path without it, its ids the same (conventions §10, kind 3).
     """
-    domain = "QV"
-    assert domain not in params.DOMAINS
-    assert all("99999" not in packaged_labels(f"area_{packaged}") for packaged in params.DOMAINS)
-    fixture = recorded(GET_DATA, QCL)
-    route = replay_fixture(
-        GET_DATA, QCL, url=fixture.request.url.replace("/data/QCL?", f"/data/{domain}?")
-    )
-    replay_fixture(DOMAINS, "all")
-    get_data(domain, area="99999", element="5510", item="999999")
-    assert route.call_count == 1, "one request, at QV's path"
-    sent = sent_query(route)
-    assert (sent["area"], sent["element"], sent["item"]) == ("99999", "5510", "999999")
-
-
-@pytest.mark.parametrize(
-    ("arguments", "sent"),
-    [
-        ({"area": "840", "area_cs": "M49", "item": "15"}, {"area": "840", "area_cs": "M49"}),
-        ({"area": "231", "item": "01111", "item_cs": "CPC"}, {"item": "01111", "item_cs": "CPC"}),
-    ],
-)
-def test_get_data_sends_another_coding_systems_codes_unchecked(
-    replay_fixture: ReplayFixture, arguments: dict[str, Any], sent: dict[str, str]
-) -> None:
-    # NOT RECORDED: the recorded QCL answer serves another query, and the test asserts what was sent
-    # (conventions §10, kind 3).
-    """The tables list FAO's codes: an area or item code of another system is not checked."""
-    for name, value in sent.items():
-        if not name.endswith("_cs"):
-            assert value not in packaged_labels(f"{name}_QCL")
-    route = replay_fixture(GET_DATA, QCL)
-    replay_fixture(DOMAINS, "all")
-    get_data("QCL", **arguments)
-    assert route.call_count == 1
-    assert {name: sent_query(route)[name] for name in sent} == sent
-
-
-def test_get_data_checks_an_fao_coding_systems_codes(respx_mock: respx.MockRouter) -> None:
-    with pytest.raises(UnknownCode):
-        get_data("QCL", area="99999", area_cs="FAO")
-    assert not respx_mock.calls
+    replay_fixture(DIMENSIONS, "FS_full")
+    replay_fixture("get_code_list", "element_FS")
 
 
 @pytest.mark.anyio
-async def test_get_data_tool_answers_a_refusal_as_text(respx_mock: respx.MockRouter) -> None:
-    text = await mcp_call_text(
-        server, "faostat_get_data", {"domain_code": "QCL", "area": "231", "element": "5510"}
-    )
-    assert text.startswith("error: UnknownCode: '5510' is not an element"), text
-    assert "element_QCL" in text
-    assert not respx_mock.calls
+async def test_get_data_tool_answers_a_refusal_as_text(
+    replay_fixture: ReplayFixture, respx_mock: respx.MockRouter
+) -> None:
+    mount_fs_elements(replay_fixture)
+    text = await mcp_call_text(server, "faostat_get_data", FS_ELEMENTS)
+    assert text.startswith(f"error: {FS_REFUSAL}"), text
+    assert 'list_codes("FS", "element")' in text
+    assert not [call for call in respx_mock.calls if "/data/" in call.request.url.path]
 
 
-def test_get_data_route_answers_a_refusal_with_422(respx_mock: respx.MockRouter) -> None:
+def test_get_data_route_answers_a_refusal_with_422(
+    replay_fixture: ReplayFixture, respx_mock: respx.MockRouter
+) -> None:
+    mount_fs_elements(replay_fixture)
     app = FastAPI()
     app.include_router(router)
     with TestClient(app) as http:
-        answered = http.post("/faostat/get_data", json={"domain_code": "QCL", "element": "5510"})
+        answered = http.post("/faostat/get_data", json=FS_ELEMENTS)
     assert answered.status_code == 422
-    assert "element_QCL" in answered.json()["detail"]
-    assert not respx_mock.calls
+    assert FS_REFUSAL.partition(": ")[2] in answered.json()["detail"]
+    assert not [call for call in respx_mock.calls if "/data/" in call.request.url.path]
 
 
 def test_get_data_pp_keeps_its_months_columns(replay_fixture: ReplayFixture) -> None:
@@ -510,32 +402,14 @@ def test_the_recorded_rows_print_no_column_beyond_the_named_ones(case: str) -> N
     assert {row.columns == {} for row in recorded_rows(case)} == {True}
 
 
-def test_get_data_with_a_coding_system(replay_fixture: ReplayFixture) -> None:
-    """``area_cs=M49``: the recorded answer names the code column ``Area Code (M49)``.
-
-    United States of America's M49 code, 840, matched no rows, as ``docs/upstream/OBSERVED.md``
-    notes; the answer's ``metadata.dsd`` still names its columns, which the next test applies
-    to a row.
-    """
-    case = "QCL_840_M49_15_2510_2020"
-    route = replay_fixture(GET_DATA, case)
-    replay_fixture(DOMAINS, "all")
-    result = get_data("QCL", area="840", area_cs="M49", item="15", element="2510", year=2020)
-    assert sent_query(route) == recorded_query(recorded(GET_DATA, case))
-    assert sent_query(route)["area_cs"] == "M49"
-    assert result.data == recorded_rows(case) == []
-    assert result.meta.request["area_cs"] == "M49"
-    headers = [column.key for column in recorded_dsd(case)]
-    assert "Area Code (M49)" in headers
-    assert "Area Code" not in headers
-
-
 def test_get_data_with_fao_coding_systems_keeps_the_coded_columns(
     replay_fixture: ReplayFixture,
 ) -> None:
-    """``area_cs=FAO`` and ``item_cs=FAO``: the recorded rows print both code columns renamed."""
+    """``area_cs=FAO`` and ``item_cs=FAO``: the recorded rows print both code columns renamed,
+    the two systems checked against QCL's structure first."""
     case = "QCL_231_FAO_15_FAO_2510_2020"
     route = replay_fixture(GET_DATA, case)
+    replay_fixture(DIMENSIONS, "QCL")
     replay_fixture(DOMAINS, "all")
     result = get_data(
         "QCL", area="231", area_cs="FAO", item="15", item_cs="FAO", element="2510", year=2020
@@ -647,17 +521,19 @@ def test_get_data_vintage_is_none_for_a_domain_the_list_lacks(
     """The QCL rows served at an unlisted domain's path: the release date look-up finds none.
 
     NOT RECORDED: the recorded QCL answer served at QCX's path, as FAOSTAT answers the data
-    of any domain alike, while the list of domains lacks QCX (conventions §10, kind 3).
+    of any domain alike, while the list of domains lacks QCX, and to one year, which reads no
+    list first (conventions §10, kind 3).
     """
     domain = "QCX"
     assert domain not in {row.domain_code for row in recorded_domains()}
     fixture = recorded(GET_DATA, QCL)
     replay_fixture(GET_DATA, QCL, url=fixture.request.url.replace("/data/QCL?", f"/data/{domain}?"))
     replay_fixture(DOMAINS, "all")
-    result = get_data(domain, **QCL_ARGUMENTS)
+    result = get_data(domain, **{**QCL_ARGUMENTS, "year": 2020})
     assert result.meta.vintage is None
 
 
+@pytest.mark.usefixtures("qcl_years")
 @pytest.mark.anyio
 async def test_get_data_tool_end_to_end(replay_fixture: ReplayFixture) -> None:
     # NOT RECORDED: the recorded answer serves two years where it recorded seven, and the test
@@ -688,6 +564,7 @@ async def test_get_data_tool_end_to_end(replay_fixture: ReplayFixture) -> None:
     assert payload["meta"]["published_at"] is None
 
 
+@pytest.mark.usefixtures("qcl_years")
 @pytest.mark.anyio
 async def test_get_data_tool_cap_note_names_paging(replay_fixture: ReplayFixture) -> None:
     """``MCP_CAPS``'s note, through a server built as ``mcp.py`` builds it, rows cut to 2."""
@@ -706,6 +583,7 @@ async def test_get_data_tool_cap_note_names_paging(replay_fixture: ReplayFixture
     assert "offset" not in payload["note"], "FAOSTAT's own paging, no offset of the adapter's"
 
 
+@pytest.mark.usefixtures("qcl_years")
 def test_get_data_route_takes_a_json_body(replay_fixture: ReplayFixture) -> None:
     """The filters take lists, so the route is a POST (sdk-core ADR-0007)."""
     route = replay_fixture(GET_DATA, QCL)
@@ -823,17 +701,24 @@ def test_get_series_one_year(replay_fixture: ReplayFixture) -> None:
     assert (result.meta.request["since"], result.meta.request["until"]) == (2020, 2020)
 
 
-def test_get_series_checks_codes_as_get_data_does(respx_mock: respx.MockRouter) -> None:
-    """The rows' element code is refused before sending, by ``get_data``'s own check."""
-    with pytest.raises(UnknownCode) as raised:
+def test_get_series_checks_codes_as_get_data_does(replay_fixture: ReplayFixture) -> None:
+    """The rows' element code answers no rows, and ``get_data``'s own check refuses it then.
+
+    NOT RECORDED: the recorded answer to ``element=5510`` over seven years serves the series
+    from 2015 to 2021 (conventions §10, kind 3).
+    """
+    replay_fixture(DIMENSIONS, "QCL")
+    replay_fixture(GET_DATA, "QCL_element_5510_empty")
+    for name in ("area_QCL", "item_QCL", "element_QCL", "year_QCL"):
+        replay_fixture("get_code_list", name)
+    with pytest.raises(InvalidRequestError) as raised:
         get_series("QCL", area="231", item="15", element="5510", since=2015, until=2021)
-    assert (raised.value.param, raised.value.value, raised.value.list_name) == (
-        "element",
-        "5510",
-        "element_QCL",
+    message = str(raised.value)
+    assert message.startswith("'5510' is not a code of QCL's element list. Did you mean 2510 ("), (
+        message
     )
-    assert ("2510", packaged_labels("element_QCL")["2510"]) in raised.value.closest
-    assert not respx_mock.calls
+    assert not isinstance(raised.value, UnknownCode)
+    assert "FAOSTAT answered GET /api/v1/en/data/QCL with no rows" in message
 
 
 @pytest.mark.anyio
@@ -1002,10 +887,10 @@ def test_list_task_refuses_a_domain_without_a_table(
         task("QV")
     message = str(raised.value)
     assert not isinstance(raised.value, UnknownCode)
-    assert f"QCL, TCL, FBS, PP, RL, not 'QV'. {NOTHING_SENT} get_data sends" in message
+    assert f"QCL, TCL, FBS, PP, RL, not 'QV'. {NOTHING_SENT} list_codes(" in message
     assert message.endswith(
-        "get_data sends the codes of another domain unchecked (over MCP, the tool "
-        "faostat_get_data)."
+        f'list_codes("QV", "{dimension}") lists the codes of any dataset (over MCP, the tool '
+        "faostat_list_codes)."
     )
     assert "print" not in message, "the rows print another element code than a filter takes"
     assert not respx_mock.calls
@@ -1432,6 +1317,7 @@ def test_a_row_names_its_area_code_by_the_area_beside_it() -> None:
     assert named_by(BulkRecord, "area_code_m49") == "area"
 
 
+@pytest.mark.usefixtures("qcl_years")
 def test_get_data_names_no_code_in_meta_names(replay_fixture: ReplayFixture) -> None:
     replay_fixture(GET_DATA, QCL)
     replay_fixture(DOMAINS, "all")
@@ -1480,6 +1366,7 @@ def test_a_comma_text_is_refused_for_every_domain_naming_the_list(
     assert not respx_mock.calls, "nothing sent, not even the login"
 
 
+@pytest.mark.usefixtures("qcl_years")
 def test_get_data_vintage_is_the_date_update_as_faostat_sends_it(
     replay_fixture: ReplayFixture, respx_mock: respx.MockRouter
 ) -> None:

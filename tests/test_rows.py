@@ -13,10 +13,14 @@ prints is among theirs.
 Each row must read as printed: a header that ``DataRecord`` names under its field, every
 other header under its own name in ``columns``, and each named field whose column the row
 lacks ``None``, nothing renamed or dropped (sdk-core ADR-0028). ``get_data`` sends the
-recorded query where its arguments say it all, a filter by another dimension (``survey``,
-``recipientarea``, ``reporterarea``) in ``filters`` and ``null_values=true`` among them. The
-answer to ``List1Codes``, which it does not send, is replayed through the package's client
-with its recorded query and parsed as ``get_data``'s wrapper parses it.
+recorded query where its arguments say it all with one code per filter, a filter by another
+dimension (``survey``, ``recipientarea``, ``reporterarea``) in ``filters``, ``null_values=true``
+and a coding system, which it checks against QCL's recorded structure first, among them. An
+answer that ``get_data`` does not ask for this way is replayed through the package's client
+with its recorded query and parsed as ``get_data``'s wrapper parses it: to ``List1Codes``,
+which it does not send; to several years, which it checks against the dataset's year list
+first, a list recorded for QCL alone; and to FS's ``year``, a dimension that FS lacks, which
+it refuses.
 
 The release date: where ``get_groupsanddomains`` fails, ``get_data`` and ``get_series`` keep
 the rows that came, with ``meta.vintage`` ``None`` and a note
@@ -144,11 +148,14 @@ def date_update(domain: str) -> str | None:
 
 
 def arguments(case: str) -> dict[str, Any] | None:
-    """``get_data``'s arguments that send the recorded query of ``case``; ``None`` where none do.
+    """``get_data``'s arguments that send the recorded query of ``case`` and nothing before it;
+    ``None`` where none do.
 
     The query must hold the output options ``get_data`` sends and, beside them, its filters,
     ``null_values``, its paging and the ids of other dimensions, which go in ``filters``:
-    ``List1Codes`` is no argument of it.
+    ``List1Codes`` is no argument of it. Each filter holds one code, since ``get_data`` reads
+    the list of a filter of several before the data, and FS's ``year``, which FS lacks, is
+    refused.
     """
     query = recorded_query(recorded(GET_DATA, case))
     options = {name: str(value).lower() for name, value in tasks.OUTPUT_OPTIONS.items()}
@@ -161,7 +168,11 @@ def arguments(case: str) -> dict[str, Any] | None:
         "null_values": given.pop("null_values") == "true",
         **{name: int(given.pop(name)) for name in PAGING & set(given)},
     }
-    listed = {name: value.split(",") if "," in value else value for name, value in given.items()}
+    if any("," in value for value in given.values()):
+        return None
+    if domain_of(case) == "FS" and "year" in given:
+        return None
+    listed = dict(given)
     filters = {name: value for name, value in listed.items() if name not in TAKEN}
     taken |= {name: value for name, value in listed.items() if name in TAKEN}
     return taken | ({"filters": filters} if filters else {})
@@ -205,6 +216,22 @@ def test_every_set_of_columns_a_committed_answer_prints_is_replayed() -> None:
             assert tuple(row) in replayed, path.stem
 
 
+async def read_through_the_client(replay_fixture: ReplayFixture, case: str) -> list[DataRecord]:
+    """The rows of ``case``, its recorded query sent by the client that ``get_data``'s wrapper
+    calls and the answer parsed as the wrapper parses it."""
+    route = replay_fixture(GET_DATA, case)
+    fixture = recorded(GET_DATA, case)
+    path = httpx.URL(fixture.request.url).path.removeprefix(httpx.URL(BASE_URL).path)
+    answer = await client.get_answer(
+        path,
+        params=recorded_query(fixture),
+        parse=DataResponse,
+        endpoint=api.get_data.ENDPOINT,
+    )
+    assert sent_query(route) == recorded_query(fixture)
+    return answer.payload.data
+
+
 @pytest.mark.parametrize("case", ASKED)
 def test_get_data_reads_the_rows_of_each_shape_as_printed(
     replay_fixture: ReplayFixture, case: str
@@ -214,6 +241,9 @@ def test_get_data_reads_the_rows_of_each_shape_as_printed(
     domain = domain_of(case)
     given = arguments(case)
     assert given is not None
+    if {"area_cs", "item_cs"} & set(given):
+        assert domain == "QCL"
+        replay_fixture("get_dimensions", "QCL")
     result = get_data(domain, **given)
     assert sent_query(route) == recorded_query(recorded(GET_DATA, case))
     assert_read_as_printed(case, result.data)
@@ -228,49 +258,35 @@ async def test_the_rows_of_each_shape_get_data_does_not_ask_for_read_as_printed(
 ) -> None:
     """The recorded query sent by the client that ``get_data``'s wrapper calls, and the answer
     parsed as the wrapper parses it."""
-    route = replay_fixture(GET_DATA, case)
-    fixture = recorded(GET_DATA, case)
-    path = httpx.URL(fixture.request.url).path.removeprefix(httpx.URL(BASE_URL).path)
-    answer = await client.get_answer(
-        path,
-        params=recorded_query(fixture),
-        parse=DataResponse,
-        endpoint=api.get_data.ENDPOINT,
-    )
-    assert sent_query(route) == recorded_query(fixture)
-    assert_read_as_printed(case, answer.payload.data)
+    assert_read_as_printed(case, await read_through_the_client(replay_fixture, case))
 
 
-def test_a_row_without_a_value_has_none_for_it_and_its_number(
+@pytest.mark.anyio
+async def test_a_row_without_a_value_has_none_for_it_and_its_number(
     replay_fixture: ReplayFixture,
 ) -> None:
-    """RY's rows print no ``Value``, their value missing, flag ``O``."""
+    """RY's rows print no ``Value``, their value missing, flag ``O``: its six years, read
+    through the client, since ``get_data`` would read RY's year list first."""
     case = "RY_page_size_2"
-    replay_fixture(GET_DATA, case)
-    replay_fixture(DOMAINS, "all")
-    given = arguments(case)
-    assert given is not None
-    result = get_data("RY", **given)
-    assert result.data
+    rows = await read_through_the_client(replay_fixture, case)
+    assert rows
     assert all("Value" not in row for row in printed_rows(case))
-    assert {(row.value, row.value_number) for row in result.data} == {(None, None)}
-    assert {row.flag for row in result.data} == {"O"}
+    assert {(row.value, row.value_number) for row in rows} == {(None, None)}
+    assert {row.flag for row in rows} == {"O"}
 
 
-def test_a_dataset_without_an_area_keeps_its_countries_in_columns(
+@pytest.mark.anyio
+async def test_a_dataset_without_an_area_keeps_its_countries_in_columns(
     replay_fixture: ReplayFixture,
 ) -> None:
     """FA prints the recipient country where other datasets print an area: no field takes it,
-    and it stays under FAOSTAT's headers in ``columns``."""
+    and it stays under FAOSTAT's headers in ``columns``. Its six years are read through the
+    client, since ``get_data`` would read FA's year list first."""
     case = "FA_page_size_2"
-    replay_fixture(GET_DATA, case)
-    replay_fixture(DOMAINS, "all")
-    given = arguments(case)
-    assert given is not None
-    result = get_data("FA", **given)
-    assert result.data
+    rows = await read_through_the_client(replay_fixture, case)
+    assert rows
     countries = ("Recipient Country Code", "Recipient Country")
-    for row, sent in zip(result.data, printed_rows(case), strict=True):
+    for row, sent in zip(rows, printed_rows(case), strict=True):
         assert (row.area_code, row.area) == (None, None)
         assert row.columns == {header: sent[header] for header in countries}
         assert row.item_code == sent["Item Code"]
@@ -293,6 +309,8 @@ def test_get_data_keeps_its_rows_when_the_release_date_is_not_read(
     replay_fixture: ReplayFixture, respx_mock: respx.MockRouter
 ) -> None:
     route = replay_fixture(GET_DATA, QCL)
+    replay_fixture("get_dimensions", "QCL")
+    replay_fixture("get_code_list", "year_QCL")
     domains = domains_refused(respx_mock)
     before = datetime.now(UTC)
     result = get_data("QCL", area="231", element="2510", item="15", year=list(range(2015, 2022)))

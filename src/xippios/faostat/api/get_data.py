@@ -33,10 +33,15 @@ from xippios.core import Answer
 from xippios.faostat._client import client
 from xippios.faostat.models import DataResponse
 
-__all__ = ["ENDPOINT", "get_data"]
+__all__ = ["ENDPOINT", "data_path", "get_data"]
 
 ENDPOINT = "get_data"
 """The operation's ``operationId``."""
+
+
+def data_path(lang: str, domain_code: str) -> str:
+    """``get_data``'s path under ``BASE_URL``, e.g. ``"/en/data/QCL"``."""
+    return f"/{quote(lang, safe='')}/data/{quote(domain_code, safe='')}"
 
 
 def _flag(value: bool | None) -> str | None:
@@ -124,5 +129,6 @@ async def get_data(
         "output_type": output_type,
     }
     params = {name: value for name, value in sent.items() if value is not None}
-    path = f"/{quote(lang, safe='')}/data/{quote(domain_code, safe='')}"
-    return await client.get_answer(path, params=params, parse=DataResponse, endpoint=ENDPOINT)
+    return await client.get_answer(
+        data_path(lang, domain_code), params=params, parse=DataResponse, endpoint=ENDPOINT
+    )

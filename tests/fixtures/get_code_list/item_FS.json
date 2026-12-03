@@ -1,0 +1,45 @@
+{
+  "recorded_at": "2026-12-03T09:40:43.026648Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/en/codes/item/FS"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 36,\"datasource\": \"PRODUCTION\",\"output_type\": \"OBJECTS\"},\"data\": [{\"code\":\"21054\\u003e\",\"label\":\"Featured Indicators \\u003e (List)\",\"aggregate_type\":\"\\u003e\"},{\"code\":\"21004\",\"label\":\"-- Prevalence of undernourishment (percent)\",\"aggregate_type\":\"0\"},{\"code\":\"21001\",\"label\":\"-- Number of people undernourished (million)\",\"aggregate_type\":\"0\"},{\"code\":\"21040\",\"label\":\"-- Prevalence of severe food insecurity in the total population (percent)\",\"aggregate_type\":\"0\"},{\"code\":\"21009\",\"label\":\"-- Prevalence of moderate or severe food insecurity in the total population (percent)\",\"aggregate_type\":\"0\"},{\"code\":\"21007\",\"label\":\"-- Number of severely food insecure people (million)\",\"aggregate_type\":\"0\"},{\"code\":\"21008\",\"label\":\"-- Number of moderately or severely food insecure people (million)\",\"aggregate_type\":\"0\"},{\"code\":\"21026\",\"label\":\"-- Percentage of children under 5 years affected by wasting (percent)\",\"aggregate_type\":\"0\"},{\"code\":\"210260\",\"label\":\"-- Number of children under 5 years affected by wasting (million)\",\"aggregate_type\":\"0\"},{\"code\":\"21025\",\"label\":\"-- Percentage of children under 5 years of age who are stunted (modelled estimates) (percent)\",\"aggregate_type\":\"0\"},{\"code\":\"210250\",\"label\":\"-- Number of children under 5 years of age who are stunted (modeled estimates) (million)\",\"aggregate_type\":\"0\"},{\"code\":\"21041\",\"label\":\"-- Percentage of children under 5 years of age who are overweight (modelled estimates) (percent)\",\"aggregate_type\":\"0\"},{\"code\":\"210410\",\"label\":\"-- Number of children under 5 years of age who are overweight (modeled estimates) (million)\",\"aggregate_type\":\"0\"},{\"code\":\"21042\",\"label\":\"-- Prevalence of obesity in the adult population (18 years and older) (percent)\",\"aggregate_type\":\"0\"},{\"code\":\"210420\",\"label\":\"-- Number of obese adults (18 years and older) (million)\",\"aggregate_type\":\"0\"},{\"code\":\"21043\",\"label\":\"-- Prevalence of anemia among women of reproductive age (15-49 years) (percent)\",\"aggregate_type\":\"0\"},{\"code\":\"210430\",\"label\":\"-- Number of women of reproductive age (15-49 years) affected by anemia (million)\",\"aggregate_type\":\"0\"},{\"code\":\"21044\",\"label\":\"-- Prevalence of exclusive breastfeeding among infants 0-5 months of age (percent)\",\"aggregate_type\":\"0\"},{\"code\":\"21049\",\"label\":\"-- Prevalence of low birthweight (percent)\",\"aggregate_type\":\"0\"},{\"code\":\"210490\",\"label\":\"-- Number of newborns with low birthweight (million)\",\"aggregate_type\":\"0\"},{\"code\":\"21050\\u003e\",\"label\":\"Availability \\u003e (List)\",\"aggregate_type\":\"\\u003e\"},{\"code\":\"21010\",\"label\":\"-- Average dietary energy supply adequacy (percent) (3-year average)\",\"aggregate_type\":\"0\"},{\"code\":\"220001\",\"label\":\"-- Dietary energy supply used in the estimation of the prevalence of undernourishment (kcal/cap/day)\",\"aggregate_type\":\"0\"},{\"code\":\"22000\",\"label\":\"-- Dietary energy supply used in the estimation of the prevalence of undernourishment (kcal/cap/day) (3-year average)\",\"aggregate_type\":\"0\"},{\"code\":\"21012\",\"label\":\"-- Share of dietary energy supply derived from cereals, roots and tubers (percent) (3-year average)\",\"aggregate_type\":\"0\"},{\"code\":\"21013\",\"label\":\"-- Average protein supply (g/cap/day) (3-year average)\",\"aggregate_type\":\"0\"},{\"code\":\"21014\",\"label\":\"-- Average supply of protein of animal origin (g/cap/day) (3-year average)\",\"aggregate_type\":\"0\"},{\"code\":\"21051\\u003e\",\"label\":\"Access \\u003e (List)\",\"aggregate_type\":\"\\u003e\"},{\"code\":\"21016\",\"label\":\"-- Rail lines density (total route in km per 100 square km of land area)\",\"aggregate_type\":\"0\"},{\"code\":\"22013\",\"label\":\"-- Gross domestic product per capita, PPP, (constant 2021 international $)\",\"aggregate_type\":\"0\"},{\"code\":\"21004\",\"label\":\"-- Prevalence of undernourishment (percent)\",\"aggregate_type\":\"0\"},{\"code\":\"21001\",\"label\":\"-- Number of people undernourished (million)\",\"aggregate_type\":\"0\"},{\"code\":\"21040\",\"label\":\"-- Prevalence of severe food insecurity in the total population (percent)\",\"aggregate_type\":\"0\"},{\"code\":\"21009\",\"label\":\"-- Prevalence of moderate or severe food insecurity in the total population (percent)\",\"aggregate_type\":\"0\"},{\"code\":\"21007\",\"label\":\"-- Number of severely food insecure people (million)\",\"aggregate_type\":\"0\"},{\"code\":\"21008\",\"label\":\"-- Number of moderately or severely food insecure people (million)\",\"aggregate_type\":\"0\"},{\"code\":\"21053\\u003e\",\"label\":\"Stability \\u003e (List)\",\"aggregate_type\":\"\\u003e\"},{\"code\":\"21035\",\"label\":\"-- Cereal import dependency ratio (percent) (3-year average)\",\"aggregate_type\":\"0\"},{\"code\":\"21034\",\"label\":\"-- Percent of arable land equipped for irrigation (percent) (3-year average)\",\"aggregate_type\":\"0\"},{\"code\":\"21033\",\"label\":\"-- Value of food imports in total merchandise exports (percent) (3-year average)\",\"aggregate_type\":\"0\"},{\"code\":\"21031\",\"label\":\"-- Per capita food supply variability (kcal/cap/day)\",\"aggregate_type\":\"0\"},{\"code\":\"21052\\u003e\",\"label\":\"Utilization \\u003e (List)\",\"aggregate_type\":\"\\u003e\"},{\"code\":\"21045\",\"label\":\"-- Percentage of population using safely managed drinking water services (percent)\",\"aggregate_type\":\"0\"},{\"code\":\"21047\",\"label\":\"-- Percentage of population using at least basic drinking water services (percent)\",\"aggregate_type\":\"0\"},{\"code\":\"21046\",\"label\":\"-- Percentage of population using safely managed sanitation services (percent)\",\"aggregate_type\":\"0\"},{\"code\":\"21048\",\"label\":\"-- Percentage of population using at least basic sanitation services (percent)\",\"aggregate_type\":\"0\"},{\"code\":\"21026\",\"label\":\"-- Percentage of children under 5 years affected by wasting (percent)\",\"aggregate_type\":\"0\"},{\"code\":\"21025\",\"label\":\"-- Percentage of children under 5 years of age who are stunted (modelled estimates) (percent)\",\"aggregate_type\":\"0\"},{\"code\":\"21041\",\"label\":\"-- Percentage of children under 5 years of age who are overweight (modelled estimates) (percent)\",\"aggregate_type\":\"0\"},{\"code\":\"21042\",\"label\":\"-- Prevalence of obesity in the adult population (18 years and older) (percent)\",\"aggregate_type\":\"0\"},{\"code\":\"21043\",\"label\":\"-- Prevalence of anemia among women of reproductive age (15-49 years) (percent)\",\"aggregate_type\":\"0\"},{\"code\":\"21044\",\"label\":\"-- Prevalence of exclusive breastfeeding among infants 0-5 months of age (percent)\",\"aggregate_type\":\"0\"},{\"code\":\"21049\",\"label\":\"-- Prevalence of low birthweight (percent)\",\"aggregate_type\":\"0\"},{\"code\":\"21055\\u003e\",\"label\":\"Other \\u003e (List)\",\"aggregate_type\":\"\\u003e\"},{\"code\":\"21056\",\"label\":\"-- Minimum dietary energy requirement (kcal/cap/day)\",\"aggregate_type\":\"0\"},{\"code\":\"21057\",\"label\":\"-- Average dietary energy requirement (kcal/cap/day)\",\"aggregate_type\":\"0\"},{\"code\":\"21058\",\"label\":\"-- Coefficient of variation of habitual caloric consumption distribution (real number)\",\"aggregate_type\":\"0\"},{\"code\":\"21059\",\"label\":\"-- Incidence of caloric losses at retail distribution level (percent)\",\"aggregate_type\":\"0\"},{\"code\":\"21061\",\"label\":\"-- Average fat supply (g/cap/day) (3-year average)\",\"aggregate_type\":\"0\"}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Thu, 03 Dec 2026 09:40:42 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Miss from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 94c51a8bc199735f3232bfc29391d104.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 200
+  }
+}

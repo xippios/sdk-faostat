@@ -116,6 +116,15 @@ def fresh_login() -> Iterator[None]:
     auth.reset()
 
 
+@pytest.fixture
+def qcl_years(replay_fixture: ReplayFixture) -> None:
+    """QCL's structure and year list, which ``get_data`` reads before the data to check the
+    seven years of ``QCL_ARGUMENTS``, each with the bearer of the one login."""
+    replay_fixture("get_dimensions", "QCL")
+    replay_fixture("get_code_list", "year_QCL")
+
+
+@pytest.mark.usefixtures("qcl_years")
 def test_one_login_serves_every_request(
     replay_fixture: ReplayFixture, placeholder_api_key: str | None
 ) -> None:
@@ -138,6 +147,7 @@ def test_one_login_serves_every_request(
     assert bearers(login) == [None], "the login sends no bearer"
 
 
+@pytest.mark.usefixtures("qcl_years")
 def test_the_token_is_kept_masked_and_alone(replay_fixture: ReplayFixture) -> None:
     replay_fixture("auth_login", "login")
     replay_fixture("get_data", QCL)
@@ -148,6 +158,7 @@ def test_the_token_is_kept_masked_and_alone(replay_fixture: ReplayFixture) -> No
     assert "REDACTED" not in repr(vars(auth)), "no token kept as plain text"
 
 
+@pytest.mark.usefixtures("qcl_years")
 @pytest.mark.parametrize("case", ["unauthorized_401", "forbidden_403"])
 def test_a_refused_request_logs_in_once_more_and_is_sent_again(
     replay_fixture: ReplayFixture, respx_mock: respx.MockRouter, case: str
@@ -167,6 +178,7 @@ def test_a_refused_request_logs_in_once_more_and_is_sent_again(
     assert domains.call_count == 1
 
 
+@pytest.mark.usefixtures("qcl_years")
 @pytest.mark.parametrize(("case", "status"), [("unauthorized_401", 401), ("forbidden_403", 403)])
 def test_a_second_refusal_is_core_auth_error(
     replay_fixture: ReplayFixture, respx_mock: respx.MockRouter, case: str, status: int
@@ -223,8 +235,9 @@ async def test_two_requests_that_start_together_log_in_once(
 ) -> None:
     """The login answers after a pause, so the second request starts while it is pending.
 
-    NOT RECORDED: the recorded login, served in memory after the pause (conventions §10,
-    kind 3).
+    One year each, so that each call's first request is its data, which no look-up precedes.
+    NOT RECORDED: the recorded login, served in memory after the pause, and the recorded
+    answer to seven years, served to one (conventions §10, kind 3).
     """
     recorded_login = answer(recorded("auth_login", "login"))
 
@@ -239,8 +252,9 @@ async def test_two_requests_that_start_together_log_in_once(
     login = respx_mock.post(LOGIN_URL).mock(side_effect=slow_login)
     data = replay_fixture("get_data", QCL)
     replay_fixture("get_groupsanddomains", "all")
+    one_year = {**QCL_ARGUMENTS, "year": 2020}
     await asyncio.gather(
-        tasks.get_data_async("QCL", **QCL_ARGUMENTS), tasks.get_data_async("QCL", **QCL_ARGUMENTS)
+        tasks.get_data_async("QCL", **one_year), tasks.get_data_async("QCL", **one_year)
     )
     assert login.call_count == 1, "one login for both"
     assert data.call_count == 2

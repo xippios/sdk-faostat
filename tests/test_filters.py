@@ -109,9 +109,16 @@ def test_get_data_filters_pp_by_its_month(replay_fixture: ReplayFixture) -> None
 def test_get_data_sends_several_codes_of_a_filter_as_a_comma_list(
     replay_fixture: ReplayFixture,
 ) -> None:
-    """NOT RECORDED: the recorded answer to January alone serves a query for two months, and
-    the test asserts what was sent (conventions §10, kind 3)."""
+    """Two months are checked against PP's month list before the data is asked for.
+
+    NOT RECORDED: the recorded answer to January alone serves a query for two months, and
+    the test asserts what was sent; PP's structure, recorded with ``full=true``, which the
+    package does not send, serves the path without it, its ids the same (conventions §10,
+    kind 3).
+    """
     route = replay_fixture(GET_DATA, MONTH)
+    replay_fixture(DIMENSIONS, "PP_full")
+    replay_fixture(CODES, "month_PP")
     replay_fixture(DOMAINS, "all")
     result = get_data("PP", area="231", item="15", year=2020, filters={"month": [7001, "7021"]})
     assert sent_query(route)["month"] == "7001,7021"
