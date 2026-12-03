@@ -261,6 +261,40 @@ def test_list_codes_refuses_an_unknown_lang_before_sending(respx_mock: respx.Moc
     assert not respx_mock.calls
 
 
+NO_SEGMENT = ["", ".", ".."]
+"""Texts that name no path segment: an empty one leaves ``//``, and a URL resolves the dot
+segments away, so the request would ask for another path than the operation's."""
+
+
+@pytest.mark.parametrize("value", NO_SEGMENT)
+def test_list_codes_refuses_a_dimension_that_names_no_segment(
+    respx_mock: respx.MockRouter, value: str
+) -> None:
+    with pytest.raises(InvalidRequestError) as raised:
+        list_codes("QCL", value)
+    assert str(raised.value) == (
+        f"dimension_id={value!r} names no dimension: give the id of one, as list_dimensions "
+        f"lists them, e.g. 'area' or 'countries'. {NOTHING_SENT}"
+    )
+    assert not respx_mock.calls
+
+
+@pytest.mark.parametrize("value", NO_SEGMENT)
+def test_list_codes_and_list_dimensions_refuse_a_dataset_that_names_no_segment(
+    respx_mock: respx.MockRouter, value: str
+) -> None:
+    refusal = (
+        f"domain_code={value!r} names no dataset: give the code of one, as list_domains lists "
+        f"them, e.g. 'QCL' or 'FS'. {NOTHING_SENT}"
+    )
+    with pytest.raises(InvalidRequestError) as codes:
+        list_codes(value, "area")
+    with pytest.raises(InvalidRequestError) as dimensions:
+        list_dimensions(value)
+    assert str(codes.value) == str(dimensions.value) == refusal
+    assert not respx_mock.calls
+
+
 def test_list_codes_refuses_an_unknown_dataset_by_the_list_of_domains(
     replay_fixture: ReplayFixture,
 ) -> None:
