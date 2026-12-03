@@ -447,7 +447,9 @@ which RL's lists were not read, and 2026-12-03 TCLI's, its table and lists read 
 `tests/fixtures/files/bulk-csv/MDDW.zip`, whole,
 `tests/fixtures/files/bulk-csv/RL_first_rows.zip`, RL's table cut to its first rows, and
 `tests/fixtures/files/bulk-csv/TCLI_first_rows.zip`, TCLI's table cut likewise with its four
-lists whole, each with its URL, bytes and sha256 in `tests/fixtures/files/README.md`.
+lists whole, each with its URL, bytes and sha256 in `tests/fixtures/files/README.md`, and the
+copies of MDDW's and TCLI's under `tests/fixtures/files/bulk-codes/`, the samples of the
+lists.
 
 ### The tables' columns are the dataset's own
 

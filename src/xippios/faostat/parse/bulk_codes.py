@@ -3,14 +3,15 @@
 The file kind ``bulk-codes``: the small code lists that stand beside the normalized table in
 the ZIP ``download_dataset`` writes (``<Name>_E_AreaCodes.csv``, ``_Elements.csv``,
 ``_Flags.csv``, ``_ItemCodes.csv``; MDDW's ``_Indicators.csv`` and ``_Surveys.csv``), as
-``docs/upstream/OBSERVED.md`` notes (``tests/fixtures/files/bulk-csv/``, whose ZIPs hold
-both file kinds). The table is the file kind ``bulk-csv``, which ``parse/bulk_csv.py``
-reads; the lists are the archive's other members that end in ``.csv``, each read in the
-archive's order and as the table is, its rows lazily and its header first, through that
-module's readers of the archive and its members, so that an archive that is no bulk file is
-refused in the table's parser's words. Those of MDDW and TCLI are UTF-8 without a byte order
-mark, comma-separated, lines ending in CRLF, a header row and one row per code, no cell
-quoted. MDDW's ``_Flags.csv`` and the first rows of TCLI's ``_AreaCodes.csv``::
+``docs/upstream/OBSERVED.md`` notes (the samples under ``tests/fixtures/files/bulk-codes/``,
+copies of two ZIPs under ``bulk-csv/``, since one ZIP holds both file kinds). The table is
+the file kind ``bulk-csv``, which ``parse/bulk_csv.py`` reads; the lists are the archive's
+other members that end in ``.csv``, each read in the archive's order and as the table is,
+its rows lazily and its header first, through that module's readers of the archive and its
+members, so that an archive that is no bulk file is refused in the table's parser's words.
+Those of MDDW and TCLI are UTF-8 without a byte order mark, comma-separated, lines ending in
+CRLF, a header row and one row per code, no cell quoted. MDDW's ``_Flags.csv`` and the
+first rows of TCLI's ``_AreaCodes.csv``::
 
      Flag, Description
     A,Official figure
@@ -47,7 +48,7 @@ from xippios.faostat.parse.bulk_csv import _member, _reading, _rows
 __all__ = ["FILE_KIND", "LIST_SUFFIX", "parse_bulk_codes"]
 
 FILE_KIND = "bulk-codes"
-"""The file kind, named in a parse error."""
+"""The file kind, named in a parse error and in the samples' directory."""
 
 LIST_SUFFIX = ".csv"
 """How the name of each code list beside the table ends, e.g. ``..._E_Flags.csv``."""

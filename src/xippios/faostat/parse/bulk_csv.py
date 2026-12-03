@@ -1,12 +1,13 @@
 """A bulk dataset's normalized table, read row by row from its ZIP by ``parse_bulk_csv``.
 
-The file kind ``bulk-csv``: the ZIP ``download_dataset`` writes, one per dataset of the
-catalogue ``datasets_E.json``, whose ``FileLocation`` names it
-(``<Name>_E_All_Data_(Normalized).zip``). It holds the dataset's normalized table, the
-member ``<Name>_E_All_Data_(Normalized).csv``, beside small code lists
-(``<Name>_E_AreaCodes.csv``, ``_Elements.csv``, ``_Flags.csv``, ``_ItemCodes.csv``; MDDW's
-``_Indicators.csv`` and ``_Surveys.csv``), as ``docs/upstream/OBSERVED.md`` notes
-(``tests/fixtures/files/bulk-csv/``). The table is UTF-8 without a byte order mark,
+The file kind ``bulk-csv``: a dataset's normalized table, the member
+``<Name>_E_All_Data_(Normalized).csv`` of the ZIP ``download_dataset`` writes, one per dataset
+of the catalogue ``datasets_E.json``, whose ``FileLocation`` names it
+(``<Name>_E_All_Data_(Normalized).zip``). The ZIP holds two file kinds, the table and,
+beside it, small code lists (``<Name>_E_AreaCodes.csv``, ``_Elements.csv``, ``_Flags.csv``,
+``_ItemCodes.csv``; MDDW's ``_Indicators.csv`` and ``_Surveys.csv``), the file kind
+``bulk-codes``, as ``docs/upstream/OBSERVED.md`` notes (the samples of the table under
+``tests/fixtures/files/bulk-csv/``). The table is UTF-8 without a byte order mark,
 comma-separated, every cell quoted but an empty one, lines ending in CRLF, a header row
 and one row per value; its columns are the dataset's own. RL's, its first row cut short
 here where it runs past the line::
@@ -32,9 +33,8 @@ header is read apart first, from a second opening of the member, since ``decode_
 mappings keep one value of a column named twice. Neither the archive nor the table is
 ever held in memory whole, nor decompressed to disk.
 
-The code lists beside the table are a file kind of their own, ``bulk-codes``, which
-``parse/bulk_codes.py`` reads through this module's readers of the archive and its members,
-so that both refuse an archive in the same words.
+``parse/bulk_codes.py`` reads the code lists through this module's readers of the archive
+and its members, so that both refuse an archive in the same words.
 
 A member that ``zipfile`` reads only with a password or in a compression it lacks (Deflate64,
 say) is refused with ``ValidationError`` naming it, as a damaged one is, where ``zipfile``
