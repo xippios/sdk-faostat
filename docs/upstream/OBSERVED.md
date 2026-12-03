@@ -100,11 +100,12 @@ of America with Japan, and `recipientarea=2` on EA the flows to Afghanistan. The
 lists `area`, `element`, `item` and `year` alone by name, and `List1Codes` to `List9Codes`
 for the dimensions by their number, the names that `get_dimensions` gives with `full=true`.
 
-FAOSTAT ignores those, as it ignores any filter that the dataset lacks while another one
-stands beside it: RFM with `year=2023&List1Codes=231` answered the rows of Afghanistan,
-code 2, first, PP with `List5Codes=7001,7021` every month, and FS, which has no dimension
-`year`, with `year=2000,2001,2002` every period. MDDW with `List1Codes=024_2024` alone was
-refused as a query without a filter, as nine other datasets were with theirs.
+FAOSTAT ignores those where another filter stands beside them: RFM with
+`year=2023&List1Codes=231` answered the rows of Afghanistan, code 2, first, and PP with
+`List5Codes=7001,7021` every month. MDDW with `List1Codes=024_2024` alone was refused as a
+query without a filter, as nine other datasets were with theirs. FAOSTAT ignored `year` in
+FS too, which has no dimension `year`: `year=2000,2001,2002` beside an area and an item
+answered every period. No other dimension's id was tried in a dataset that lacks it.
 
 Probe: 2026-12-03, `get_data`; samples
 `tests/fixtures/get_data/PP_231_15_2020_month_7001.json`,
@@ -195,13 +196,15 @@ Probe: 2026-10-29, `get_data`; samples `tests/fixtures/get_data/no_filter_500.js
 `tests/fixtures/get_code_list/xxx_QCL_unknown_dimension_500.json` and
 `tests/fixtures/get_code_list/item_MDDW_lacking_dimension_500.json`, and `codes/year/FS`.
 
-### A slice of several million rows times out
+### Three requests by the year alone timed out
 
-A page of two rows is no small request where the filter leaves millions of rows: TM and EA
-for one year, and FT for six, each answered HTTP 504 after about 95 seconds, with
-CloudFront's HTML page. FT and EA with one country beside the year, and TM with both
-countries, an item and the year, answered in about two seconds. SUA's six years took 14
-seconds, and one survey of FDIQ 27.
+A page of two rows is no small request where the years are the only filter: TM with
+`year=2023`, its `List1Codes` ignored, EA with `year=2022` and FT with the six years 2012 to
+2017 each answered HTTP 504 after 96 to 97 seconds, with CloudFront's HTML page. Their rows
+were not counted: the catalogue counts 52,410,630 rows in the whole of TM, 13,020,275 in EA
+and 2,829,802 in FT (`docs/upstream/bulk/datasets_E.json`). FT and EA with one country
+beside the year, and TM with both countries, an item and the year, answered in about two
+seconds. SUA's six years took 14 seconds, and one survey of FDIQ 27.
 
 Probe: 2026-12-03, `get_data` with `page_size=2&page_number=1`; samples
 `tests/fixtures/get_data/TM_2023_504.json` (the year 2023, its `List1Codes` ignored) and
@@ -280,7 +283,7 @@ other dimensions print, and a row lacks the columns of a dimension that its data
 | `area`, `currency`, `element`, `year`, `month` | PE | `ISO Currency Code`, `Currency`, `Months Code`, `Months` | `tests/fixtures/get_data/PE_page_size_2.json` |
 | `area`, `element`, `item`, `year`, `month` | PP | `Months Code`, `Months` | `tests/fixtures/get_data/PP_231_2020_page_size_2.json` |
 | `area`, `element`, `item`, `year`, `release` | CAHD | `Release` | `tests/fixtures/get_data/CAHD_page_size_2.json` |
-| `area`, `element`, `item`, `year3` | FS | none | `tests/fixtures/get_data/FS_2_21010_year_2000_2001_2002.json` |
+| `area`, `element`, `item`, `year3` | FS | `Year Code`, `Year`, which `year3` prints | `tests/fixtures/get_data/FS_2_21010_year_2000_2001_2002.json` |
 | `area`, `element`, `item`, `yearwca`, `censusyear` | WCAD | `WCA Round`, `Census Year` | `tests/fixtures/get_data/WCAD_page_size_2.json` |
 | `area`, `element`, `month`, `year` | ET | `Months Code`, `Months` | `tests/fixtures/get_data/ET_page_size_2.json` |
 | `area`, `foodgroup`, `indicator`, `year`, `element` | SUA | `Food Group Code`, `Food Group`, `Indicator Code`, `Indicator` | `tests/fixtures/get_data/SUA_page_size_2.json` |
