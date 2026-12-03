@@ -25,6 +25,7 @@ Every expected code and label is read from the recordings, never pinned beside t
 
 import re
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -604,6 +605,30 @@ def test_an_answer_without_rows_to_right_codes_names_each_code(
         "year": {str(year): labels("year_QCL")[str(year)] for year in QCL_YEARS},
     }
     assert len(requests(respx_mock)) == 7, "the structure, four lists, the data, the date"
+
+
+def test_an_answer_without_rows_is_dated_by_the_oldest_list_that_names_its_codes(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """``list_codes`` keeps QCL's area list first, so the data answer and the other lists
+    that ``get_data`` reads after it are newer, and the envelope states the time of the kept
+    list (conventions §4)."""
+    replay_fixture(GET_DATA, "QCL_page_past_the_end")
+    replay_fixture(DIMENSIONS, "QCL")
+    areas = replay_fixture(CODES, "area_QCL")
+    for dimension in ("year", "item", "element"):
+        replay_fixture(CODES, f"{dimension}_QCL")
+    replay_fixture(DOMAINS, "all")
+    kept = tasks.list_codes("QCL", "area")
+    between = datetime.now(UTC)
+    result = get_data(
+        "QCL", area="231", item="15", element="2510", year=QCL_YEARS, page_size=2, page_number=5
+    )
+    assert result.data == []
+    assert result.meta.names["area"] == {"231": labels("area_QCL")["231"]}
+    assert areas.call_count == 1, "the area list is read from the kept answer"
+    assert result.meta.retrieved_at == kept.meta.retrieved_at, "the oldest read's time"
+    assert result.meta.retrieved_at <= between, "older than the data request"
 
 
 def test_get_series_names_the_codes_of_an_answer_without_rows(
