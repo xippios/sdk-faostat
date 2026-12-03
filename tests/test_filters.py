@@ -131,6 +131,9 @@ def test_a_filter_alone_is_a_filter(replay_fixture: ReplayFixture) -> None:
 
 
 OWN_PARAMETERS = [
+    "domain_code",
+    "lang",
+    "Lang",
     "area",
     "item",
     "element",
@@ -169,6 +172,10 @@ def test_get_data_names_the_argument_of_a_filter_it_takes_as_its_own(
     with pytest.raises(InvalidRequestError) as raised:
         get_data("QCL", filters={"area": "231"})
     assert "by its argument area" in str(raised.value)
+    for argument in ("lang", "domain_code"):
+        with pytest.raises(InvalidRequestError) as raised:
+            get_data("QCL", item="15", filters={argument: "fr"})
+        assert f"by its argument {argument}" in str(raised.value)
     with pytest.raises(InvalidRequestError) as raised:
         get_data("QCL", item="15", filters={"show_codes": "false"})
     assert "by its argument" not in str(raised.value)
@@ -443,7 +450,7 @@ def test_get_series_takes_a_dataset_without_an_area_by_its_filters(
     assert all(row.area_code is None for row in result.data)
 
 
-@pytest.mark.parametrize("dimension", ["year", "year3", "Year3"])
+@pytest.mark.parametrize("dimension", ["year", "year3", "Year3", "since", "until"])
 def test_get_series_refuses_the_years_in_filters(
     respx_mock: respx.MockRouter, dimension: str
 ) -> None:
