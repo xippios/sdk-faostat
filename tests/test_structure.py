@@ -21,6 +21,7 @@ import json
 import re
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -117,7 +118,8 @@ def test_list_dimensions_names_no_procedure_parameter(replay_fixture: ReplayFixt
 
     NOT RECORDED: FS's structure was recorded with ``full=true``, which adds ``parameter``
     and ``options``; served to a request without it, the test shows that the model keeps
-    neither (conventions §10, kind 3).
+    neither. The ids, hrefs and parts are the same with and without ``full``, as
+    ``QCL.json`` and ``QCL_full.json`` show (conventions §10, kind 3).
     """
     route = replay_fixture(DIMENSIONS, "FS_full")
     result = list_dimensions("FS")
@@ -526,11 +528,35 @@ def test_lang_holds_the_values_of_the_openapi_document() -> None:
     assert "$ref: '#/components/schemas/lang'" in lang_parameter
 
 
+def test_full_adds_parameter_and_options_alone() -> None:
+    """The condition of the replays of the ``_full`` structures at a request without ``full``:
+    QCL's structure recorded with and without it differs by ``parameter`` and ``options``
+    alone."""
+
+    def without_full(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {
+                key: without_full(item)
+                for key, item in value.items()
+                if key not in {"parameter", "options"}
+            }
+        if isinstance(value, list):
+            return [without_full(item) for item in value]
+        return value
+
+    plain = json.loads(recorded(DIMENSIONS, "QCL").response.body)["data"]
+    full = json.loads(recorded(DIMENSIONS, "QCL_full").response.body)["data"]
+    assert full != plain
+    assert without_full(full) == plain
+
+
 def test_list_dimensions_answers_every_recorded_structure(
     replay_fixture: ReplayFixture,
 ) -> None:
     """NOT RECORDED: the structures of PP and EA were recorded with ``full=true``, which the
-    package does not send; served without it, the model reads each (conventions §10, kind 3).
+    package does not send; served without it, the model reads each. The ids, hrefs and parts
+    are the same with and without ``full``, as ``QCL.json`` and ``QCL_full.json`` show
+    (conventions §10, kind 3).
     """
     for domain in ("PP", "EA"):
         replay_fixture(DIMENSIONS, f"{domain}_full")
