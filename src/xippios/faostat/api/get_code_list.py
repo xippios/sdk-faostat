@@ -14,8 +14,15 @@ belong to". The answer is the document's ``CodeResponse`` (``models.CodeResponse
 ``area``, ``element``, ``item`` and ``year`` of QCL, which the data endpoint's filters
 are named after, and their subdimensions, ``countries``, ``regions`` and
 ``specialgroups`` under ``area`` (``docs/upstream/samples/dimensions_QCL.json``).
-Recorded for QCL (``tests/fixtures/get_code_list/``): ``codes/area/QCL``,
-``codes/element/QCL``, ``codes/item/QCL`` and ``codes/countries/QCL``.
+Other datasets name other dimensions: PP adds ``month``, MDDW has ``survey`` and no
+``item``, FS ``year3`` and no ``year``. Recorded under ``tests/fixtures/get_code_list/``:
+QCL's ``area``, ``element``, ``item``, ``countries`` and ``year``, its ``element`` in
+French and its ``area`` with ``show_lists=false``, and PP's ``month``, MDDW's ``survey``
+and FS's ``year3``.
+
+FAOSTAT answers an unknown dataset, an unknown dimension and a dimension that the dataset
+lacks alike, with HTTP 500 and no body (``docs/upstream/OBSERVED.md``), which
+``_client.classify`` maps to ``NotFoundError``, so the client does not ask again.
 
 The document's other operation on codes, ``get_codes`` (``/{lang}/codes/{id}/{domain_code}/``),
 is not wrapped: no task sends it.
@@ -63,6 +70,11 @@ async def get_code_list(
         Core's ``Answer``: the answer, parsed, as ``payload``, and ``retrieved_at``,
         timezone-aware UTC, on a cache hit the time the entry was stored, else the time
         the answer arrived. An answer that does not parse is not cached.
+
+    Raises:
+        NotFoundError: FAOSTAT answered HTTP 500 with no body, as it answers an unknown
+            dataset, an unknown dimension and a dimension that the dataset lacks; one
+            request, not tried again.
     """
     params = {} if show_lists is None else {"show_lists": str(show_lists).lower()}
     path = code_list_path(lang, dimension_id, domain_code)

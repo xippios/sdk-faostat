@@ -25,7 +25,14 @@ tasks return neither. The bulk downloads need none.
 ## 30-second example
 
 ```python
-from xippios.faostat import get_data, get_series, list_domains, list_elements
+from xippios.faostat import (
+    get_data,
+    get_series,
+    list_codes,
+    list_dimensions,
+    list_domains,
+    list_elements,
+)
 
 wheat = get_data("QCL", area="231", element="2510", item="15", year=range(2015, 2022))
 row = wheat.data[0]  # wheat production in the United States of America, 2015
@@ -42,6 +49,12 @@ series.meta.request["year"], series.meta.request["since"]  # ("2015,2016,...,202
 list_domains(search="prices").data  # PP, CP, PD, PE (group Prices) and PA, an archive
 list_elements("QCL", search="production").data[0]  # code "2510", "Production Quantity"
 get_data("QCL", area="231", element="5510")  # UnknownCode: Nothing was sent. Did you mean 2510?
+
+[dimension.id for dimension in list_dimensions("FS").data]  # area, element, item, year3
+list_codes("FS", "year3").data[0]  # code "20253", "2025 / 2024-2026": one per middle year
+list_codes(
+    "FS", "year"
+)  # NotFoundError: FS has no dimension 'year' ... Did you mean year3, years3?
 ```
 
 `get_data(domain_code, *, area, item, element, year, area_cs, item_cs, page_size,
@@ -76,6 +89,19 @@ domains, from the package's copies of FAOSTAT's code lists (`getCodeList`,
 `search` keeps the codes whose code or label contains the text. The element lists hold
 the filter codes, not the codes the rows print. `meta.retrieved_at` is when the package
 fetched the list.
+
+`list_dimensions(domain_code, *, lang)` lists the dimensions of any of FAOSTAT's datasets
+(`get_dimensions`, `GET /{lang}/dimensions/{domain_code}`), each with its id, the name its
+data is filtered by, and its parts, each a code list of its own with its coding systems:
+QCL has `area`, `element`, `item` and `year`, PP adds `month`, and FS has `year3` in place
+of `year`. `list_codes(domain_code, dimension_id, *, search, show_lists, lang)` lists the
+codes of any of those ids as FAOSTAT serves them (`getCodeList`); `show_lists=False`
+leaves out the codes that stand for a list of others, those ending `>`. Both answers are
+kept for a day, and `lang` takes `en`, `fr` or `es`. FAOSTAT answers an unknown dataset,
+an unknown dimension and a dimension that the dataset lacks alike, with HTTP 500 and no
+body; the task then reads the list of domains and the dataset's structure, raises
+`NotFoundError` naming the closest dataset or dimension, and keeps FAOSTAT's answer as an
+`UpstreamError` where both name what was asked.
 
 ### Bulk downloads
 
@@ -150,7 +176,8 @@ ZIP, or a list that does not read whole, is refused with `ValidationError`.
 Tools are read-only and named `faostat_<verb>_<noun>`. Results are capped, at 200 rows or
 64 KB unless a tool has a cap of its own, with a note on how to see the rest, after the
 client fetched the whole answer. The tools whose next page sends nothing new, the code
-lists, `faostat_list_domains` and `faostat_list_bulk_datasets`, take `offset`, which the
+lists, `faostat_list_dimensions`, `faostat_list_domains` and `faostat_list_bulk_datasets`,
+take `offset`, which the
 note names; `faostat_get_data` pages by FAOSTAT's `page_size` and `page_number`, and
 `faostat_get_series` is narrowed by its years and codes. `--http` serves streamable HTTP instead of stdio.
 
@@ -167,7 +194,9 @@ exactly tasks.__all__, and tasks_write.__all__ where the package has write tasks
 | `get_data` (`GET /{lang}/data/{domain_code}`), the release date from `get_groupsanddomains` | `get_data(domain_code, area, item, element, year, area_cs, item_cs, page_size, page_number)`, a domain's rows | `faostat_get_data` | alpha |
 | `get_data` with a `year` list, the release date from `get_groupsanddomains` | `get_series(domain_code, area, item, element, since, until)`, one domain's series over a year range | `faostat_get_series` | alpha |
 | `get_groupsanddomains` (`GET /{lang}/groupsanddomains`) | `list_domains(search)`, the domains and subgroups with their groups and release dates | `faostat_list_domains` | alpha |
-| `getCodeList` (`GET /{lang}/codes/{dimension_id}/{domain_code}`), `area`, packaged for QCL, TCL, FBS, PP and RL | `list_areas(domain_code, search)`, a domain's area codes | `faostat_list_areas` | alpha |
+| `get_dimensions` (`GET /{lang}/dimensions/{domain_code}`) | `list_dimensions(domain_code, lang)`, a dataset's dimensions and their parts | `faostat_list_dimensions` | alpha |
+| `getCodeList` (`GET /{lang}/codes/{dimension_id}/{domain_code}`), any dataset's dimension or part | `list_codes(domain_code, dimension_id, search, show_lists, lang)`, the codes of one dimension | `faostat_list_codes` | alpha |
+| `getCodeList`, `area`, packaged for QCL, TCL, FBS, PP and RL | `list_areas(domain_code, search)`, a domain's area codes | `faostat_list_areas` | alpha |
 | `getCodeList`, `element`, packaged for the same five domains | `list_elements(domain_code, search)`, a domain's element codes, the filter codes | `faostat_list_elements` | alpha |
 | `getCodeList`, `item`, packaged for the same five domains | `list_items(domain_code, search)`, a domain's item codes | `faostat_list_items` | alpha |
 | `production/datasets_E.json` on `bulks-faostat.fao.org`, the bulk downloads' catalogue | `list_bulk_datasets(search)`, the datasets FAOSTAT publishes as files, with sizes and last updates | `faostat_list_bulk_datasets` | alpha |
@@ -186,22 +215,26 @@ lists and its releases, sixteen of them: the login, `auth_login`; `get_data`, wi
 `get_groups`; `get_bulkdownloads`, beside the bulk catalogue and its ZIPs; the history of
 updates, `get_updates`; the four definitions, `get_definitions_domain`,
 `get_definitions_domain_by_type`, `get_definitions_types` and `get_definitions_by_type`;
-and `get_metadata`. Four of them are wrapped today, the login, the data, the groups and
-domains, and the code list, the last for the packaged tables alone, as the status table
-above names them. Eight are left out: `post_rankings`, `post_reportdata` and
+and `get_metadata`. Five of them are wrapped today, the login, the data, the groups and
+domains, the code list and the structure, `get_dimensions`, as the status table above
+names them. Eight are left out: `post_rankings`, `post_reportdata` and
 `post_reportheaders`, since they are FAOSTAT's computed rankings and report tables of the
 data, and
 `get_search`, `get_suggestions`, `get_documents`, `get_metadata_print` and `get_ping`,
 since they serve FAOSTAT's portal: its search, its suggestions, its list of documents, its
 printable metadata and its ping. A caller cannot set yet these documented parameters of
-the wrapped operations: `lang` on every operation, which the package sends as `en`
-(https://github.com/xippios/sdk-faostat/issues/64); `List1Codes` to `List9Codes` on
+the wrapped operations: `lang` on `get_data` and `get_groupsanddomains`, which the
+package sends as `en` (https://github.com/xippios/sdk-faostat/issues/64); `List1Codes` to `List9Codes` on
 `get_data` (https://github.com/xippios/sdk-faostat/issues/22), the value `csv` of its
 `output_type` (https://github.com/xippios/sdk-faostat/issues/41) and its `datasource`
 (https://github.com/xippios/sdk-faostat/issues/72);
-and `datasource` and `section` on `get_groupsanddomains` and `show_lists` on
-`getCodeList`, which the packaged tables leave at upstream's default
-(https://github.com/xippios/sdk-faostat/issues/72).
+and `datasource` and `section` on `get_groupsanddomains` and `datasource` on
+`get_dimensions` (https://github.com/xippios/sdk-faostat/issues/72). The packaged tables
+leave `show_lists` of `getCodeList` at upstream's default, which `list_codes` takes. Three
+of `get_dimensions`'s are left out: `full`, since it adds only the names of FAOSTAT's
+procedure (`List1Codes` and on), which the data query ignores as filters, and the
+portal's form options; `report_code`, which serves the report tables left out above; and
+the query's `domain_code`, which repeats the path's.
 
 ## Upstream terms and attribution
 

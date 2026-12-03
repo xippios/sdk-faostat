@@ -13,9 +13,12 @@ answers spell it (``docs/upstream/samples/data_QCL_231_2510_15_2015-2021.json``)
 ``get_groupsanddomains``'s, the document's ``GroupsAndDomainsResponse`` and
 ``DomainMetadata`` schemas (``docs/upstream/samples/groupsanddomains.json``);
 ``CodeResponse`` with ``CodeItem`` is ``getCodeList``'s, the document's ``CodeResponse``
-and ``CodeItem`` schemas (``docs/upstream/samples/codes_element_QCL.json``). Each field
-is upstream's name snake_cased, the upstream spelling accepted with ``validation_alias``,
-so every output surface stays snake_case.
+and ``CodeItem`` schemas (``docs/upstream/samples/codes_element_QCL.json``);
+``DimensionsResponse`` with ``Dimension`` and ``Subdimension`` is ``get_dimensions``'s, the
+document's schemas of the same names (``tests/fixtures/get_dimensions/QCL.json``).
+``Lang`` is the document's ``lang``. Each field is upstream's name snake_cased, the
+upstream spelling accepted with ``validation_alias``, so every output surface stays
+snake_case.
 
 Three models mirror the bulk downloads, which are files on ``bulks-faostat.fao.org``, not
 answers of the API: ``DatasetsCatalogue`` with ``Datasets`` and ``BulkDataset`` is the
@@ -28,6 +31,7 @@ the fields the files' headers snake_cased (sdk-core ADR-0020, decision 2).
 from collections.abc import Mapping
 from datetime import date, datetime
 from decimal import Decimal
+from enum import StrEnum
 from typing import Annotated, Any
 
 from pydantic import Field, SecretStr, computed_field, model_validator
@@ -46,10 +50,14 @@ __all__ = [
     "DataResponse",
     "Datasets",
     "DatasetsCatalogue",
+    "Dimension",
+    "DimensionsResponse",
     "Domain",
     "DsdColumn",
     "GroupsAndDomainsResponse",
+    "Lang",
     "Metadata",
+    "Subdimension",
 ]
 
 
@@ -414,6 +422,82 @@ class CodeResponse(UpstreamModel):
 
     metadata: Metadata
     data: list[CodeItem]
+
+
+# Lang is written by hand from the OpenAPI document's schema lang, since no endpoint lists
+# the languages; tests/test_structure.py holds it to the document. The adapters publish
+# its docstring as the schema's description.
+
+
+class Lang(StrEnum):
+    """The language of the labels: "en" (English, the default), "fr" (French) or "es" (Spanish).
+
+    The OpenAPI document's ``lang``: "Language of the data retrieved", ``en``, ``fr`` or
+    ``es``, ``en`` the default.
+    """
+
+    EN = "en"
+    """English, the default."""
+    FR = "fr"
+    """French."""
+    ES = "es"
+    """Spanish."""
+
+
+class Subdimension(UpstreamModel):
+    """A part of a dimension, as ``get_dimensions`` names it: the document's ``Subdimension``.
+
+    A list of codes of its own, which ``list_codes`` takes as its ``dimension_id`` too:
+    QCL's ``area`` has the parts ``countries``, ``regions`` and ``specialgroups``.
+
+    Attributes:
+        id: The part's id, e.g. ``"countries"``, ``"itemsagg"`` or ``"years3"``.
+        label: Its name as printed, e.g. ``"Countries"``.
+        href: The path of its code list as printed, e.g. ``"/codes/countries/"``.
+        coding_systems: The coding systems its codes come in, e.g. ``["M49", "FAO",
+            "ISO2", "ISO3"]`` for QCL's countries; ``[]`` where it names none.
+    """
+
+    id: str
+    label: str
+    href: str
+    coding_systems: list[str] = Field(default_factory=list)
+
+
+class Dimension(UpstreamModel):
+    """One dimension of a dataset, as ``get_dimensions`` answers it: the document's ``Dimension``.
+
+    The id is the name to filter the dataset's data by, ``month`` in PP or ``survey`` in
+    MDDW, and the ``dimension_id`` that ``list_codes`` takes. FAOSTAT names dimensions by
+    dataset: FS has ``year3`` and no ``year``, EA ``recipientarea`` and ``donor``. With
+    ``full=true``, which the package does not send, FAOSTAT adds ``parameter``, a name of
+    its procedure (``List1Codes``) that the data query ignores as a filter, and the portal's
+    form ``options``; ``docs/upstream/OBSERVED.md`` notes both.
+
+    Attributes:
+        id: The dimension's id, e.g. ``"area"``, ``"element"``, ``"item"``, ``"year"``
+            or ``"year3"``.
+        href: The path of its code list as printed, e.g. ``"/codes/area/"``.
+        subdimensions: Its parts, each a code list of its own, e.g. ``countries``,
+            ``regions`` and ``specialgroups`` under ``area``.
+    """
+
+    id: str
+    href: str
+    subdimensions: list[Subdimension] = Field(default_factory=list)
+
+
+class DimensionsResponse(UpstreamModel):
+    """``get_dimensions``'s answer: the document's ``DimensionsResponse``.
+
+    Attributes:
+        metadata: Processing time, datasource and output type.
+        data: The dataset's dimensions in upstream's order, e.g. ``area``, ``element``,
+            ``item`` and ``year`` for QCL.
+    """
+
+    metadata: Metadata
+    data: list[Dimension]
 
 
 class BulkDataset(UpstreamModel):
