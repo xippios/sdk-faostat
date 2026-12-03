@@ -20,12 +20,15 @@ src/xippios/faostat/
                    a day for those two and five minutes for the rest
   api/             one module per operation of the OpenAPI document, named after its
                    operationId in snake case: auth_login, get_code_list (getCodeList),
-                   get_data, get_dimensions and get_groupsanddomains; and datasets_e, the
-                   bulk downloads' catalogue on bulks-faostat.fao.org, named from its path
+                   get_data, which also holds get_data_no_records, the same request with
+                   no_records=true, get_dimensions and get_groupsanddomains; and datasets_e,
+                   the bulk downloads' catalogue on bulks-faostat.fao.org, named from its path
   parse/bulk_csv.py  parse_bulk_csv, a bulk ZIP's normalized table read row by row, and
                    parse_bulk_codes, the code lists beside it, each a generator
-  tasks.py         also the check of get_data's and get_series's filters against the
-                   dataset's structure and code lists, one rule in every dataset;
+  tasks.py         also the check of get_data's, get_series's and count_data's filters
+                   against the dataset's structure and code lists, one rule in every
+                   dataset; count_data, the rows of a query counted by no_records, after
+                   the structure; get_data's refusal of a paging that names no page;
                    get_series, which composes get_data, one request with a year list
                    or FS's year3 codes, after the dataset's structure and its year3 list,
                    list_dimensions and list_codes, any dataset's structure and codes,
@@ -57,6 +60,9 @@ tests/
                    any dataset: each refusal before the data and after an answer without
                    rows, a code that only the live list holds, the four systems, the
                    names of an answer without rows and the bound of twelve requests
+  test_count.py    count_data on the recorded small and large counts, the structure read
+                   first, a count of none checked as an answer without rows, and its
+                   refusals before the count
   test_rows.py     get_data's rows of each recorded shape, read as printed, through the
                    task where it sends the recorded query and through the client where it
                    does not, and the rows of get_data and get_series kept where the read of
