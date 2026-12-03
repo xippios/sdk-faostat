@@ -161,8 +161,8 @@ async def test_get_series() -> None:
     assert {(row.domain_code, row.area_code, row.item_code) for row in rows} == {
         ("QCL", "231", "15")
     }
-    assert set(years) <= {str(year) for year in range(2015, 2022)}
-    assert years == sorted(years), "upstream's order, year ascending"
+    assert set(years) <= {str(year) for year in range(2015, 2022)}, "QCL prints a year in each row"
+    assert years == sorted(year for year in years if year is not None), "year ascending"
     assert all(isinstance(row.value, str | None) for row in rows)
     assert all(isinstance(row.value_number, Decimal | None) for row in rows)
     meta = result.meta

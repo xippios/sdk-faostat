@@ -46,6 +46,10 @@ tests/
   test_client.py   the login and classify on the recorded exchanges
   test_parse.py    parse_bulk_csv and parse_bulk_codes on the samples under
                    tests/fixtures/files/bulk-csv/
+  test_rows.py     get_data's rows of each recorded shape, read as printed, through the
+                   task where it sends the recorded query and through the client where it
+                   does not, and the rows of get_data and get_series kept where the read of
+                   the release date fails
   test_structure.py  list_dimensions and list_codes on their recordings, each path after
                    an empty HTTP 500 with the requests it sends, and Lang against the
                    OpenAPI document

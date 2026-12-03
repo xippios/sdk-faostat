@@ -51,6 +51,11 @@ header changes: the M49 and the CPC code keep the lists' own, ``M49 Code`` and `
 where the table prints ``Area Code (M49)`` and ``Item Code (CPC)``. Each row becomes a
 ``models.BulkCode``, which keeps the member's name, and no list is joined to the table or to
 another list (sdk-core ADR-0020, decision 2).
+
+A member, the table or a list, that ``zipfile`` reads only with a password or in a compression
+it lacks (Deflate64, say) is refused with ``ValidationError`` naming it, as a damaged one is,
+where ``zipfile`` raises a bare ``RuntimeError`` or ``NotImplementedError``: neither parser asks
+for a password, and none of the samples is encrypted or so compressed.
 """
 
 import csv
@@ -61,7 +66,7 @@ import zlib
 from collections.abc import Generator, Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
-from typing import IO
+from typing import IO, Final
 
 import pydantic
 from xippios.core import ValidationError, parse
@@ -93,12 +98,18 @@ def _text(raw: IO[bytes]) -> io.TextIOWrapper:
     return io.TextIOWrapper(raw, encoding="utf-8-sig", newline="")
 
 
+ENCRYPTED: Final = 0x1
+"""The general purpose flag of an encrypted member, bit 0 (PKWARE's APPNOTE.TXT, 4.4.4)."""
+
+
 @contextmanager
 def _reading(archive: str, name: str) -> Iterator[None]:
     """Map what reading the archive and its table can raise to ``ValidationError``.
 
-    ``archive`` names the ZIP, for a damaged archive; ``name`` the table being read, for
-    text that is not UTF-8 or not CSV, as ``decode_csv`` names its file.
+    ``archive`` names the ZIP, for a damaged archive; ``name`` the member being read, for
+    text that is not UTF-8 or not CSV, as ``decode_csv`` names its file, and for a member
+    that ``zipfile`` opens in no form it has, a compression method such as Deflate64, for
+    which it raises ``NotImplementedError``.
     """
     try:
         yield
@@ -108,6 +119,10 @@ def _reading(archive: str, name: str) -> Iterator[None]:
         raise _refuse(name, f"is not CSV the csv module reads: {exc}") from None
     except (zipfile.BadZipFile, EOFError, zlib.error) as exc:
         raise _refuse(archive, f"is not a whole ZIP file: {exc}") from None
+    except NotImplementedError as exc:
+        raise _refuse(
+            name, f"is stored in a form that the zipfile module does not read: {exc}"
+        ) from None
 
 
 def _member(archive: zipfile.ZipFile, name: str) -> zipfile.ZipInfo:
@@ -136,13 +151,18 @@ def _rows(
 
     The header is read and checked before any row, and a member with a header and no row,
     or an empty one, yields nothing. ``zipped`` names the ZIP, for a damaged archive;
-    ``strip`` takes the outer spaces off the headers, which some code lists print.
+    ``strip`` takes the outer spaces off the headers, which some code lists print. An
+    encrypted member is refused before it is opened, since ``zipfile`` would ask for a
+    password with a bare ``RuntimeError``.
 
     Raises:
-        ValidationError: The header names a column twice, a row has more or fewer values
-            than the header, or ``_reading`` maps what the member's bytes raised.
+        ValidationError: The member is encrypted, the header names a column twice, a row
+            has more or fewer values than the header, or ``_reading`` maps what the
+            member's bytes raised.
     """
     name = member.filename
+    if member.flag_bits & ENCRYPTED:
+        raise _refuse(name, "is encrypted, and the parser reads no member that needs a password")
     with _reading(zipped, name):
         with archive.open(member) as raw, _text(raw) as text:
             header = next(csv.reader(text), None)
@@ -179,9 +199,10 @@ def parse_bulk_csv(path: str | os.PathLike[str]) -> Generator[BulkRecord, None, 
 
     Raises:
         ValidationError: The file is not a whole ZIP file, holds no normalized table or
-            more than one, its table's header names a column twice, a row has more or
-            fewer values than the header, or the text is not UTF-8 or not CSV. Raised at
-            the first ``next``, or at the row where it is found.
+            more than one, its table is encrypted or compressed by a method that
+            ``zipfile`` lacks, its header names a column twice, a row has more or fewer
+            values than the header, or the text is not UTF-8 or not CSV. Raised at the
+            first ``next``, or at the row where it is found.
     """
     file = Path(path)
     with (
@@ -220,9 +241,10 @@ def parse_bulk_codes(path: str | os.PathLike[str]) -> Generator[BulkCode, None, 
 
     Raises:
         ValidationError: The file is not a whole ZIP file, holds no normalized table or
-            more than one, a list's header names a column twice, a row has more or fewer
-            values than the header, as a comma in a cell that is not quoted makes it, or
-            the text is not UTF-8 or not CSV. Raised at the first ``next``, or at the row
+            more than one, a list is encrypted or compressed by a method that ``zipfile``
+            lacks, a list's header names a column twice, a row has more or fewer values
+            than the header, as a comma in a cell that is not quoted makes it, or the text
+            is not UTF-8 or not CSV. Raised at the first ``next``, or at the row
             where it is found; a damaged archive and text that is not UTF-8 are found as a
             block is read, which can be before the rows ahead of them.
     """

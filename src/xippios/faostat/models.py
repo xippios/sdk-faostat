@@ -174,17 +174,22 @@ class DataMetadata(Metadata):
 
 
 class DataRecord(_KeepsColumns):
-    """One row of a data answer: one value with its domain, area, element, item and year.
+    """One row of a data answer: one value with the columns of its dataset's dimensions.
 
-    The columns as the answers print them, each a field snake_cased: ``Domain Code``,
-    ``Domain``, ``Area Code``, ``Area``, ``Element Code``, ``Element``, ``Item Code``,
-    ``Item``, ``Year Code``, ``Year``, ``Unit``, ``Value``, ``Flag``, ``Flag Description``,
-    ``Note`` (QCL). A domain may print other columns: PP prints ``Months Code`` and
-    ``Months`` and no ``Note``, as ``docs/upstream/OBSERVED.md`` notes, so
-    ``months_code`` and ``months`` are ``None`` in a domain without them and ``note`` in
-    one without it. Every
-    column the row prints beyond the named ones is kept in ``columns`` under upstream's
-    header, so nothing is dropped (sdk-core ADR-0028); a named column is never there
+    The named fields are the columns of QCL's rows and PP's, each snake_cased: ``Domain
+    Code``, ``Domain``, ``Area Code``, ``Area``, ``Element Code``, ``Element``, ``Item
+    Code``, ``Item``, ``Year Code``, ``Year``, ``Unit``, ``Value``, ``Flag``, ``Flag
+    Description``, ``Note``, and PP's ``Months Code`` and ``Months``. A dataset prints the
+    columns of its own dimensions, as ``docs/upstream/OBSERVED.md`` tables them for the 69, so
+    each field but ``domain_code`` and ``domain`` is ``None`` in a row without its column:
+    MDDW prints no area, item or year, TCLI no element, WCAD no year, and TM, FT and RFM
+    print their reporter and partner countries, FA and EA their recipient country, in place
+    of an area. A row without a value has no ``Value`` (RY's, flagged ``O``), and with
+    ``null_values=true`` a row of which FAOSTAT holds nothing has no ``Unit``, ``Flag`` or
+    ``Flag Description`` either (``tests/fixtures/get_data/RY_page_size_2.json``,
+    ``FS_6_null_values.json``). Every column the row prints beyond the named ones, the
+    countries of TM and FA among them, is kept in ``columns`` under upstream's header, so
+    nothing is dropped or renamed (sdk-core ADR-0028); a named column is never there
     too. A query with ``area_cs`` or ``item_cs`` renames the code column: the recorded
     answer to ``area_cs=FAO`` and ``item_cs=FAO`` prints ``Area Code (FAO)`` and ``Item
     Code (FAO)`` (``tests/fixtures/get_data/QCL_231_FAO_15_FAO_2510_2020.json``), and
@@ -208,33 +213,43 @@ class DataRecord(_KeepsColumns):
         domain: The domain's name, e.g. ``"Crops and livestock products"``.
         area_code: The area's FAO code, e.g. ``"231"``; upstream's ``Area Code``. ``None``
             where a query with ``area_cs`` prints the codes under another header
-            (``Area Code (M49)``), which ``columns`` keeps.
-        area: The area's name, e.g. ``"United States of America"``.
+            (``Area Code (M49)``), which ``columns`` keeps, and in a dataset without an
+            area (MDDW, TM).
+        area: The area's name, e.g. ``"United States of America"``; ``None`` in a dataset
+            without an area.
         element_code: The element's code as the answer prints it, e.g. ``"5510"``;
-            upstream's ``Element Code``.
-        element: The element's name, e.g. ``"Production"``.
+            upstream's ``Element Code``. ``None`` in a dataset without an element (AE,
+            TCLI).
+        element: The element's name, e.g. ``"Production"``; ``None`` likewise.
         item_code: The item's FAO code, e.g. ``"15"``; upstream's ``Item Code``. ``None``
             where a query with ``item_cs`` prints the codes under another header
-            (``Item Code (FAO)``), which ``columns`` keeps.
-        item: The item's name, e.g. ``"Wheat"``.
-        year_code: The year's code, e.g. ``"2020"``; upstream's ``Year Code``.
-        year: The year, e.g. ``"2020"``.
+            (``Item Code (FAO)``), which ``columns`` keeps, and in a dataset without an
+            item (MDDW, PE).
+        item: The item's name, e.g. ``"Wheat"``; ``None`` in a dataset without an item.
+        year_code: The year's code, e.g. ``"2020"``, or a period's in FS,
+            ``"19992001"``; upstream's ``Year Code``. ``None`` in a dataset without a year
+            (MDDW, WCAD).
+        year: The year, e.g. ``"2020"``, or FS's period, ``"1999-2001"``; ``None``
+            likewise.
         months_code: The period's code, e.g. ``"7021"``; upstream's ``Months Code``,
             printed by PP; ``None`` in a domain without the column.
         months: The period, e.g. ``"Annual value"``; upstream's ``Months``, printed by
             PP; ``None`` in a domain without the column.
-        unit: The value's unit as printed, e.g. ``"t"``.
-        value: The value as printed, e.g. ``"49751180"`` or ``"3769.9"``; ``None`` for
-            ``null``. Upstream's ``Value``.
-        flag: The value's flag, e.g. ``"A"``.
+        unit: The value's unit as printed, e.g. ``"t"``; ``None`` in a row without it,
+            which ``null_values=true`` adds.
+        value: The value as printed, e.g. ``"49751180"`` or ``"3769.9"``; ``None`` where
+            the row has no ``Value``, as FAOSTAT prints a missing value. Upstream's
+            ``Value``.
+        flag: The value's flag, e.g. ``"A"``, or ``"O"`` for a missing value; ``None`` in
+            a row without it, which ``null_values=true`` adds.
         flag_description: The flag's meaning, e.g. ``"Official value"``; upstream's
-            ``Flag Description``.
+            ``Flag Description``; ``None`` likewise.
         note: The value's note as printed, ``""`` when it has none; ``None`` for ``null``
             and in a domain without the column (PP).
         columns: The row's other columns, under upstream's headers, as sent, in the
             row's order, e.g. ``{"Area Code (M49)": ...}`` for a query with
-            ``area_cs=M49``; ``{}`` in the recorded QCL and PP rows, whose columns are all
-            named.
+            ``area_cs=M49``, or ``{"Reporter Country Code": "231", ...}`` in TM; ``{}``
+            in the recorded QCL and PP rows, whose columns are all named.
     """
 
     domain_code: str = Field(validation_alias="Domain Code")
@@ -242,19 +257,19 @@ class DataRecord(_KeepsColumns):
     area_code: Annotated[str | None, NamedBy("area")] = Field(
         default=None, validation_alias="Area Code"
     )
-    area: str = Field(validation_alias="Area")
-    element_code: str = Field(validation_alias="Element Code")
-    element: str = Field(validation_alias="Element")
+    area: str | None = Field(default=None, validation_alias="Area")
+    element_code: str | None = Field(default=None, validation_alias="Element Code")
+    element: str | None = Field(default=None, validation_alias="Element")
     item_code: str | None = Field(default=None, validation_alias="Item Code")
-    item: str = Field(validation_alias="Item")
-    year_code: str = Field(validation_alias="Year Code")
-    year: str = Field(validation_alias="Year")
+    item: str | None = Field(default=None, validation_alias="Item")
+    year_code: str | None = Field(default=None, validation_alias="Year Code")
+    year: str | None = Field(default=None, validation_alias="Year")
     months_code: str | None = Field(default=None, validation_alias="Months Code")
     months: str | None = Field(default=None, validation_alias="Months")
-    unit: str = Field(validation_alias="Unit")
-    value: str | None = Field(validation_alias="Value")
-    flag: str = Field(validation_alias="Flag")
-    flag_description: str = Field(validation_alias="Flag Description")
+    unit: str | None = Field(default=None, validation_alias="Unit")
+    value: str | None = Field(default=None, validation_alias="Value")
+    flag: str | None = Field(default=None, validation_alias="Flag")
+    flag_description: str | None = Field(default=None, validation_alias="Flag Description")
     note: str | None = Field(default=None, validation_alias="Note")
     columns: Mapping[str, Any] = Field(default_factory=dict)
 
@@ -593,9 +608,9 @@ class BulkRecord(_KeepsColumns):
     (``docs/upstream/OBSERVED.md``), ``Area Code``, ``Area Code (M49)``, ``Area``,
     ``Item Code``, ``Item``, ``Element Code``, ``Element``, ``Year Code``, ``Year``,
     ``Unit``, ``Value``, ``Flag``, ``Note``, and ``Item Code (CPC)``, which the OpenAPI
-    document's ``DataResponse`` names beside ``Area Code (M49)`` and the production and
-    trade files are expected to print; each header snake_cased, the parenthesised system a
-    suffix. Each is ``None`` in a dataset
+    document's ``DataResponse`` names beside ``Area Code (M49)`` and TCLI's table prints
+    after ``Item Code`` (``tests/fixtures/files/bulk-csv/TCLI_first_rows.zip``); each header
+    snake_cased, the parenthesised system a suffix. Each is ``None`` in a dataset
     that does not print the column: the normalized table is the dataset's own, not one
     table. MDDW's prints ``Survey Code``, ``Survey``, ``Food Group Code``, ``Food
     Group``, ``Indicator Code``, ``Indicator``, ``Geographic Level Code``, ``Geographic
@@ -617,8 +632,9 @@ class BulkRecord(_KeepsColumns):
         area: The area's name, e.g. ``"Afghanistan"``.
         item_code: The item's FAO code, e.g. ``"6600"`` (Country area); upstream's
             ``Item Code``.
-        item_code_cpc: The item's CPC code as printed; upstream's ``Item Code (CPC)``.
-            ``None`` in RL and MDDW, which do not print it.
+        item_code_cpc: The item's CPC code as printed, with a leading apostrophe, e.g.
+            ``"'01341"`` (Apples, in TCLI); upstream's ``Item Code (CPC)``. ``None`` in RL
+            and MDDW, which do not print it.
         item: The item's name, e.g. ``"Country area"``.
         element_code: The element's code as the file prints it, e.g. ``"5110"``;
             upstream's ``Element Code``.
