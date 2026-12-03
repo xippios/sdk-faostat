@@ -229,7 +229,8 @@ async def test_get_series() -> None:
 
 
 async def test_list_dimensions() -> None:
-    """FS's structure, one request: ``year3`` in place of ``year``."""
+    """FS's structure, from the cache that the first test filled: ``year3`` in place of
+    ``year``."""
     result = await tasks.list_dimensions_async("FS")
     assert result.data
     assert all(isinstance(dimension, Dimension) for dimension in result.data)
@@ -240,7 +241,8 @@ async def test_list_dimensions() -> None:
 
 
 async def test_list_codes() -> None:
-    """FS's ``year3`` codes, one request: one code per middle year of three."""
+    """FS's ``year3`` codes, from the cache that the first test filled: one code per middle
+    year of three."""
     result = await tasks.list_codes_async("FS", "year3")
     assert result.data
     assert all(isinstance(code, CodeItem) and code.code and code.label for code in result.data)

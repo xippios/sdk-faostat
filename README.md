@@ -33,6 +33,7 @@ from xippios.faostat import (
     list_domains,
     list_elements,
 )
+from xippios.faostat.models import Lang, Section
 
 wheat = get_data("QCL", area="231", element="2510", item="15", year=range(2015, 2022))
 row = wheat.data[0]  # wheat production in the United States of America, 2015
@@ -48,13 +49,13 @@ series.meta.request["year"], series.meta.request["since"]  # ("2015,2016,...,202
 
 january = get_data("PP", area="231", item="15", year=2020, filters={"month": "7001"})
 january.data[0].months_code, january.data[0].months  # ("7001", "January"): PP's month
-fr = get_data("QCL", area="231", element="2510", item="15", year=2020, lang="fr")
+fr = get_data("QCL", area="231", element="2510", item="15", year=2020, lang=Lang.FR)
 fr.data[0].item, fr.data[0].value  # ("Blé", "49751180"): French labels, the same fields
 periods = get_series("FS", area="2", item="21010", since=2001, until=2002)
 periods.meta.request["filters"]  # {"year3": "20013,20023"}: FS's codes for those middle years
 
 list_domains(search="prices").data  # PP, CP, PD, PE (group Prices) and PA, an archive
-list_domains(section="compare").data  # the portal's compare list: no subgroups, no CP
+list_domains(section=Section.COMPARE).data  # the portal's compare list: no subgroups, no CP
 list_elements("QCL", search="production").data[0]  # code "2510", "Production Quantity"
 get_data("QCL", area="231", element="5510")  # UnknownCode: Nothing was sent. Did you mean 2510?
 
