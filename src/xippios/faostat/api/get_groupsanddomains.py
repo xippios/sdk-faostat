@@ -6,8 +6,10 @@ parameter ``lang``. The document's answer schema names ``GroupCode``, ``GroupNam
 ``DomainaCode`` and ``DomainName``; the recorded answers carry the fields of its
 ``DomainMetadata`` schema instead, ``group_code``, ``domain_code`` and their like
 (``docs/upstream/OBSERVED.md``, ``docs/upstream/samples/groupsanddomains.json``), which
-``models.Domain`` mirrors. The document's optional ``datasource`` and ``section`` are not
-wrapped: no task sends them.
+``models.Domain`` mirrors. The document's optional ``section``, "Name code of the FAOSTAT
+website section", is sent where given, one of its schema's values (``models.Section``); its
+``datasource`` is not wrapped, since it has one value, the ``PRODUCTION`` that the answer's
+``metadata`` names.
 """
 
 from typing import NamedTuple
@@ -44,12 +46,16 @@ ENDPOINT = "get_groupsanddomains"
 """The operation's ``operationId``."""
 
 
-async def get_groupsanddomains(lang: str) -> Answer[GroupsAndDomains]:
+async def get_groupsanddomains(
+    lang: str, *, section: str | None = None
+) -> Answer[GroupsAndDomains]:
     """Call ``get_groupsanddomains``: every domain and subgroup with its group and release dates.
 
     Args:
         lang: ``lang``, e.g. ``"en"`` (the document's ``lang`` schema: ``en``, ``fr``,
             ``es``).
+        section: ``section``, e.g. ``"browse"`` (the document's ``section`` schema:
+            ``download``, ``browse``, ``compare``); ``None`` is not sent.
 
     Reads the decoded answer with ``get_answer`` and parses it itself, so that each
     ``date_update`` reaches the task as FAOSTAT sent it, and returns
@@ -64,7 +70,8 @@ async def get_groupsanddomains(lang: str) -> Answer[GroupsAndDomains]:
     Raises:
         ValidationError: The answer is not the documented one.
     """
-    answer = await client.get_answer(f"/{quote(lang, safe='')}/groupsanddomains")
+    params = None if section is None else {"section": section}
+    answer = await client.get_answer(f"/{quote(lang, safe='')}/groupsanddomains", params=params)
     response = parse(GroupsAndDomainsResponse, answer.payload, source=SOURCE, endpoint=ENDPOINT)
     printed: dict[str, str | None] = {}
     for row in answer.payload["data"]:
