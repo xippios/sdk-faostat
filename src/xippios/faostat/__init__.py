@@ -5,6 +5,7 @@ Upstream: FAOSTAT.
 
 from xippios.faostat._version import __version__
 from xippios.faostat.tasks import (
+    count_data,
     download_dataset,
     get_data,
     get_series,
@@ -19,6 +20,7 @@ from xippios.faostat.tasks import (
 
 __all__ = [
     "__version__",
+    "count_data",
     "download_dataset",
     "get_data",
     "get_series",
