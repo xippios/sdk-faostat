@@ -131,6 +131,52 @@ def damaged(path: Path, name: str) -> Path:
     return path
 
 
+ENCRYPTED = 0x1
+"""The general purpose flag of an encrypted member: bit 0 (PKWARE's APPNOTE.TXT, 4.4.4)."""
+
+DEFLATE64 = 9
+"""The compression method Deflate64 (APPNOTE.TXT, 4.4.5), which ``zipfile`` does not read."""
+
+
+def _number(data: bytes | bytearray, at: int, size: int = 2) -> int:
+    """The little-endian number of ``size`` bytes at ``at``, as a ZIP's headers hold them."""
+    return int.from_bytes(data[at : at + size], "little")
+
+
+def _directory_entry(data: bytes | bytearray, name: bytes) -> int:
+    """Where the central directory's entry of the member ``name`` starts (APPNOTE.TXT, 4.3.12):
+    the directory starts where its end record says (4.3.16), and each entry is 46 bytes with
+    its name, its extra field and its comment."""
+    entry = _number(data, data.rfind(b"PK\x05\x06") + 16, 4)
+    while data[entry + 46 : entry + 46 + _number(data, entry + 28)] != name:
+        entry += (
+            46 + _number(data, entry + 28) + _number(data, entry + 30) + _number(data, entry + 32)
+        )
+    return entry
+
+
+def patched(
+    path: Path, sample: Path, name: str, *, flags: int = 0, method: int | None = None
+) -> Path:
+    """The ZIP ``sample`` at ``path``, its member ``name``'s headers changed: ``flags`` set in
+    its general purpose flags and, where given, ``method`` as its compression method, in its
+    local header (APPNOTE.TXT, 4.3.7: flags at 6, method at 8) and in its entry of the central
+    directory (4.3.12: flags at 8, method at 10)."""
+    data = bytearray(sample.read_bytes())
+    with zipfile.ZipFile(sample) as archive:
+        local = archive.getinfo(name).header_offset
+    for start, flags_at, method_at in (
+        (local, 6, 8),
+        (_directory_entry(data, name.encode()), 8, 10),
+    ):
+        bits = _number(data, start + flags_at) | flags
+        data[start + flags_at : start + flags_at + 2] = bits.to_bytes(2, "little")
+        if method is not None:
+            data[start + method_at : start + method_at + 2] = method.to_bytes(2, "little")
+    path.write_bytes(bytes(data))
+    return path
+
+
 def provenance(readme: str, sample: Path) -> str:
     row = f"| `{sample.relative_to(FILES)}` |"
     assert row in readme, f"{sample.name} has its provenance row"
@@ -497,6 +543,61 @@ def test_parse_bulk_codes_reads_the_csv_members_alone(tmp_path: Path) -> None:
     """
     path = mddw_with(tmp_path / "note.zip", "README.txt", b"a note, and no list\r\n\xff")
     assert list(parse_bulk_codes(path)) == list(parse_bulk_codes(MDDW))
+
+
+def test_parse_bulk_csv_refuses_an_encrypted_table(tmp_path: Path) -> None:
+    """RL's sample with its table marked encrypted in memory, which ``zipfile`` reads only
+    with a password.
+
+    The sample so changed is an input of the test, not an answer from FAOSTAT.
+    """
+    path = patched(tmp_path / "locked.zip", RL, table_name(RL), flags=ENCRYPTED)
+    with pytest.raises(ValidationError) as refused:
+        next(parse_bulk_csv(path))
+    assert str(refused.value) == (
+        f"faostat: {table_name(RL)} is encrypted, and the parser reads no member that needs "
+        "a password"
+    )
+
+
+def test_parse_bulk_csv_refuses_a_table_compressed_by_a_method_zipfile_lacks(
+    tmp_path: Path,
+) -> None:
+    """RL's sample with its table's compression method set to Deflate64 in memory.
+
+    The sample so changed is an input of the test, not an answer from FAOSTAT.
+    """
+    path = patched(tmp_path / "deflate64.zip", RL, table_name(RL), method=DEFLATE64)
+    with pytest.raises(ValidationError, match=r"^faostat: ") as refused:
+        next(parse_bulk_csv(path))
+    assert str(refused.value).startswith(
+        f"faostat: {table_name(RL)} is stored in a form that the zipfile module does not read: "
+    )
+
+
+@pytest.mark.parametrize(
+    ("flags", "method", "reason"),
+    [
+        (ENCRYPTED, None, "is encrypted, and the parser reads no member that needs a password"),
+        (0, DEFLATE64, "is stored in a form that the zipfile module does not read: "),
+    ],
+    ids=["encrypted", "deflate64"],
+)
+def test_parse_bulk_codes_refuses_a_list_it_cannot_open(
+    tmp_path: Path, flags: int, method: int | None, reason: str
+) -> None:
+    """MDDW's flags marked encrypted, or set to Deflate64, in memory, refused by the list's
+    name once the list before them, the elements, is read.
+
+    The sample so changed is an input of the test, not an answer from FAOSTAT.
+    """
+    flags_list = list_name("_Flags.csv")
+    path = patched(tmp_path / "changed.zip", MDDW, flags_list, flags=flags, method=method)
+    codes = parse_bulk_codes(path)
+    assert next(codes).member == list_name("_Elements.csv")
+    with pytest.raises(ValidationError) as refused:
+        list(codes)
+    assert str(refused.value).startswith(f"faostat: {flags_list} {reason}")
 
 
 @pytest.mark.parametrize("case", ["no table", "two tables", "half", "no ZIP"])
