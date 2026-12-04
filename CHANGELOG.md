@@ -4,6 +4,150 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/) (pre-1.0: breaking changes bump the minor).
 
+## [0.4.0] - 2026-12-04
+
+### Added
+
+- `count_data(domain_code, *, area, item, element, year, filters, null_values)` counts the
+  rows of a query before they are fetched, by FAOSTAT's `no_records`, and returns the count
+  as a whole number, which `meta.total` repeats. It takes the filters of `get_data` and
+  checks their codes as `get_data` does, a count of none as an answer without rows.
+  (https://github.com/xippios/sdk-faostat/issues/24)
+- An answer of `get_data` or `get_series` without rows whose codes are all right names each
+  code in `meta.names`, by its dimension, from the dataset's lists, and its
+  `meta.retrieved_at` is the oldest of those reads too.
+  (https://github.com/xippios/sdk-faostat/issues/86)
+- `get_data` and `get_series` take `filters`, any other dimension of a dataset by its id as
+  `list_dimensions` names it, one code or several: `{"month": "7001"}` in PP or
+  `{"survey": "024_2024"}` in MDDW. An id that `get_data` sends itself, such as `area` or
+  `page_size`, is refused before sending.
+  (https://github.com/xippios/sdk-faostat/issues/22)
+- `get_data`, `get_series` and `list_domains` take `lang`, `en`, `fr` or `es`, `en` the
+  default. FAOSTAT translates a row's headers as it translates its labels, so the rows are
+  read by their columns' types and dimensions and have the same fields in each language.
+  (https://github.com/xippios/sdk-faostat/issues/64)
+- `get_data` takes `null_values`: `True` adds the rows of which FAOSTAT holds nothing,
+  without a unit, a value or flags, where `False`, the default, leaves them out as before.
+  (https://github.com/xippios/sdk-faostat/issues/22)
+- `list_domains` takes `section`, the portal's `download`, `browse` or `compare`, whose
+  lists differ: `browse` leaves the subgroups out, and `compare` some datasets too.
+  (https://github.com/xippios/sdk-faostat/issues/72)
+- `list_codes(domain_code, dimension_id, *, search, show_lists, lang)` lists the codes of
+  any dimension of any dataset as FAOSTAT serves them, FS's `year3` among them, kept for a
+  day. FAOSTAT's empty HTTP 500 to an unknown dataset or dimension raises `NotFoundError`,
+  which names the closest where the list of domains or the structure lacks what was asked.
+  (https://github.com/xippios/sdk-faostat/issues/20,
+  https://github.com/xippios/sdk-faostat/issues/120)
+- `list_dimensions(domain_code, *, lang)` lists the dimensions of any dataset and their
+  parts, over FAOSTAT's `get_dimensions`, each with the id that its data is filtered by
+  and that `list_codes` takes. The answer is kept for a day, and `models.Lang` names the
+  three languages. FAOSTAT's empty HTTP 500 to an unknown dataset raises `NotFoundError`,
+  which names the closest where the list of domains lacks it.
+  (https://github.com/xippios/sdk-faostat/issues/21,
+  https://github.com/xippios/sdk-faostat/issues/120)
+- `parse_bulk_codes(path)` in `xippios.faostat.parse`, from its own module
+  `xippios.faostat.parse.bulk_codes`, reads the code lists beside the table of a ZIP that
+  `download_dataset` wrote, its areas, items, elements and flags among them, so the codes that
+  `parse_bulk_csv` reads have their meaning. Each row of each list is a `BulkCode`, which names
+  its list, and nothing is joined.
+  (ADR-0020, https://github.com/xippios/sdk-faostat/issues/23,
+  https://github.com/xippios/sdk-faostat/issues/116)
+
+### Changed
+
+- `get_series` no longer requires `area`, `item` and `element`, since some datasets lack
+  one, and where `since` and `until` are given it reads the dataset's structure first, one
+  request more, kept for a day, to send the years under `year` or `year3`.
+  (https://github.com/xippios/sdk-faostat/issues/22)
+- `docs/upstream/OBSERVED.md` says what FAOSTAT answers for each of the 69 datasets: its
+  dimensions, their coding systems and the columns of its rows. It names what FAOSTAT does
+  otherwise than documented: it filters by a dimension's id, and ignores `List1Codes` to
+  `List9Codes`, and `year` in FS, which has no such dimension. The refusal of a wrong
+  password is recorded, and raises `AuthError` as before.
+  (https://github.com/xippios/sdk-faostat/issues/95, https://github.com/xippios/sdk-faostat/issues/63,
+  https://github.com/xippios/sdk-faostat/issues/85)
+
+### Fixed
+
+- The docstring of `tests/test_live.py` gives each live test the requests it sends: four for
+  the first, `get_series` on FS by its `year3` codes, the release date's read of the list of
+  domains among them, and two new ones for `count_data`. Its 17 requests and the account's
+  login make the 18 that the nightly `live.yml` log counts.
+  (https://github.com/xippios/sdk-faostat/issues/124)
+- `get_series` on FS filters by `since` and `until`, where FS ignored the `year` filter
+  and answered every period: it sends the codes of FS's `year3` list whose middle year is
+  in the range, `20013` for `2001 / 2000-2002`.
+  (https://github.com/xippios/sdk-faostat/issues/22)
+- `get_data` and `get_series` return the rows that came when the read of the domain's release
+  date fails, with `meta.vintage` `None` and a note in `meta.notes` that names the error, where
+  the call raised that error and the rows were lost.
+  (https://github.com/xippios/sdk-faostat/issues/28)
+- `get_data` and `get_series` read the rows of every dataset as FAOSTAT prints them, where a
+  dataset without an area, an element, an item or a year, and a row without a value, raised
+  `ValidationError`. Each column that no field names stays under FAOSTAT's header in
+  `columns`, as TM's reporter and partner countries do.
+  (https://github.com/xippios/sdk-faostat/issues/27)
+
+### Breaking
+
+- `list_areas`, `list_elements` and `list_items` leave, with their MCP tools and the fifteen
+  code tables of QCL, TCL, FBS, PP and RL that they read. `list_codes(domain_code, "area")`,
+  `"element"` or `"item"` takes their place, for any dataset and in English, French or
+  Spanish, from the list that FAOSTAT serves, kept for a day.
+  (ADR-0001, https://github.com/xippios/sdk-faostat/issues/94,
+  https://github.com/xippios/sdk-core/issues/657)
+- `xippios.faostat.params` leaves, since the package ships no code list. `list_codes` takes
+  the place of its `codes`, `packaged` and `table`, `list_dimensions` that of `DIMENSIONS`
+  and `list_domains` that of `DOMAINS`. `table_name`, `PACKAGE` and `PACKAGED_LISTS` named
+  the files that left, and nothing takes their place.
+  (ADR-0001, https://github.com/xippios/sdk-faostat/issues/94,
+  https://github.com/xippios/sdk-core/issues/657)
+- `get_data` and `get_series` refuse an empty text, `.` and `..` as `domain_code` before
+  sending, as `list_dimensions` and `list_codes` do, where the request left the data
+  operation's path. (https://github.com/xippios/sdk-faostat/issues/108,
+  https://github.com/xippios/sdk-core/issues/657)
+- `get_data` refuses `page_number` without `page_size`, and a `page_size` below 1, before
+  sending, where FAOSTAT answered every row of the query as if unpaged. Give both, with
+  `page_size` from 1, or neither. (https://github.com/xippios/sdk-faostat/issues/24,
+  https://github.com/xippios/sdk-core/issues/657)
+- In QCL, TCL, FBS, PP and RL, `get_data` and `get_series` refuse a wrong code with
+  `InvalidRequestError` in place of `UnknownCode`, its subclass, read from the dataset's
+  lists rather than its packaged table, so an `except UnknownCode` around them no longer
+  catches it. A call of one code per filter is sent first and checked only where it answers
+  no rows, and the refusal names `list_codes` in place of `list_areas`, `list_elements` or
+  `list_items`.
+  (https://github.com/xippios/sdk-faostat/issues/25, https://github.com/xippios/sdk-core/issues/658)
+- `get_data` and `get_series` refuse a wrong code, and a year or a dimension that the
+  dataset lacks, in every dataset, with `InvalidRequestError` naming the closest codes and
+  `list_codes`, where a dataset without a packaged table answered no rows, or rows that
+  ignored the filter, as FS's to `year`. A filter of several codes is checked against the
+  dataset's list before the data, and an answer without rows has the list of each filter
+  read after it. `area_cs` and `item_cs` take only the systems that the dataset's dimensions
+  name, and the filter takes FAO's codes whatever the system, so an M49 code such as
+  `area="840"` is refused in QCL.
+  (https://github.com/xippios/sdk-faostat/issues/25, https://github.com/xippios/sdk-faostat/issues/26,
+  https://github.com/xippios/sdk-core/issues/657)
+- `get_series` refuses `since` and `until` where they cannot filter, in a dataset with
+  neither `year` nor `year3`, such as MDDW, and in FS for a range that no period of its
+  `year3` list is centred in, where it sent a year filter that FAOSTAT ignored or refused.
+  Leave them out, and filter by the dataset's own dimensions in `filters`.
+  (https://github.com/xippios/sdk-faostat/issues/22, https://github.com/xippios/sdk-core/issues/657)
+- `parse_bulk_csv` refuses a ZIP whose table is encrypted, or compressed by a method that
+  Python's `zipfile` does not read, with `ValidationError`, where `zipfile`'s `RuntimeError`
+  or `NotImplementedError` came, so an `except RuntimeError` around it no longer catches it.
+  `parse_bulk_codes` refuses such a code list alike.
+  (https://github.com/xippios/sdk-faostat/issues/98, https://github.com/xippios/sdk-core/issues/658)
+- The fields of `DataRecord` that some dataset does not print can be `None`: `area`,
+  `element_code`, `element`, `item`, `year_code`, `year`, `unit`, `value`, `flag` and
+  `flag_description`, of which all but `value` were text. A row that was read before has the
+  same values, and code that reads these fields as text checks for `None`.
+  (https://github.com/xippios/sdk-faostat/issues/27, https://github.com/xippios/sdk-core/issues/659)
+- The wrapper `api.get_code_list` raises `NotFoundError` at FAOSTAT's first HTTP 500
+  without a body, its answer to an unknown dataset or dimension, where it raised
+  `UpstreamError` after four tries, so an `except UpstreamError` around it no longer
+  catches it. (https://github.com/xippios/sdk-faostat/issues/20,
+  https://github.com/xippios/sdk-core/issues/658)
+
 ## [0.3.0] - 2026-11-26
 
 ### Added
