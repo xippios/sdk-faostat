@@ -6,38 +6,41 @@ They need the FAO account: ``FAOSTAT_USERNAME`` and ``FAOSTAT_PASSWORD`` in the
 environment (``live.yml`` passes the org secrets to its ``pytest -m live`` step only).
 Five tests come first, so that they run first: ``get_series`` on FS by the codes of its
 ``year3`` list, Afghanistan's (area 2) item 21010 for the middle year 2001, which sends FS's
-structure, its ``year3`` list and the data, three requests, the structure and the list kept
+structure, its ``year3`` list and the data, and the list of domains for the release date,
+the run's first look-up of one, four requests, the structure and the ``year3`` list kept
 for a day for the tests that read them later; ``get_data`` on PP by its ``month`` in
 French, January's wheat price in the United States of America in 2020, one request;
 ``list_domains`` with ``section=compare``, one request; and ``get_data`` on FS with two
 element codes, the second the code that FS's rows print, refused after FS's element list,
 one request, the structure read from the cache, and no data request; and ``count_data`` on
 QCL, the United States' wheat production in every year, which reads QCL's structure, kept
-for ``get_series``'s test, and sends the count, two requests, one of them new to the run.
+for ``get_series``'s test, and sends the count, two requests, both new to the run.
 ``get_data`` has one per domain of ``DOMAINS``, QCL, TCL, FBS, PP and RL, each on the
 smallest slice with codes every one of them has, the
 United States of America (area 231) in 2020, cut to its first five rows with
-``page_size=5`` and ``page_number=1``. ``get_series`` has one, on the replay tests'
-slice: wheat production in the United States of America, 2015 to 2021, QCL's
+``page_size=5`` and ``page_number=1``, one request each. ``get_series`` has one, on the
+replay tests' slice: wheat production in the United States of America, 2015 to 2021, QCL's
 ``area`` 231, ``item`` 15 and ``element`` 2510, which reads QCL's structure first, from
-the cache that the count filled, one request. ``list_domains`` has one.
+the cache that the count filled, one request. ``list_domains`` has one, no request.
 ``list_dimensions`` has one, FS's structure, and ``list_codes`` one, FS's ``year3`` codes,
-which the client's cache keeps for a day from the first test. The other look-ups
-of the release dates, ``get_series``'s among them, and ``list_domains`` answer from the
-client's cache, which lives for the run, and each ``get_data`` test's check that every
-column the answer prints is named or kept in ``columns`` reads its data request from the
-cache as well. The bulk tasks have one each, without the account:
-``list_bulk_datasets``'s fetches the catalogue, and ``download_dataset``'s downloads
-MDDW's ZIP, the smallest dataset's, to a temporary file and reads its table with
+which the client's cache keeps for a day from the first test, no request each. The other
+look-ups of the release dates, ``get_series``'s among them, and ``list_domains`` answer
+from the client's cache, which lives for the run, and each ``get_data`` test's check that
+every column the answer prints is named or kept in ``columns`` reads its data request from
+the cache as well. The bulk tasks have one each, without the account:
+``list_bulk_datasets``'s fetches the catalogue, one request, and ``download_dataset``'s
+downloads MDDW's ZIP, the smallest dataset's, to a temporary file and reads its table with
 ``parse_bulk_csv`` and its code lists with ``parse_bulk_codes``, the live parser test of the
 file kinds ``bulk-csv`` and ``bulk-codes``, which one ZIP holds (sdk-core ADR-0020, decision
-6), its look-up in the catalogue a cache hit, and a guard fails either test if a request goes
-through the account's login.
+6), one request, its look-up in the catalogue a cache hit, and a guard fails either test if
+a request goes through the account's login.
 
 The package ships no code list (ADR-0001), so no list is compared with upstream's each night
 and core's comparison is not imported (sdk-core ADR-0055). Core's testing plugin prints the
 run's requests as ``requests sent by the live run: <n>``, the count that ``live.yml``'s log
-holds. The tests assert shape and release metadata, never values, which FAOSTAT revises.
+holds: the 17 requests above and the account's login, which the first test's first request
+sends, 18 when every test runs and no request is tried again. The tests assert shape and
+release metadata, never values, which FAOSTAT revises.
 A test that checks an answer's time reads the answer's reads back from the client's
 cache, which sends nothing while the run lasts less than the cache keeps an answer, and
 holds the time to the oldest of them (conventions §4).
