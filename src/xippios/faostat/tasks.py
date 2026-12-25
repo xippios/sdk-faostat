@@ -109,9 +109,9 @@ Every task of one dataset takes it by FAOSTAT's name for it, ``domain_code``, po
 definitions' ``type`` so, and every other argument is keyword-only, the ``domain_code`` that
 narrows the definitions among them (conventions §2; sdk-core ADR-0061, decision 5). The
 tasks that send ``domain_code`` in a path, ``get_data``, ``get_series``, ``count_data``,
-``list_dimensions``, ``list_codes``, ``list_definition_types``, ``list_definitions`` and
-``list_bulk_downloads``, refuse an empty text, ``.`` and ``..`` before any request, since
-the request would ask for another path than the operation's
+``list_dimensions``, ``list_codes``, ``list_definition_types``, ``list_definitions``,
+``get_metadata`` and ``list_bulk_downloads``, refuse an empty text, ``.`` and ``..`` before
+any request, since the request would ask for another path than the operation's
 (https://github.com/xippios/sdk-faostat/issues/108), and ``list_definitions`` refuses such a
 ``type`` likewise. Every refusal before a request says that nothing was sent (conventions
 §5).
@@ -156,6 +156,14 @@ FAOSTAT's, as it refuses the history of updates of datasets that it has
 core's ``NotFoundError``, raised as it came, with no list read. ``search`` filters in Python
 over every column that a row prints, since each type prints others. ``meta.vintage`` is
 ``None``, as no answer carries a release.
+
+``get_metadata`` answers what FAOSTAT says of one dataset as a whole, from ``get_metadata``
+(``api.get_metadata``), in the language given and cached for five minutes: the numbered
+entries of its metadata in FAOSTAT's order, each text as printed
+(https://github.com/xippios/sdk-faostat/issues/135). Two of the entries hold the days on
+which the metadata was posted and updated. They date the metadata and no release of the
+data, and stay entries, so ``meta.vintage`` is ``None``. FAOSTAT answers an unknown dataset
+with an empty list, which the task refuses as ``list_bulk_downloads`` does.
 
 The package ships no code list: ``list_codes`` reads the codes of every dataset live, in
 place of the copies of five datasets' area, element and item lists that it carried up to
@@ -239,6 +247,7 @@ from xippios.faostat.models import (
     Dimension,
     Domain,
     Lang,
+    MetadataEntry,
     Section,
 )
 from xippios.faostat.parse.bulk_csv import MEMBER_SUFFIX
@@ -250,6 +259,7 @@ __all__ = [
     "count_data",
     "download_dataset",
     "get_data",
+    "get_metadata",
     "get_series",
     "list_bulk_datasets",
     "list_bulk_downloads",
@@ -313,6 +323,7 @@ MCP_CAPS: Mapping[str, ResultCap] = {
             "one dataset's definitions, to see the rest"
         ),
     ),
+    "get_metadata": ResultCap(paged=True),
     "list_bulk_datasets": ResultCap(
         max_rows=100,
         paged=True,
@@ -342,7 +353,8 @@ the note naming ``search``; ``list_dimensions`` keeps the family's, a dataset ha
 handful of dimensions, and so does ``list_definition_types``, whose recorded lists name 13
 types and 10. ``list_definitions`` takes ``list_codes``'s cap for the same reason: QCL's 244
 areas come whole, and its note names ``domain_code`` too, since a type of all data can hold
-thousands of rows (``docs/upstream/OBSERVED.md``).
+thousands of rows (``docs/upstream/OBSERVED.md``). ``get_metadata`` keeps the family's: the
+recorded metadata of QCL, 60 entries, comes whole.
 
 ``list_bulk_datasets`` takes a cap of its own, 100 rows and 160 KiB (163,840 bytes), so
 the whole catalogue, which an agent needs to choose a dataset, comes uncut (sdk-core
@@ -351,15 +363,14 @@ dataset 399 to 4,104 bytes, its description the most of it, where the family's 6
 would cut it at 39 rows. The note names ``search`` for a catalogue grown past the bound.
 ``list_bulk_downloads`` keeps the family's, a dataset having a handful of files.
 
-Seven caps are paged, ``ResultCap(paged=True)``, so their tools take ``offset`` and a cut
+Eight caps are paged, ``ResultCap(paged=True)``, so their tools take ``offset`` and a cut
 answer's note names the offset to continue with: the next page runs the task again and
 sends nothing new, since ``list_domains``, ``list_definition_types``, ``list_definitions``,
-``list_bulk_datasets`` and ``list_bulk_downloads`` read answers that the client's cache keeps
-for five minutes, and
-``list_codes`` and ``list_dimensions`` answers that it keeps for a day, each far under its
-bound of 8 MiB (sdk-core ADR-0047, as amended). ``get_data`` takes none: it pages by
-FAOSTAT's own ``page_size`` and ``page_number``, which its note names
-(https://github.com/xippios/sdk-faostat/issues/32).
+``get_metadata``, ``list_bulk_datasets`` and ``list_bulk_downloads`` read answers that the
+client's cache keeps for five minutes, and ``list_codes`` and ``list_dimensions`` answers
+that it keeps for a day, each far under its bound of 8 MiB (sdk-core ADR-0047, as amended).
+``get_data`` takes none: it pages by FAOSTAT's own ``page_size`` and ``page_number``, which its
+note names (https://github.com/xippios/sdk-faostat/issues/32).
 ``get_series`` takes none either: it takes any number of codes and years, so one answer
 has no bound of its own and can pass the cache's 8 MiB, past which a continuation would
 send its request again (conventions §8; https://github.com/xippios/sdk-faostat/issues/80).
@@ -1470,8 +1481,8 @@ EMPTY_500: Final = "with HTTP 500 and no body"
 """FAOSTAT's answer to an unknown dataset or dimension and to a type of definitions that its
 list lacks, as a refusal names it."""
 EMPTY_LIST: Final = "with an empty list"
-"""FAOSTAT's answer to the bulk files and to the types of definitions of an unknown dataset,
-as a refusal names it."""
+"""FAOSTAT's answer to the bulk files, the types of definitions and the metadata of an unknown
+dataset, as a refusal names it."""
 API_PATH: Final = httpx.URL(BASE_URL).path
 """The base URL's path, ``/api/v1``, which a refusal names before a wrapper's path."""
 LISTED: Final = 20
@@ -1916,6 +1927,52 @@ async def list_definitions_async(
 
 
 list_definitions = sync(list_definitions_async)
+
+
+async def get_metadata_async(
+    domain_code: str, *, lang: Lang = Lang.EN
+) -> Result[list[MetadataEntry]]:
+    """Get a FAOSTAT dataset's metadata: what it covers, its sources, methods and quality.
+
+    One request to get_metadata, kept for five minutes. Each row is a numbered entry
+    (metadata_code) with its group, label and text: contacts, description, coverage, concepts,
+    units, licence, data collection, validation, imputation, revisions. A text can hold HTML,
+    and metadata_text is null in an entry without a text. It explains the dataset as a
+    whole: list_domains lists the datasets with their release dates, and list_definitions
+    says what a single code, unit or flag means. FAOSTAT answers an unknown dataset with an
+    empty list; the list of domains is then read, and a dataset it lacks raises NotFoundError
+    naming the closest. A call sends the metadata and, after an empty list, the list of
+    domains, each tried up to four times, eight requests at most, a login where the process
+    holds no token, and a login and the request again where FAOSTAT refuses with 401 or 403.
+
+    Args:
+        domain_code: The dataset's code, as ``list_domains`` lists it, e.g. ``"QCL"``
+            (Crops and livestock products) or ``"FS"`` (Suite of Food Security Indicators).
+            An empty text, ``"."`` or ``".."`` is refused before sending.
+        lang: Language of the labels: ``"en"`` (the default), ``"fr"`` or ``"es"``. FAOSTAT
+            can leave a text in English.
+    """
+    _check_dataset(domain_code)
+    language = _member(Lang, lang, "lang")
+    answer = await api.get_metadata.get_metadata(language.value, domain_code)
+    if not answer.payload.data:
+        asked = _sent(api.get_metadata.metadata_path(language.value, domain_code))
+        refused = await _no_dataset(domain_code, asked, EMPTY_LIST)
+        if refused is not None:
+            raise refused
+    meta = ResultMeta(
+        source=SOURCE,
+        endpoint=api.get_metadata.ENDPOINT,
+        retrieved_at=answer.retrieved_at,
+        published_at=None,
+        vintage=None,
+        request={"lang": language.value, "domain_code": domain_code},
+        total=None,
+    )
+    return Result(data=answer.payload.data, meta=meta)
+
+
+get_metadata = sync(get_metadata_async)
 
 
 async def list_bulk_datasets_async(*, search: str | None = None) -> Result[list[BulkDataset]]:

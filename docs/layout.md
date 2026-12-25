@@ -28,9 +28,9 @@ src/xippios/faostat/
                    (getCodeList), get_data, which also holds get_data_no_records, the same
                    request with no_records=true, the four definitions,
                    get_definitions_types, get_definitions_by_type, get_definitions_domain and
-                   get_definitions_domain_by_type, get_dimensions, get_groupsanddomains and
-                   get_updates, which no task calls; and datasets_e, the bulk downloads'
-                   catalogue on bulks-faostat.fao.org, named from its path
+                   get_definitions_domain_by_type, get_dimensions, get_groupsanddomains,
+                   get_metadata and get_updates, which no task calls; and datasets_e, the
+                   bulk downloads' catalogue on bulks-faostat.fao.org, named from its path
   parse/bulk_csv.py  parse_bulk_csv, a bulk ZIP's normalized table read row by row, a
                    generator, and the readers of the archive and its members
   parse/bulk_codes.py  parse_bulk_codes, the code lists beside the table, the file kind
@@ -46,9 +46,10 @@ src/xippios/faostat/
                    HTTP 500, list_definition_types and list_definitions, each over two
                    operations, all data's and, with domain_code, one dataset's, which read
                    the list of types and the list of domains after an empty HTTP 500 or an
-                   empty list, list_bulk_datasets and download_dataset over the bulk
-                   catalogue, and list_bulk_downloads, the bulk files of one dataset, which
-                   reads the list of domains after an empty list
+                   empty list, get_metadata, one dataset's metadata, list_bulk_datasets and
+                   download_dataset over the bulk catalogue, and list_bulk_downloads, the
+                   bulk files of one dataset, which reads the list of domains after an empty
+                   list, as get_metadata does
 tests/
   conftest.py      also logged_in, the recorded login mounted and the process's token
                    forgotten around a test, which a module asks for by its pytestmark;
@@ -57,16 +58,16 @@ tests/
                    datasets_e, download_dataset, get_bulkdownloads, get_code_list,
                    get_data, get_definitions_by_type, get_definitions_domain,
                    get_definitions_domain_by_type, get_definitions_types, get_dimensions,
-                   get_groupsanddomains and get_updates
+                   get_groupsanddomains, get_metadata and get_updates
   fixtures/files/bulk-csv/  MDDW's whole ZIP, RL's table cut to 20 rows, and TCLI's cut
                    likewise beside its four code lists, the samples of the table
   fixtures/files/bulk-codes/  copies of MDDW's and TCLI's ZIPs, byte for byte, the
                    samples of the code lists, since one ZIP holds both file kinds
   test_api.py      the endpoint wrappers on their recordings: get_code_list,
                    get_dimensions, get_updates, its rows against the OpenAPI document,
-                   get_bulkdownloads, the four definitions and datasets_e; and that the
-                   operations that repeat a wrapped one have no wrapper and are named where
-                   they are left out
+                   get_bulkdownloads, the four definitions, get_metadata and datasets_e; and
+                   that the operations that repeat a wrapped one have no wrapper and are
+                   named where they are left out
   test_client.py   the login and classify on the recorded exchanges
   test_parse.py    parse_bulk_csv and parse_bulk_codes, each on the samples of its file
                    kind under tests/fixtures/files/, the copies against their originals,
@@ -107,6 +108,9 @@ tests/
                    columns of each type, a dataset's own types, search and lang, each
                    refusal with the requests it sends, the tools, a cut answer continued
                    from the cache and the route
+  test_metadata.py  get_metadata on its recordings: every entry as printed, the French
+                   labels under the same keys, its refusal of an unknown dataset, the tool, a
+                   cut answer continued from the cache and the route
   test_refresh_upstream.py   the snapshot script's declaration and hooks, offline: its
                    pages, the keyed samples, the attribution and vocabulary, the fields
                    of the document's info, the terms page's converter, the pages' notes,

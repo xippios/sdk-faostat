@@ -567,6 +567,7 @@ def test_lang_holds_the_values_of_the_openapi_document() -> None:
     assert [member.value for member in Lang] == values
     for task in (
         tasks.get_data,
+        tasks.get_metadata,
         tasks.get_series,
         tasks.list_codes,
         tasks.list_definition_types,

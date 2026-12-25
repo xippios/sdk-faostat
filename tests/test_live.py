@@ -30,20 +30,20 @@ every column the answer prints is named or kept in ``columns`` reads its data re
 the cache as well. ``list_bulk_downloads`` has one, QCL's files, one request with the
 account. ``list_definition_types`` has two, the types of all data and QCL's, and
 ``list_definitions`` two, the flags of all data and QCL's units, one request each, so that each
-of the four operations of the definitions is sent once, for a small answer. The two tasks
-over the bulk host have one each, without the account:
-``list_bulk_datasets``'s fetches the catalogue, one request, and ``download_dataset``'s
-downloads MDDW's ZIP, the smallest dataset's, to a temporary file and reads its table with
-``parse_bulk_csv`` and its code lists with ``parse_bulk_codes``, the live parser test of the
-file kinds ``bulk-csv`` and ``bulk-codes``, which one ZIP holds (sdk-core ADR-0020, decision
-6), one request, its look-up in the catalogue a cache hit, and a guard fails either test if
-a request goes through the account's login.
+of the four operations of the definitions is sent once, for a small answer. ``get_metadata``
+has one, QCL's metadata, one request. The two tasks over the bulk host have one each, without
+the account: ``list_bulk_datasets``'s fetches the catalogue, one request, and
+``download_dataset``'s downloads MDDW's ZIP, the smallest dataset's, to a temporary file and
+reads its table with ``parse_bulk_csv`` and its code lists with ``parse_bulk_codes``, the live
+parser test of the file kinds ``bulk-csv`` and ``bulk-codes``, which one ZIP holds (sdk-core
+ADR-0020, decision 6), one request, its look-up in the catalogue a cache hit, and a guard fails
+either test if a request goes through the account's login.
 
 The package ships no code list (ADR-0001), so no list is compared with upstream's each night
 and core's comparison is not imported (sdk-core ADR-0055). Core's testing plugin prints the
 run's requests as ``requests sent by the live run: <n>``, the count that ``live.yml``'s log
-holds: the 22 requests above and the account's login, which the first test's first request
-sends, 23 when every test runs and no request is tried again. The tests assert shape and
+holds: the 23 requests above and the account's login, which the first test's first request
+sends, 24 when every test runs and no request is tried again. The tests assert shape and
 release metadata, never values, which FAOSTAT revises.
 A test that checks an answer's time reads the answer's reads back from the client's
 cache, which sends nothing while the run lasts less than the cache keeps an answer, and
@@ -77,6 +77,7 @@ from xippios.faostat.models import (
     Dimension,
     Domain,
     Lang,
+    MetadataEntry,
     Section,
 )
 from xippios.faostat.parse.bulk_codes import parse_bulk_codes
@@ -340,6 +341,26 @@ async def test_list_definitions(type_: str, domain: str | None, endpoint: str) -
     assert all(row.columns == {} for row in rows), "no column without a field"
     assert result.meta.endpoint == endpoint
     assert result.meta.vintage is None
+
+
+async def test_get_metadata() -> None:
+    """QCL's metadata, one request: every entry numbered and labelled, most with a text."""
+    result = await tasks.get_metadata_async("QCL")
+    entries = result.data
+    assert entries
+    assert all(isinstance(entry, MetadataEntry) for entry in entries)
+    assert {entry.domain_code for entry in entries} == {"QCL"}
+    assert all(entry.metadata_group_label and entry.metadata_label for entry in entries)
+    codes = [entry.metadata_code for entry in entries]
+    assert len(set(codes)) == len(codes), "one entry per code"
+    orders = [entry.ord for entry in entries]
+    assert orders == sorted(orders), "in FAOSTAT's order"
+    assert any(entry.metadata_text for entry in entries)
+    assert all(entry.columns == {} for entry in entries), "no key without a field"
+    assert result.meta.endpoint == "get_metadata"
+    assert result.meta.vintage is None
+    answer = await api.get_metadata.get_metadata("en", "QCL")  # a cache hit
+    assert_dated_by_its_reads(result.meta.retrieved_at, answer.retrieved_at)
 
 
 @pytest.fixture

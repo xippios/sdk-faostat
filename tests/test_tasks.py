@@ -27,6 +27,7 @@ pytestmark = pytest.mark.usefixtures("logged_in")
 TOOLS = (
     "count_data",
     "get_data",
+    "get_metadata",
     "get_series",
     "list_bulk_datasets",
     "list_bulk_downloads",
@@ -96,6 +97,7 @@ def test_the_package_keeps_no_empty_stub_of_the_scaffold(module: str) -> None:
 CODED_TASKS = (
     "count_data",
     "get_data",
+    "get_metadata",
     "get_series",
     "list_bulk_downloads",
     "list_dimensions",
@@ -144,6 +146,8 @@ REFUSED_BEFORE_SENDING: dict[str, tuple[str, tuple[Any, ...], dict[str, Any]]] =
     "a code list's domain_code of no segment": ("list_codes", ("", "area"), {}),
     "a file list's domain_code of no segment": ("list_bulk_downloads", ("..",), {}),
     "a file list's language of none": ("list_bulk_downloads", ("QCL",), {"lang": "de"}),
+    "a metadata's domain_code of no segment": ("get_metadata", ("",), {}),
+    "a metadata's language of none": ("get_metadata", ("QCL",), {"lang": "de"}),
     "a type list's domain_code of no segment": ("list_definition_types", (), {"domain_code": ""}),
     "a type list's language of none": ("list_definition_types", (), {"lang": "de"}),
     "a definition's type of no segment": ("list_definitions", ("..",), {}),
@@ -203,6 +207,7 @@ def test_a_refusal_that_names_a_task_names_its_tool_too(
 
 
 PAGED_TOOLS = (
+    "get_metadata",
     "list_bulk_datasets",
     "list_bulk_downloads",
     "list_codes",
