@@ -152,9 +152,10 @@ was refused: the type with the closest, or the dataset. A right call sends one r
 dataset or a type that the list names keeps its empty list (sdk-core ADR-0061, decision 6), and
 an empty HTTP 500 to such a type is ``UpstreamError``, since the type is right and the failure
 FAOSTAT's, as it refuses the history of updates of datasets that it has
-(``docs/upstream/OBSERVED.md``). ``search`` filters in Python over
-every column that a row prints, since each type prints others. ``meta.vintage`` is ``None``,
-as no answer carries a release.
+(``docs/upstream/OBSERVED.md``). An HTTP 404, which FAOSTAT was not seen to answer there, is
+core's ``NotFoundError``, raised as it came, with no list read. ``search`` filters in Python
+over every column that a row prints, since each type prints others. ``meta.vintage`` is
+``None``, as no answer carries a release.
 
 The package ships no code list: ``list_codes`` reads the codes of every dataset live, in
 place of the copies of five datasets' area, element and item lists that it carried up to
@@ -225,7 +226,7 @@ from xippios.core import (
 )
 
 from xippios.faostat import api
-from xippios.faostat._client import BASE_URL, FILTER_REFUSAL, SOURCE, client
+from xippios.faostat._client import BASE_URL, FILTER_REFUSAL, SOURCE, client, refused_empty
 from xippios.faostat.models import (
     BulkDataset,
     BulkDownload,
@@ -1798,7 +1799,7 @@ async def _refused_definitions(
         return UpstreamError(
             f"500 from {asked}: FAOSTAT answered with no body, as it answers a type that it "
             f"lacks, but {read}, read next, names {type!r}, so the type is right and the "
-            "failure is FAOSTAT's. The definitions were asked for once; ask again later.",
+            "failure is FAOSTAT's. This HTTP 500 was not tried again; ask again later.",
             status=500,
             body="",
             source=SOURCE,
@@ -1886,6 +1887,8 @@ async def list_definitions_async(
     try:
         answer = await definitions
     except NotFoundError as error:
+        if not refused_empty(error):
+            raise
         refused = await _refused_definitions(type, domain_code, _sent(path), EMPTY_500)
         if refused is None:
             raise

@@ -20,6 +20,7 @@ src/xippios/faostat/
                    USERNAME_ENV and PASSWORD_ENV, the refusals classify maps,
                    CREDENTIAL_REFUSALS, FILTER_REFUSAL, UNKNOWN_DOMAIN and the empty
                    HTTP 500 of the structure, the code lists and the definitions of a type,
+                   refused_empty, which tells the error of such a 500 from core's of a 404,
                    and CACHE_LIFETIMES, a day for the structure and the code lists and five
                    minutes for the rest
   api/             one module per operation of the OpenAPI document, named after its

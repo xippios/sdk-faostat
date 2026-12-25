@@ -379,6 +379,16 @@ def classify(response: httpx.Response) -> XippiosError | None:
     return None
 
 
+def refused_empty(error: NotFoundError) -> bool:
+    """Whether ``error`` is ``classify``'s of an empty HTTP 500, not core's of an HTTP 404.
+
+    Core raises ``NotFoundError`` for a 404 too, and begins its message with the status, where
+    ``classify`` begins with ``FAOSTAT answered``. The message tells them apart, not a class
+    of ``classify``'s own, whose name would stand in the tool's and the route's errors.
+    """
+    return error.message.startswith("FAOSTAT answered ")
+
+
 config = ClientConfig(
     source=SOURCE,
     version=__version__,
@@ -415,4 +425,5 @@ __all__ = [
     "classify",
     "client",
     "config",
+    "refused_empty",
 ]
