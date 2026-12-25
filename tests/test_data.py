@@ -41,7 +41,13 @@ import pytest
 import respx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from xippios.core import InvalidRequestError, MemoryCache, NotFoundError, UnknownCode
+from xippios.core import (
+    InvalidRequestError,
+    MemoryCache,
+    NotFoundError,
+    UnknownCode,
+    UpstreamError,
+)
 from xippios.core.mcp import ToolSet, build_server
 from xippios.core.testing import (
     Fixture,
@@ -286,12 +292,13 @@ def test_get_data_page(replay_fixture: ReplayFixture) -> None:
     [
         ({"page_number": 2}, "QCL_page_number_alone"),
         ({"page_size": 0, "page_number": 1}, "QCL_page_size_0"),
+        ({"page_size": 2, "page_number": 0}, "QCL_page_number_0"),
     ],
 )
 def test_faostat_answers_a_paging_without_a_page_with_every_row(
     paging: dict[str, int], case: str
 ) -> None:
-    """The recordings of the two pagings that ``get_data`` refuses: FAOSTAT answered each with
+    """The recordings of three pagings that ``get_data`` refuses: FAOSTAT answered each with
     every row of the query, its seven years, as if it had been sent unpaged."""
     query = recorded_query(recorded(GET_DATA, case))
     assert {name: query[name] for name in paging} == {
@@ -299,6 +306,38 @@ def test_faostat_answers_a_paging_without_a_page_with_every_row(
     }
     assert "page_size" in paging or "page_size" not in query
     assert [row.year for row in recorded_rows(case)] == [str(year) for year in range(2015, 2022)]
+
+
+@pytest.mark.anyio
+async def test_the_wrapper_raises_faostats_refusal_of_a_negative_page_number(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """The recorded HTTP 500 to ``page_number=-1``, a fault of FAOSTAT's own query, reaches
+    only a caller of the wrapper: core's client asks as often as after any 5xx, and
+    ``classify`` leaves the last answer to it."""
+    case = "QCL_page_number_minus_1"
+    query = recorded_query(recorded(GET_DATA, case))
+    route = replay_fixture(GET_DATA, case)
+    with pytest.raises(UpstreamError) as raised:
+        await api.get_data.get_data(
+            "en",
+            "QCL",
+            area="231",
+            element="2510",
+            item="15",
+            year=query["year"],
+            page_size=2,
+            page_number=-1,
+            show_codes=True,
+            show_unit=True,
+            show_flags=True,
+            show_notes=True,
+            output_type="objects",
+        )
+    assert sent_query(route) == query
+    assert raised.value.status == 500
+    assert "Incorrect syntax near" in str(raised.value.body)
+    assert route.call_count == config.retry.max_attempts
 
 
 @pytest.mark.parametrize(

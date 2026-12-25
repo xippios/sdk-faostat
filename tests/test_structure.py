@@ -644,22 +644,23 @@ def openapi_lang() -> tuple[str, list[str]]:
     return default[1], re.findall(r"- (\w+)", values[1])
 
 
+WITHOUT_LANG = {"count_data", "download_dataset", "list_bulk_datasets"}
+"""The tasks that take no ``lang``: a count prints no label, and neither the bulk catalogue nor
+a dataset's ZIP is asked for by language."""
+
+
 def test_lang_holds_the_values_of_the_openapi_document() -> None:
-    """``Lang``, written by hand, holds the ``lang`` schema's values in its order, and the
-    tasks that take it take its default (sdk-core ADR-0061, decision 12)."""
+    """``Lang``, written by hand, holds the ``lang`` schema's values in its order, and every
+    task that takes it takes its default (sdk-core ADR-0061, decision 12). The tasks are read
+    from ``tasks.__all__``, so none is left out
+    (https://github.com/xippios/sdk-faostat/issues/146)."""
     default, values = openapi_lang()
     assert [member.value for member in Lang] == values
-    for task in (
-        tasks.get_data,
-        tasks.get_metadata,
-        tasks.get_series,
-        tasks.list_codes,
-        tasks.list_definition_types,
-        tasks.list_definitions,
-        tasks.list_dimensions,
-        tasks.list_domains,
-    ):
-        assert inspect.signature(task).parameters["lang"].default == default
+    signatures = {name: inspect.signature(getattr(tasks, name)) for name in tasks.__all__}
+    without = {name for name, taken in signatures.items() if "lang" not in taken.parameters}
+    assert without == WITHOUT_LANG, "a task without lang says so there"
+    for name in signatures.keys() - without:
+        assert signatures[name].parameters["lang"].default == default, name
     text = OPENAPI.read_text(encoding="utf-8")
     code_list = text[text.index("operationId: getCodeList") :]
     lang_parameter = code_list[: code_list.index("name: dimension_id")]
