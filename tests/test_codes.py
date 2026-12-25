@@ -20,7 +20,9 @@ unknown dataset's empty HTTP 500, which one test serves at QCL's structure; and
 ``QCL_element_5510_empty``, the rows' element code sent as a filter,
 ``QCL_840_M49_15_2510_2020``, an M49 code sent with ``area_cs=M49``, and
 ``FS_2_21010_year3_20002002``, the code of a period that FS's rows print, sent as its
-``year3`` filter; and ``QCL_page_past_the_end``, an answer without rows to right codes.
+``year3`` filter; ``QCL_page_past_the_end``, an answer without rows to right codes; and
+``XXX_unknown_domain_500``, the refusal of an unknown domain, which one test serves at a code
+with a slash.
 Every expected code and label is read from the recordings, never pinned beside them.
 """
 
@@ -32,7 +34,13 @@ from typing import Any
 import httpx
 import pytest
 import respx
-from xippios.core import InvalidRequestError, UnknownCode, UpstreamError, closest
+from xippios.core import (
+    InvalidRequestError,
+    NotFoundError,
+    UnknownCode,
+    UpstreamError,
+    closest,
+)
 from xippios.core.testing import (
     Fixture,
     ReplayFixture,
@@ -41,7 +49,7 @@ from xippios.core.testing import (
     sent_query,
 )
 
-from xippios.faostat import get_data, get_series, tasks
+from xippios.faostat import api, get_data, get_series, tasks
 from xippios.faostat._client import BASE_URL, config
 from xippios.faostat.mcp import server
 from xippios.faostat.models import CodeResponse, DataResponse
@@ -367,6 +375,24 @@ def test_a_refused_structure_of_a_listed_dataset_is_a_failure_of_faostat_before_
         getattr(tasks, name)("QCL", **given)
     assert str(raised.value).startswith("500 from GET /api/v1/en/dimensions/QCL: ")
     assert requests(respx_mock) == ["/en/dimensions/QCL", "/en/groupsanddomains"]
+
+
+@pytest.mark.parametrize("name", ["get_data", "get_series"])
+def test_a_dataset_with_a_slash_is_asked_for_its_data_once_and_is_not_found(
+    replay_fixture: ReplayFixture, respx_mock: respx.MockRouter, name: str
+) -> None:
+    """With one code per filter and no years to place, no structure is read first. The slash is
+    sent quoted, so ``Q/CL`` is one code, which FAOSTAT lacks.
+
+    NOT RECORDED: the recorded refusal of an unknown domain, served at the data of ``Q/CL``,
+    which FAOSTAT was never asked for (conventions §10, kind 3)."""
+    path = api.get_data.data_path("en", "Q/CL")
+    assert path == "/en/data/Q%2FCL"
+    replay_fixture(GET_DATA, "XXX_unknown_domain_500", url=f"{BASE_URL}{path}")
+    with pytest.raises(NotFoundError) as raised:
+        getattr(tasks, name)("Q/CL", item="15")
+    assert str(raised.value).startswith("FAOSTAT has no domain 'Q/CL': ")
+    assert len(requests(respx_mock)) == 1, "not tried again"
 
 
 def test_a_dimension_the_dataset_lacks_is_refused_after_rows_that_ignore_it(
