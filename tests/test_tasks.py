@@ -31,6 +31,8 @@ TOOLS = (
     "list_bulk_datasets",
     "list_bulk_downloads",
     "list_codes",
+    "list_definition_types",
+    "list_definitions",
     "list_dimensions",
     "list_domains",
 )
@@ -98,7 +100,8 @@ CODED_TASKS = (
     "list_bulk_downloads",
     "list_dimensions",
 )
-"""The tasks that send FAOSTAT's path parameter ``domain_code``, under upstream's name."""
+"""The tasks of one dataset, which send FAOSTAT's path parameter ``domain_code``, under
+upstream's name. The two tasks of the definitions take it too, as an optional filter."""
 
 
 @pytest.mark.parametrize("name", CODED_TASKS)
@@ -141,6 +144,15 @@ REFUSED_BEFORE_SENDING: dict[str, tuple[str, tuple[Any, ...], dict[str, Any]]] =
     "a code list's domain_code of no segment": ("list_codes", ("", "area"), {}),
     "a file list's domain_code of no segment": ("list_bulk_downloads", ("..",), {}),
     "a file list's language of none": ("list_bulk_downloads", ("QCL",), {"lang": "de"}),
+    "a type list's domain_code of no segment": ("list_definition_types", (), {"domain_code": ""}),
+    "a type list's language of none": ("list_definition_types", (), {"lang": "de"}),
+    "a definition's type of no segment": ("list_definitions", ("..",), {}),
+    "a definition's domain_code of no segment": (
+        "list_definitions",
+        ("unit",),
+        {"domain_code": "."},
+    ),
+    "a definition's language of none": ("list_definitions", ("unit",), {"lang": "de"}),
     "a dimension_id of no segment": ("list_codes", ("QCL", "."), {}),
     "a filter without an id": ("get_data", ("PP",), {"area": "231", "filters": {"": "7001"}}),
     "a filter of count_data's option": (
@@ -194,6 +206,8 @@ PAGED_TOOLS = (
     "list_bulk_datasets",
     "list_bulk_downloads",
     "list_codes",
+    "list_definition_types",
+    "list_definitions",
     "list_dimensions",
     "list_domains",
 )

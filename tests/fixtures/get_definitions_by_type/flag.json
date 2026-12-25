@@ -1,0 +1,45 @@
+{
+  "recorded_at": "2026-12-25T07:09:00.165451Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/en/definitions/types/flag"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 33,\"datasource\": \"PRODUCTION\",\"output_type\": \"OBJECTS\"},\"data\": [{\"Flag\":\"A\",\"Flags\":\"Official figure\"},{\"Flag\":\"A\",\"Flags\":\"Official value\"},{\"Flag\":\"B\",\"Flags\":\"Time series break\"},{\"Flag\":\"E\",\"Flags\":\"Estimated value\"},{\"Flag\":\"F\",\"Flags\":\"Forecast value\"},{\"Flag\":\"I\",\"Flags\":\"Value imputed by a receiving agency\"},{\"Flag\":\"L\",\"Flags\":\"Missing value; data exist but were not collected\"},{\"Flag\":\"M\",\"Flags\":\"Missing value; data cannot exist\"},{\"Flag\":\"O\",\"Flags\":\"Missing value\"},{\"Flag\":\"P\",\"Flags\":\"Provisional value\"},{\"Flag\":\"Q\",\"Flags\":\"Missing value; suppressed\"},{\"Flag\":\"U\",\"Flags\":\"Low reliability\"},{\"Flag\":\"X\",\"Flags\":\"Figure from external organization\"},{\"Flag\":\"X\",\"Flags\":\"Value from external organization\"}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Fri, 25 Dec 2026 07:09:02 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Miss from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 bc2f3ba3eac4faccaa0eab0847770130.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 200
+  }
+}

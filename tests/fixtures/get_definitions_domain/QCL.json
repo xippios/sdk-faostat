@@ -1,0 +1,45 @@
+{
+  "recorded_at": "2026-12-25T07:08:13.175469Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/en/definitions/domain/QCL"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 12,\"datasource\": \"PRODUCTION\",\"output_type\": \"OBJECTS\"},\"data\": [{\"code\":\"area\",\"label\":\"Country/Region\",\"id\":\"area\",\"subdimension_id\":\"area\"},{\"code\":\"areagroup\",\"label\":\"Country Group\",\"id\":\"area\",\"subdimension_id\":\"area\"},{\"code\":\"element\",\"label\":\"Element\",\"id\":\"element\",\"subdimension_id\":\"element\"},{\"code\":\"item\",\"label\":\"Item\",\"id\":\"item\",\"subdimension_id\":\"item\"},{\"code\":\"itemfactor\",\"label\":\"Item Groups with Factor\",\"id\":\"item\",\"subdimension_id\":\"item\"},{\"code\":\"itemgroup\",\"label\":\"Item Group\",\"id\":\"item\",\"subdimension_id\":\"item\"},{\"code\":\"year\",\"label\":\"Year\",\"id\":\"year\",\"subdimension_id\":\"year\"},{\"code\":\"flag\",\"label\":\"Flags\",\"id\":\"flag\",\"subdimension_id\":\"flag\"},{\"code\":\"glossary\",\"label\":\"Glossary\",\"id\":\"glossary\",\"subdimension_id\":\"glossary\"},{\"code\":\"unit\",\"label\":\"Units\",\"id\":\"unit\",\"subdimension_id\":\"unit\"}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Fri, 25 Dec 2026 07:08:14 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Miss from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 bc2f3ba3eac4faccaa0eab0847770130.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 200
+  }
+}

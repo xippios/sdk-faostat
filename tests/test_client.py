@@ -9,7 +9,9 @@ both scrubbed, HTTP 400 ``NotAuthorizedException``, recorded on 2026-12-03;
 ``get_data/unauthorized_401``, a data query without a bearer, HTTP 401 ``Missing
 Authorization Header``; ``get_data/forbidden_403``, the same with ``Bearer invalid``,
 HTTP 403 ``Authentication Failed``; ``get_data/no_filter_500`` and
-``get_data/XXX_unknown_domain_500``, the two refusals ``classify`` maps.
+``get_data/XXX_unknown_domain_500``, two refusals ``classify`` maps. The others that it maps
+each have an empty body: those of the structure and the code lists (``EMPTY_500S``) and those
+of the definitions of a type (``TYPE_500S``).
 
 In every test the account's variables hold core's placeholder, which core's plugin sets for
 each secret variable of ``_client.ENV_VARS``, the replayed login answers it with the scrubbed token
@@ -527,6 +529,43 @@ def test_classify_maps_an_empty_500_of_the_structure_or_a_code_list(
         "list_domains names the datasets and list_dimensions their dimensions (over MCP, "
         "the tools faostat_list_domains and faostat_list_dimensions)"
     )
+
+
+TYPE_500S = [
+    ("get_definitions_by_type", "xxx_unknown_type_500"),
+    ("get_definitions_domain_by_type", "QCL_purpose_lacking_type_500"),
+]
+"""The definitions' refusals of a type that no list names and of one that the dataset's list
+lacks, each HTTP 500 with an empty body, recorded on 2026-12-25."""
+
+
+@pytest.mark.parametrize(("endpoint", "case"), TYPE_500S, ids=[case for _, case in TYPE_500S])
+def test_classify_maps_an_empty_500_of_the_definitions_of_a_type(endpoint: str, case: str) -> None:
+    """Not found, naming the task that lists the types and its tool."""
+    fixture = recorded(endpoint, case)
+    assert fixture.response.status == 500
+    assert not fixture.response.content, "no body"
+    error = classify(response_from_fixture(fixture))
+    assert isinstance(error, NotFoundError)
+    path = httpx.URL(fixture.request.url).path
+    assert str(error) == (
+        f"FAOSTAT answered GET {path} with HTTP 500 and no body, as it answers a type of "
+        "definition that its list of types lacks; list_definition_types names the types, with "
+        "domain_code a dataset's own (over MCP, the tool faostat_list_definition_types)"
+    )
+
+
+@pytest.mark.parametrize("path", ["/en/definitions/types", "/en/definitions/domain/QCL"])
+def test_classify_leaves_an_empty_500_of_a_list_of_types_to_core(path: str) -> None:
+    """NOT RECORDED: the recorded empty HTTP 500 of an unknown type, its request replaced in
+    memory by one for a list of types, which FAOSTAT was not seen to refuse (conventions §10,
+    kind 4)."""
+    refused = response_from_fixture(recorded("get_definitions_by_type", "xxx_unknown_type_500"))
+    moved = httpx.Response(
+        500, headers=refused.headers, request=httpx.Request("GET", f"{BASE_URL}{path}")
+    )
+    assert classify(moved) is None
+    assert classify(refused) is not None
 
 
 def test_classify_leaves_a_500_with_a_body_at_a_code_list_to_core() -> None:

@@ -1,0 +1,45 @@
+{
+  "recorded_at": "2026-12-25T07:08:58.101023Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/en/definitions/domain/QCL/element"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 20,\"datasource\": \"PRODUCTION\",\"output_type\": \"OBJECTS\"},\"data\": [{\"Element Code\":\"5312\",\"Element\":\"Area harvested\",\"Unit\":\"ha\",\"Description\":\"Data refer to the area from which a crop is gathered. Area harvested, therefore, excludes the area from which, although sown or planted, there was no harvest due to damage, failure, etc. It is usually net for temporary crops and some times gross for permanent crops. Net area differs from gross area insofar as the latter includes uncultivated patches, footpaths, ditches, headlands, shoulders, shelterbelts, etc.If the crop under consideration is harvested more than once during the year as a consequence of successive cropping (i.e. the same crop is sown or planted more than once in the same field during the year), the area is counted as many times as harvested. On the contrary, area harvested will be recorded only once in the case of successive gathering of the crop during the year from the same standing crops. With regard to mixed and associated crops, the area sown relating to each crop should be reported separately. When the mixture refers to particular crops, generally grains, it is recommended to treat the mixture as if it were a single crop; therefore, area sown is recorded only for the crop reported. Source: FAO Statistics Division\"},{\"Element Code\":\"5423\",\"Element\":\"Extraction Rate\",\"Unit\":\"100 g/t\",\"Description\":\"\"},{\"Element Code\":\"5412\",\"Element\":\"Yield\",\"Unit\":\"kg/ha\",\"Description\":\"\"},{\"Element Code\":\"5413\",\"Element\":\"Yield\",\"Unit\":\"No/An\",\"Description\":\"\"},{\"Element Code\":\"5417\",\"Element\":\"Yield/Carcass Weight\",\"Unit\":\"kg/An\",\"Description\":\"\"},{\"Element Code\":\"5424\",\"Element\":\"Yield/Carcass Weight\",\"Unit\":\"g/An\",\"Description\":\"\"},{\"Element Code\":\"5510\",\"Element\":\"Production\",\"Unit\":\"t\",\"Description\":\"Amount produced in the year\"},{\"Element Code\":\"5513\",\"Element\":\"Production\",\"Unit\":\"1000 No\",\"Description\":\"Figures relate to the total domestic production whether inside or outside the agricultural sector, i.e. it includes non-commercial production and production from kitchen gardens. Unless otherwise indicated, production is reported at the farm level for crop and livestock products (i.e. in the case of crops, excluding harvesting losses) and in terms of live weight for fish items (i.e. the actual ex-water weight at the time of the catch). All data shown relate to total meat production from both commercial and farm slaughter. Data are expressed in terms of dressed carcass weight, excluding offal and slaughter fats. Production of beef and buffalo meat includes veal; mutton and goat meat includes meat from lambs and kids; pig meat includes bacon and ham in fresh equivalent. Poultry meat includes meat from all domestic birds and refers, wherever possible, to ready-to-cook weight. Source: FAO Statistics Division\"},{\"Element Code\":\"5111\",\"Element\":\"Stocks\",\"Unit\":\"An\",\"Description\":\"This variable indicates the number of animals of the species present in the country at the time of enumeration. It includes animals raised either for draft purposes or for meat, eggs and dairy production or kept for breeding. Live animals in captivity for fur or skin such as foxes, minks etc. are not included in the system although furskin trade is reported. The enumeration to be chosen, when more than one survey is taken, is the closest to the beginning of the calendar year. Livestock data are reported in number of heads (units) except for poultry, rabbits and other rodents which are reported in thousand units. Source: FAO Statistics Division\"},{\"Element Code\":\"5112\",\"Element\":\"Stocks\",\"Unit\":\"1000 An\",\"Description\":\"This variable indicates the number of animals of the species present in the country at the time of enumeration. It includes animals raised either for draft purposes or for meat, eggs and dairy production or kept for breeding. Live animals in captivity for fur or skin such as foxes, minks etc. are not included in the system although furskin trade is reported. The enumeration to be chosen, when more than one survey is taken, is the closest to the beginning of the calendar year. Livestock data are reported in number of heads (units) except for poultry, rabbits and other rodents which are reported in thousand units. Source: FAO Statistics Division\"},{\"Element Code\":\"5114\",\"Element\":\"Stocks\",\"Unit\":\"No\",\"Description\":\"This variable indicates the number of animals of the species present in the country at the time of enumeration. It includes animals raised either for draft purposes or for meat, eggs and dairy production or kept for breeding. Live animals in captivity for fur or skin such as foxes, minks etc. are not included in the system although furskin trade is reported. The enumeration to be chosen, when more than one survey is taken, is the closest to the beginning of the calendar year. Livestock data are reported in number of heads (units) except for poultry, rabbits and other rodents which are reported in thousand units. Source: FAO Statistics Division\"},{\"Element Code\":\"5313\",\"Element\":\"Laying\",\"Unit\":\"1000 An\",\"Description\":\"\"},{\"Element Code\":\"5318\",\"Element\":\"Milk Animals\",\"Unit\":\"An\",\"Description\":\"\"},{\"Element Code\":\"5314\",\"Element\":\"Prod Popultn\",\"Unit\":\"No\",\"Description\":\"\"},{\"Element Code\":\"5319\",\"Element\":\"Prod Popultn\",\"Unit\":\"An\",\"Description\":\"\"},{\"Element Code\":\"5320\",\"Element\":\"Producing Animals/Slaughtered\",\"Unit\":\"An\",\"Description\":\"\"},{\"Element Code\":\"5321\",\"Element\":\"Producing Animals/Slaughtered\",\"Unit\":\"1000 An\",\"Description\":\"\"},{\"Element Code\":\"5322\",\"Element\":\"Production\",\"Unit\":\"An\",\"Description\":\"Figures relate to the total domestic production whether inside or outside the agricultural sector, i.e. it includes non-commercial production and production from kitchen gardens. Unless otherwise indicated, production is reported at the farm level for crop and livestock products (i.e. in the case of crops, excluding harvesting losses) and in terms of live weight for fish items (i.e. the actual ex-water weight at the time of the catch). All data shown relate to total meat production from both commercial and farm slaughter. Data are expressed in terms of dressed carcass weight, excluding offal and slaughter fats. Production of beef and buffalo meat includes veal; mutton and goat meat includes meat from lambs and kids; pig meat includes bacon and ham in fresh equivalent. Poultry meat includes meat from all domestic birds and refers, wherever possible, to ready-to-cook weight. Source: FAO Statistics Division\"},{\"Element Code\":\"5323\",\"Element\":\"Production\",\"Unit\":\"1000 An\",\"Description\":\"Figures relate to the total domestic production whether inside or outside the agricultural sector, i.e. it includes non-commercial production and production from kitchen gardens. Unless otherwise indicated, production is reported at the farm level for crop and livestock products (i.e. in the case of crops, excluding harvesting losses) and in terms of live weight for fish items (i.e. the actual ex-water weight at the time of the catch). All data shown relate to total meat production from both commercial and farm slaughter. Data are expressed in terms of dressed carcass weight, excluding offal and slaughter fats. Production of beef and buffalo meat includes veal; mutton and goat meat includes meat from lambs and kids; pig meat includes bacon and ham in fresh equivalent. Poultry meat includes meat from all domestic birds and refers, wherever possible, to ready-to-cook weight. Source: FAO Statistics Division\"}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Fri, 25 Dec 2026 07:09:00 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Miss from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 bc2f3ba3eac4faccaa0eab0847770130.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 200
+  }
+}

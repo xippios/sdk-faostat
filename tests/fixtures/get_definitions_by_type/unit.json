@@ -1,0 +1,45 @@
+{
+  "recorded_at": "2026-12-25T07:09:27.760721Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/en/definitions/types/unit"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 31,\"datasource\": \"PRODUCTION\",\"output_type\": \"OBJECTS\"},\"data\": [{\"Unit Name\":\"%\",\"Description\":\"Percent\"},{\"Unit Name\":\"%LSU\",\"Description\":\"Percent of Total Livestock Units\"},{\"Unit Name\":\"\u00b0C\",\"Description\":\"Degrees celsius\"},{\"Unit Name\":\"100 g/t\",\"Description\":\"hundred Grams per tonne\"},{\"Unit Name\":\"1000 An\",\"Description\":\"thousand Animals\"},{\"Unit Name\":\"1000 ha\",\"Description\":\"thousand Hectares\"},{\"Unit Name\":\"1000 Int$\",\"Description\":\"thousand International Dollar\"},{\"Unit Name\":\"1000 Int$/cap\",\"Description\":\"thousand International Dollar per capita\"},{\"Unit Name\":\"1000 No\",\"Description\":\"thousand Number\"},{\"Unit Name\":\"1000 SLC\",\"Description\":\"thousand Standard Local Currency\"},{\"Unit Name\":\"1000 t\",\"Description\":\"thousand Tonnes\"},{\"Unit Name\":\"1000 USD\",\"Description\":\"thousand US Dollar\"},{\"Unit Name\":\"An\",\"Description\":\"Animals\"},{\"Unit Name\":\"g\",\"Description\":\"Grams\"},{\"Unit Name\":\"g/An\",\"Description\":\"Grams per animal\"},{\"Unit Name\":\"g/cap/d\",\"Description\":\"Grams per capita per day\"},{\"Unit Name\":\"g/Int$\",\"Description\":\"Grams per International Dollar\"},{\"Unit Name\":\"ha\",\"Description\":\"Hectares\"},{\"Unit Name\":\"ha/cap\",\"Description\":\"Hectares per capita\"},{\"Unit Name\":\"Int$\",\"Description\":\"International Dollar\"},{\"Unit Name\":\"Int$ (PPP) per person per day\",\"Description\":\"purchasing power parity dollar per person per day\"},{\"Unit Name\":\"Int$/cap\",\"Description\":\"International Dollar per capita\"},{\"Unit Name\":\"kcal\",\"Description\":\"Kilocalories\"},{\"Unit Name\":\"kcal/cap/d\",\"Description\":\"Kilocalories per capita per day\"},{\"Unit Name\":\"kg\",\"Description\":\"Kilograms\"},{\"Unit Name\":\"kg CO2eq/Int$\",\"Description\":\"Kilograms of CO2 equivalent per International Dollar\"},{\"Unit Name\":\"kg CO2eq/kg\",\"Description\":\"Kilograms of CO2 equivalent per kilogram\"},{\"Unit Name\":\"kg/An\",\"Description\":\"Kilograms per animal\"},{\"Unit Name\":\"kg/cap\",\"Description\":\"Kilograms per capita\"},{\"Unit Name\":\"kg/ha\",\"Description\":\"Kilograms per hectare\"},{\"Unit Name\":\"kJ\",\"Description\":\"Kilojoules\"},{\"Unit Name\":\"km\",\"Description\":\"Kilometers\"},{\"Unit Name\":\"km2\",\"Description\":\"Square kilometers\"},{\"Unit Name\":\"kt\",\"Description\":\"Kilotonnes\"},{\"Unit Name\":\"LCU\",\"Description\":\"Local Currency units\"},{\"Unit Name\":\"LCU/cap/d\",\"Description\":\"Local Currency Units per capita per day\"},{\"Unit Name\":\"LCU/t\",\"Description\":\"Local Currency Units per tonne\"},{\"Unit Name\":\"LSU\",\"Description\":\"Livestock units\"},{\"Unit Name\":\"LSU/ha\",\"Description\":\"Livestock units per hectare\"},{\"Unit Name\":\"m3\",\"Description\":\"Cubic meters\"},{\"Unit Name\":\"mg\",\"Description\":\"Milligrams\"},{\"Unit Name\":\"mg/cap/d\",\"Description\":\"Milligrams per capita per day\"},{\"Unit Name\":\"million Kcal\",\"Description\":\"million Kilocalories\"},{\"Unit Name\":\"million LCU\",\"Description\":\"million Local Currency units\"},{\"Unit Name\":\"million No\",\"Description\":\"million Number\"},{\"Unit Name\":\"million SLC\",\"Description\":\"million Standard Local Currency\"},{\"Unit Name\":\"million t\",\"Description\":\"million Tonnes\"},{\"Unit Name\":\"million USD\",\"Description\":\"million US Dollar\"},{\"Unit Name\":\"No\",\"Description\":\"Number\"},{\"Unit Name\":\"No/An\",\"Description\":\"Number per animal\"},{\"Unit Name\":\"Score\",\"Description\":\"Score\"},{\"Unit Name\":\"SLC\",\"Description\":\"Standard Local Currency\"},{\"Unit Name\":\"t\",\"Description\":\"Tonnes\"},{\"Unit Name\":\"t CO2eq/cap\",\"Description\":\"Tonnes of CO2 equivalent per capita\"},{\"Unit Name\":\"t CO2eq/ha\",\"Description\":\"Tonnes of CO2 equivalent per hectare\"},{\"Unit Name\":\"t/ha\",\"Description\":\"Tonnes per hectare\"},{\"Unit Name\":\"TJ\",\"Description\":\"Terajoule\"},{\"Unit Name\":\"TLU\",\"Description\":\"Tropical livestock units\"},{\"Unit Name\":\"USD\",\"Description\":\"US Dollar\"},{\"Unit Name\":\"USD/m3\",\"Description\":\"US dollars per cubic metre\"},{\"Unit Name\":\"USD_PPP\",\"Description\":\"US Dollar, converted using purchasing power parities\"},{\"Unit Name\":\"USD_PPP/cap\",\"Description\":\"US Dollar, converted using purchasing power parities per capita\"},{\"Unit Name\":\"USD_PPP/ha\",\"Description\":\"US Dollar, converted using purchasing power parities per hectare\"},{\"Unit Name\":\"\u03bcg\",\"Description\":\"Micrograms\"},{\"Unit Name\":\"\u03bcg/cap/d\",\"Description\":\"Micrograms per capita per day\"}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Fri, 25 Dec 2026 07:09:29 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Miss from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 bc2f3ba3eac4faccaa0eab0847770130.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 200
+  }
+}
