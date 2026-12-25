@@ -1,4 +1,4 @@
-"""The wrappers' own tests: ``get_code_list``, ``get_dimensions``, ``get_updates``, ``datasets_e``.
+"""The endpoint wrappers' own tests, each on its recordings.
 
 Every wrapper that reads a cached answer returns core's ``Answer``, the parsed answer as
 its ``payload`` beside ``retrieved_at``, never a pair of its own (conventions §6).
@@ -18,12 +18,16 @@ without a query: ``QCL_500.json``, the HTTP 500 without a body to the history of
 ``XXX_unknown_domain.json``, the empty list to that of a dataset FAOSTAT does not have.
 Neither holds a row, so the row that ``HistoryUpdate`` is tested on is built by hand from the
 names that the OpenAPI document gives it.
+``tests/fixtures/get_bulkdownloads/`` holds two answers of ``get_bulkdownloads``, recorded on
+2026-12-25 without a query: ``QCL.json``, the eight files of QCL, and
+``XXX_unknown_domain.json``, the empty list of a dataset FAOSTAT does not have.
 """
 
 import json
 import re
 from datetime import UTC, datetime
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 import respx
@@ -40,6 +44,8 @@ from xippios.faostat import api
 from xippios.faostat._client import SOURCE, config
 from xippios.faostat.models import (
     BulkDataset,
+    BulkDownload,
+    BulkDownloadsResponse,
     CodeItem,
     CodeResponse,
     DatasetsCatalogue,
@@ -52,9 +58,11 @@ from xippios.faostat.models import (
 
 FIXTURES = Path(__file__).parent / "fixtures"
 OPENAPI = Path(__file__).parents[1] / "docs" / "upstream" / "openapi" / "faostat_openapi.yaml"
+README = Path(__file__).parents[1] / "README.md"
 CODES = "get_code_list"
 CATALOGUE = "datasets_e"
 UPDATES = "get_updates"
+BULK_DOWNLOADS = "get_bulkdownloads"
 
 pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("logged_in")]
 
@@ -203,6 +211,73 @@ def test_an_update_has_the_documents_fields_and_keeps_every_other_key() -> None:
     assert update.columns == {"Another_Key": "its text"}
     empty = HistoryUpdate.model_validate({})
     assert [getattr(empty, name) for name in fields] == [None] * len(names)
+
+
+async def test_get_bulkdownloads(replay_fixture: ReplayFixture) -> None:
+    """QCL's files as FAOSTAT prints them: every key a field, each creation time read whole."""
+    route = replay_fixture(BULK_DOWNLOADS, "QCL")
+    before = datetime.now(UTC)
+    answer = await api.get_bulkdownloads.get_bulkdownloads("en", "QCL")
+    after = datetime.now(UTC)
+    assert route.call_count == 1
+    assert sent_query(route) == {}, "datasource and the query's domain_code left out"
+    assert isinstance(answer, Answer)
+    body = load_fixture(FIXTURES / BULK_DOWNLOADS / "QCL.json").response.body
+    assert answer.payload == BulkDownloadsResponse.model_validate_json(body)
+    assert_time_between(answer.retrieved_at, before, after)
+    files = answer.payload.data
+    printed = json.loads(body)["data"]
+    assert files
+    assert all(isinstance(file, BulkDownload) for file in files)
+    fields = {
+        name: str(field.validation_alias) for name, field in BulkDownload.model_fields.items()
+    }
+    for file, row in zip(files, printed, strict=True):
+        assert set(row) == set(fields.values()), "every key that FAOSTAT prints, and no other"
+        read = {alias: getattr(file, name) for name, alias in fields.items()}
+        assert read.pop("CreatedDate") == datetime.fromisoformat(row.pop("CreatedDate"))
+        assert read == row
+    assert all(file.created_date.tzinfo is None for file in files), "FAOSTAT prints no zone"
+
+
+async def test_get_bulkdownloads_answers_an_unknown_dataset_with_the_empty_list(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """The list as FAOSTAT prints it: the refusal is the task's."""
+    route = replay_fixture(BULK_DOWNLOADS, "XXX_unknown_domain")
+    answer = await api.get_bulkdownloads.get_bulkdownloads("en", "XXX")
+    assert route.call_count == 1
+    body = load_fixture(FIXTURES / BULK_DOWNLOADS / "XXX_unknown_domain.json").response.body
+    assert answer.payload.model_dump() == json.loads(body), "nothing dropped, nothing added"
+    assert answer.payload.data == []
+
+
+def test_bulkdownloads_path_quotes_the_domain_and_keeps_the_closing_slash() -> None:
+    path = api.get_bulkdownloads.bulkdownloads_path
+    assert path("en", "QCL") == "/en/bulkdownloads/QCL/"
+    assert path("fr", "Q/L") == "/fr/bulkdownloads/Q%2FL/"
+
+
+@pytest.mark.parametrize(
+    ("operation", "repeated"),
+    [
+        ("get_codes", api.get_code_list),
+        ("get_domains", api.get_groupsanddomains),
+        ("get_groups", api.get_groupsanddomains),
+    ],
+    ids=["get_codes", "get_domains", "get_groups"],
+)
+def test_an_operation_that_repeats_a_served_one_has_no_wrapper(
+    operation: str, repeated: ModuleType
+) -> None:
+    """FAOSTAT answers it with what another operation answers, so the package wraps that one:
+    its wrapper names the operation, and so does the README's Scope
+    (https://github.com/xippios/sdk-faostat/issues/43)."""
+    assert f"operationId: {operation}\n" in OPENAPI.read_text(encoding="utf-8")
+    assert operation not in api.__all__
+    assert f"``{operation}``" in (repeated.__doc__ or "")
+    scope = README.read_text(encoding="utf-8").split("\n## Scope\n", 1)[1].split("\n## ", 1)[0]
+    assert f"`{operation}`" in scope
 
 
 async def test_datasets_e(replay_fixture: ReplayFixture, respx_mock: respx.MockRouter) -> None:
