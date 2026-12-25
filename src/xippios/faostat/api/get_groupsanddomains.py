@@ -10,6 +10,13 @@ parameter ``lang``. The document's answer schema names ``GroupCode``, ``GroupNam
 website section", is sent where given, one of its schema's values (``models.Section``); its
 ``datasource`` is not wrapped, since it has one value, the ``PRODUCTION`` that the answer's
 ``metadata`` names.
+
+Two more operations of the document are not wrapped, since each repeats a part of this answer
+(``docs/upstream/OBSERVED.md``): ``get_groups`` (``/{lang}/groups/``) the ``group_code`` and
+``group_name`` of every group, as ``code`` and ``label``, and ``get_domains``
+(``/{lang}/domains/{group_code}/``) the domains of one group, ``domain_code`` and
+``domain_name`` as ``code`` and ``label`` beside the eight fields from ``date_update`` to
+``year_next``.
 """
 
 from typing import NamedTuple

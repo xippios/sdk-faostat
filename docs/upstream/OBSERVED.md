@@ -398,6 +398,42 @@ Probe: 2026-12-03, `getCodeList`; samples `tests/fixtures/get_code_list/month_PP
 `tests/fixtures/get_code_list/year_QCL.json` and
 `tests/fixtures/get_code_list/survey_MDDW.json`.
 
+### `codes/area/QCL/` answers what `codes/area/QCL` does
+
+The document's `get_codes` has `getCodeList`'s path with a closing slash. For QCL's `area` it
+answered 278 records, each with the code, the label and the `aggregate_type` that `getCodeList`
+answered on 2026-10-29, in the same order. It adds no record and no key. The request carried
+no query, where the document requires `id` and `domain_code` beside the path's. No other list
+was asked, nor `report_code`, `whitelist` or `blacklist`, which the document gives `get_codes`,
+without a description, and not `getCodeList`.
+
+Probe: 2026-12-25, `get_codes`, one request, whose answer was read and is not in the
+repository; `getCodeList`'s in `tests/fixtures/get_code_list/area_QCL.json`.
+
+### `groups/` answers the groups of `groupsanddomains`
+
+`groups/` answered 20 records of `code` and `label`. They are the 20 pairs of `group_code` and
+`group_name` on the 78 rows that `groupsanddomains` answered on 2026-10-29, in the order in
+which the rows first name them. The document types a record as text. Neither `whitelist` nor
+`blacklist` was asked, which the document does not describe.
+
+Probe: 2026-12-25, `get_groups`, one request, whose answer was read and is not in the
+repository; `groupsanddomains`'s in `tests/fixtures/get_groupsanddomains/all.json`.
+
+### `domains/<group>/` answers a group's rows of `groupsanddomains`, cut
+
+`domains/Q/` answered 3 records, QCL, QI and QV, the three domains that `groupsanddomains`
+lists under the group `Q`. Each has ten keys, where the document names the first two: `code`
+and `label`, the `domain_code` and `domain_name` there, and `date_update`, `note_update`,
+`release_current`, `state_current`, `year_current`, `release_next`, `state_next` and
+`year_next`, under the same names there. All thirty values are those that `groupsanddomains`
+answered on 2026-10-29. The group, the release note, the flags, the level and the contact stand
+there alone. An unknown group, `domains/XXX/`, answered HTTP 200 with an empty `data`. No
+group with a subgroup was asked, nor `whitelist` or `blacklist`.
+
+Probe: 2026-12-25, `get_domains`, two requests, whose answers were read and are not in the
+repository; `groupsanddomains`'s in `tests/fixtures/get_groupsanddomains/all.json`.
+
 ## Access
 
 ### A login that is refused
@@ -438,6 +474,35 @@ Probe: 2026-10-29 and 2026-11-25, `GET production/datasets_E.json` without the a
 and `get_groupsanddomains` on 2026-10-29; samples `tests/fixtures/datasets_e/all.json`,
 `tests/fixtures/get_groupsanddomains/all.json` and `docs/upstream/bulk/datasets_E.json`
 as the capture of 2026-11-25 wrote it.
+
+### The API lists every ZIP of a dataset, and the catalogue one
+
+`bulkdownloads/QCL/` answered eight files, each a ZIP under
+`https://bulks-faostat.fao.org/production/`, by their `Type`:
+
+- `All` (`All Data`) and `AllNorm` (`All Data Normalized`), one each.
+- `Group` (`All Area Groups`), one.
+- `Region`, five: `Africa`, `Americas`, `Asia`, `Europe` and `Oceania`.
+
+The catalogue names the `AllNorm` file alone, with the same URL and the same size, `33127KB`
+there and a `FileSize` of `33127` with the `FileSizeUnit` `KB` here. The other seven stand in
+none of its rows, nor does a file's `CreatedDate`, a time without a zone: QCL's run from
+`2025-12-23 17:22:07.38` to `2025-12-23 18:19:28.97`, before the `DateUpdate` of
+`2025-12-31T00:00:00` that the catalogue prints. The list in turn prints no last update and no
+count of rows.
+
+A row holds `DomainCode`, `Source`, `FileName`, `FileContent`, `CreatedDate`, `FileSize`,
+`FileSizeUnit`, `Type` and `URL`, where the document names `code`, `content`, `date`,
+`filename` and `label`. An unknown dataset, `bulkdownloads/XXX/`, answered HTTP 200 with an
+empty `data`. Neither request carried the query's `domain_code`, which the document requires.
+QCL's answer came from CloudFront's cache, which had held it since 2026-12-01, so a list can be
+weeks older than its request. No other dataset was asked, neither `fr` nor `es`, and none of
+the seven files was requested.
+
+Probe: 2026-12-25, `get_bulkdownloads`, two requests; samples
+`tests/fixtures/get_bulkdownloads/QCL.json` and
+`tests/fixtures/get_bulkdownloads/XXX_unknown_domain.json`, and the catalogue of 2026-10-29 in
+`tests/fixtures/datasets_e/all.json`.
 
 ### A ZIP holds one normalized table and its code lists
 

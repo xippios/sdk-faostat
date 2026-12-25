@@ -3,7 +3,8 @@
 Reference: ``docs/upstream/bulk/datasets_E.json``, kept verbatim, and its row in
 ``docs/upstream/FETCHED.md``: the catalogue of FAOSTAT's bulk downloads, open, no account,
 ``Datasets.Dataset`` listing each dataset with its code, name, last update and the URL
-of its ZIP (``models.DatasetsCatalogue``). It is a file on another host, not an
+of its normalized ZIP (``models.DatasetsCatalogue``); ``api.get_bulkdownloads`` asks the API
+for every ZIP of one dataset. It is a file on another host, not an
 operation of the OpenAPI document, so it has no ``operationId`` and is named from its
 path (conventions §2): ``production/``, the directory every bulk file shares, dropped,
 and ``datasets_E.json`` without ``.json``, snake-cased. ``ENDPOINT`` keeps the path

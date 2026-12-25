@@ -22,11 +22,11 @@ src/xippios/faostat/
                    HTTP 500 of the structure and the code lists, and CACHE_LIFETIMES,
                    a day for those two and five minutes for the rest
   api/             one module per operation of the OpenAPI document, named after its
-                   operationId in snake case: auth_login, get_code_list (getCodeList),
-                   get_data, which also holds get_data_no_records, the same request with
-                   no_records=true, get_dimensions, get_groupsanddomains and get_updates,
-                   which no task calls; and datasets_e, the bulk downloads' catalogue on
-                   bulks-faostat.fao.org, named from its path
+                   operationId in snake case: auth_login, get_bulkdownloads, get_code_list
+                   (getCodeList), get_data, which also holds get_data_no_records, the same
+                   request with no_records=true, get_dimensions, get_groupsanddomains and
+                   get_updates, which no task calls; and datasets_e, the bulk downloads'
+                   catalogue on bulks-faostat.fao.org, named from its path
   parse/bulk_csv.py  parse_bulk_csv, a bulk ZIP's normalized table read row by row, a
                    generator, and the readers of the archive and its members
   parse/bulk_codes.py  parse_bulk_codes, the code lists beside the table, the file kind
@@ -39,22 +39,24 @@ src/xippios/faostat/
                    or FS's year3 codes, after the dataset's structure and its year3 list,
                    list_dimensions and list_codes, any dataset's structure and codes,
                    which read the list of domains and the structure after an empty
-                   HTTP 500, and list_bulk_datasets and download_dataset over the bulk
-                   catalogue
+                   HTTP 500, list_bulk_datasets and download_dataset over the bulk
+                   catalogue, and list_bulk_downloads, the bulk files of one dataset, which
+                   reads the list of domains after an empty list
 tests/
   conftest.py      also logged_in, the recorded login mounted and the process's token
                    forgotten around a test, which a module asks for by its pytestmark;
                    test_client.py mounts its logins itself
   fixtures/        recorded exchanges, one directory per wrapper or task: auth_login,
-                   datasets_e, download_dataset, get_code_list, get_data,
-                   get_dimensions, get_groupsanddomains and get_updates
+                   datasets_e, download_dataset, get_bulkdownloads, get_code_list,
+                   get_data, get_dimensions, get_groupsanddomains and get_updates
   fixtures/files/bulk-csv/  MDDW's whole ZIP, RL's table cut to 20 rows, and TCLI's cut
                    likewise beside its four code lists, the samples of the table
   fixtures/files/bulk-codes/  copies of MDDW's and TCLI's ZIPs, byte for byte, the
                    samples of the code lists, since one ZIP holds both file kinds
   test_api.py      the endpoint wrappers on their recordings: get_code_list,
-                   get_dimensions, get_updates, its rows against the OpenAPI document, and
-                   datasets_e
+                   get_dimensions, get_updates, its rows against the OpenAPI document,
+                   get_bulkdownloads and datasets_e; and that the operations that repeat a
+                   wrapped one have no wrapper and are named where they are left out
   test_client.py   the login and classify on the recorded exchanges
   test_parse.py    parse_bulk_csv and parse_bulk_codes, each on the samples of its file
                    kind under tests/fixtures/files/, the copies against their originals,
@@ -71,7 +73,8 @@ tests/
   test_domains.py  list_domains, its search, its dates and its tool
   test_bulk.py     list_bulk_datasets and download_dataset on the recorded catalogue and
                    MDDW's recorded ZIP, sent without the account, and that no adapter serves
-                   the download
+                   the download; list_bulk_downloads on QCL's recorded files, beside the
+                   catalogue's one, and its refusal of an unknown dataset
   test_filters.py  get_data and get_series by any dimension's id in filters, null_values,
                    the rows of a French answer read by metadata.dsd, get_series on FS by
                    its year3 codes and its refusals, list_domains by section and lang, and

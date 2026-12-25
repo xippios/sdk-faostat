@@ -20,7 +20,7 @@ A FAO account is needed: `FAOSTAT_USERNAME` (the account's e-mail) and
 (`POST /auth/login`, FAOSTAT's `auth_login`), once per process, sends the access token
 with every request to the API, and logs in again when the token lapses (after an hour) or a request
 is refused with HTTP 401 or 403. Neither the credentials nor a token is logged, and the
-tasks return neither. The bulk downloads need none.
+tasks return neither. The bulk downloads' catalogue and files need none.
 
 ## 30-second example
 
@@ -171,7 +171,7 @@ was asked.
 ```python
 from pathlib import Path
 
-from xippios.faostat import download_dataset, list_bulk_datasets
+from xippios.faostat import download_dataset, list_bulk_datasets, list_bulk_downloads
 from xippios.faostat.parse import parse_bulk_codes, parse_bulk_csv
 
 list_bulk_datasets(search="land use").data[0]  # dataset_code "RL", file_size "2902KB", ...
@@ -188,13 +188,28 @@ women = download_dataset("MDDW", dest=Path("MDDW.zip"))  # the smallest dataset'
 codes = list(parse_bulk_codes(women.data.path))  # one BulkCode per row of its code lists
 flags = {code.flag: code.description for code in codes if code.flag}
 flags["A"]  # "Official figure"
+
+files = list_bulk_downloads("QCL").data  # every ZIP of QCL, asked for with the account
+[file.type for file in files][:4]  # ["All", "AllNorm", "Group", "Region"]
+files[3].file_name  # "Production_Crops_Livestock_E_Africa.zip", its file_content "Africa"
 ```
 
 `list_bulk_datasets(*, search)` lists the datasets FAOSTAT publishes as files, from the
 bulk downloads' catalogue (`production/datasets_E.json` on
 `bulks-faostat.fao.org`), fetched without the account: each with its code, the domain
 code `get_data` takes, its name, last update, the ZIP's size and URL and the rows of its
-table; `search` keeps the datasets whose code or name contains the text.
+table; `search` keeps the datasets whose code or name contains the text. The ZIP is the
+dataset's normalized one, the one that `download_dataset` fetches.
+
+`list_bulk_downloads(domain_code, *, lang)` lists every ZIP of one dataset
+(`get_bulkdownloads`, `GET /{lang}/bulkdownloads/{domain_code}/`), an operation of the API,
+so it needs the account. QCL's are two ZIPs of all its data, one of them the normalized
+ZIP that the catalogue names, one of its area groups and one of each region; the catalogue
+names none of the others. Each row has the file's name, content, type, size and URL and
+the time it was created, without a zone, as FAOSTAT prints it; the dataset's last update
+stands in `list_bulk_datasets` and `list_domains`. FAOSTAT answers an unknown dataset with
+an empty list; the task then reads the list of domains and raises `NotFoundError` for a
+dataset that it lacks, naming the closest.
 
 `download_dataset(dataset_code, *, dest)` looks the dataset up in the catalogue and streams its
 ZIP to `dest`, without the account, never holding it in memory or caching it; it returns
@@ -241,10 +256,11 @@ list that is encrypted or compressed by a method that Python's `zipfile` does no
 Tools are read-only and named `faostat_<verb>_<noun>`. Results are capped, at 200 rows or
 64 KB unless a tool has a cap of its own, with a note on how to see the rest, after the
 client fetched the whole answer. The tools whose next page sends nothing new,
-`faostat_list_codes`, `faostat_list_dimensions`, `faostat_list_domains` and
-`faostat_list_bulk_datasets`, take `offset`, which the note names; `faostat_get_data` pages
-by FAOSTAT's `page_size` and `page_number`, and `faostat_get_series` is narrowed by its
-years and codes. `--http` serves streamable HTTP instead of stdio.
+`faostat_list_codes`, `faostat_list_dimensions`, `faostat_list_domains`,
+`faostat_list_bulk_datasets` and `faostat_list_bulk_downloads`, take `offset`, which the
+note names; `faostat_get_data` pages by FAOSTAT's `page_size` and `page_number`, and
+`faostat_get_series` is narrowed by its years and codes. `--http` serves streamable HTTP
+instead of stdio.
 
 ## Status
 
@@ -263,6 +279,7 @@ exactly tasks.__all__, and tasks_write.__all__ where the package has write tasks
 | `get_dimensions` (`GET /{lang}/dimensions/{domain_code}`) | `list_dimensions(domain_code, lang)`, a dataset's dimensions and their parts | `faostat_list_dimensions` | alpha |
 | `getCodeList` (`GET /{lang}/codes/{dimension_id}/{domain_code}`), any dataset's dimension or part | `list_codes(domain_code, dimension_id, search, show_lists, lang)`, the codes of one dimension | `faostat_list_codes` | alpha |
 | `production/datasets_E.json` on `bulks-faostat.fao.org`, the bulk downloads' catalogue | `list_bulk_datasets(search)`, the datasets FAOSTAT publishes as files, with sizes and last updates | `faostat_list_bulk_datasets` | alpha |
+| `get_bulkdownloads` (`GET /{lang}/bulkdownloads/{domain_code}/`), an unknown dataset told by `get_groupsanddomains` | `list_bulk_downloads(domain_code, lang)`, every ZIP of one dataset, its area groups' and regions' among them, with sizes and creation times | `faostat_list_bulk_downloads` | alpha |
 | The catalogue's `FileLocation`, a dataset's ZIP on `bulks-faostat.fao.org` | `download_dataset(dataset_code, dest)`, a dataset's ZIP on disk, its normalized CSV read by `parse_bulk_csv` and its code lists by `parse_bulk_codes` | none: a bulk task, Python only, which the adapters skip | alpha |
 
 Every request to the API logs in first where the process has no current token
@@ -278,17 +295,23 @@ lists and its releases, sixteen of them: the login, `auth_login`; `get_data`, wi
 `get_groups`; `get_bulkdownloads`, beside the bulk catalogue and its ZIPs; the history of
 updates, `get_updates`; the four definitions, `get_definitions_domain`,
 `get_definitions_domain_by_type`, `get_definitions_types` and `get_definitions_by_type`;
-and `get_metadata`. Six of them are wrapped today: the login, the data, the groups and
-domains, the code list and the structure, `get_dimensions`, as the status table above
-names them, and the history of updates, `get_updates`, over which no task stands. The count
-that `post_datasize` stands for is `count_data`'s, sent as `get_data` with `no_records`,
-which the document names under `post_datasize` alone, so `post_datasize` itself is not sent.
+and `get_metadata`. Seven of them are wrapped today: the login, the data, the groups and
+domains, the code list, the structure, `get_dimensions`, and a dataset's bulk files,
+`get_bulkdownloads`, as the status table above names them, and the history of updates,
+`get_updates`, over which no task stands. Three more are not wrapped, since each repeats
+what a wrapped one answers, as `docs/upstream/OBSERVED.md` compares them
+(https://github.com/xippios/sdk-faostat/issues/43): `get_codes` the codes of
+`getCodeList`, which `list_codes` lists; `get_groups` each group's code and name, which
+stand on every row of `get_groupsanddomains`; and `get_domains` the domains of one group
+with their release dates, which are rows of `list_domains`. The count that `post_datasize`
+stands for is `count_data`'s, sent as `get_data` with `no_records`, which the document
+names under `post_datasize` alone, so `post_datasize` itself is not sent.
 The task over `get_updates` is left out because FAOSTAT refused the history of each of its
 datasets that it was asked for, with HTTP 500 and no body, while it answered an unknown
 dataset with an empty list; `docs/upstream/OBSERVED.md` dates both. The wrapper,
 `xippios.faostat.api.get_updates`, raises `UpstreamError` for that refusal, and
 https://github.com/xippios/sdk-faostat/issues/39 takes the task up once FAOSTAT answers a
-history. Eight are left out: `post_rankings`, `post_reportdata` and
+history. Outside the scope stand the other eight: `post_rankings`, `post_reportdata` and
 `post_reportheaders`, since they are FAOSTAT's computed rankings and report tables of the
 data, and
 `get_search`, `get_suggestions`, `get_documents`, `get_metadata_print` and `get_ping`,
@@ -296,11 +319,13 @@ since they serve FAOSTAT's portal: its search, its suggestions, its list of docu
 printable metadata and its ping. One documented parameter of the wrapped operations waits:
 the value `csv` of `get_data`'s `output_type`
 (https://github.com/xippios/sdk-faostat/issues/41). These are left out: `datasource` on
-`get_data`, `get_groupsanddomains`, `get_dimensions` and `get_updates`, since it has one
-value, the `PRODUCTION` that every answer's `metadata` names
-(https://github.com/xippios/sdk-faostat/issues/72); the query's `domain_code` on
-`get_updates`, since it repeats the path's and FAOSTAT refused the history with it too
-(https://github.com/xippios/sdk-faostat/issues/132); `List1Codes` to `List9Codes` on
+`get_data`, `get_groupsanddomains`, `get_dimensions`, `get_updates` and
+`get_bulkdownloads`, since it has one value, the `PRODUCTION` that every answer's
+`metadata` names (https://github.com/xippios/sdk-faostat/issues/72); the query's
+`domain_code` on `get_updates`, since it repeats the path's and FAOSTAT refused the history
+with it too (https://github.com/xippios/sdk-faostat/issues/132), and on
+`get_bulkdownloads`, which answers without it
+(https://github.com/xippios/sdk-faostat/issues/133); `List1Codes` to `List9Codes` on
 `get_data`, since FAOSTAT ignores them where another filter stands beside them and refuses
 a query by them alone, and `filters` sends each dimension under its id instead
 (https://github.com/xippios/sdk-faostat/issues/22); and three of `get_dimensions`'s,

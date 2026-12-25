@@ -27,7 +27,8 @@ which the client's cache keeps for a day from the first test, no request each. T
 look-ups of the release dates, ``get_series``'s among them, and ``list_domains`` answer
 from the client's cache, which lives for the run, and each ``get_data`` test's check that
 every column the answer prints is named or kept in ``columns`` reads its data request from
-the cache as well. The bulk tasks have one each, without the account:
+the cache as well. ``list_bulk_downloads`` has one, QCL's files, one request with the
+account. The two tasks over the bulk host have one each, without the account:
 ``list_bulk_datasets``'s fetches the catalogue, one request, and ``download_dataset``'s
 downloads MDDW's ZIP, the smallest dataset's, to a temporary file and reads its table with
 ``parse_bulk_csv`` and its code lists with ``parse_bulk_codes``, the live parser test of the
@@ -38,8 +39,8 @@ a request goes through the account's login.
 The package ships no code list (ADR-0001), so no list is compared with upstream's each night
 and core's comparison is not imported (sdk-core ADR-0055). Core's testing plugin prints the
 run's requests as ``requests sent by the live run: <n>``, the count that ``live.yml``'s log
-holds: the 17 requests above and the account's login, which the first test's first request
-sends, 18 when every test runs and no request is tried again. The tests assert shape and
+holds: the 18 requests above and the account's login, which the first test's first request
+sends, 19 when every test runs and no request is tried again. The tests assert shape and
 release metadata, never values, which FAOSTAT revises.
 A test that checks an answer's time reads the answer's reads back from the client's
 cache, which sends nothing while the run lasts less than the cache keeps an answer, and
@@ -64,6 +65,7 @@ from xippios.faostat._client import auth
 from xippios.faostat.models import (
     BulkCode,
     BulkDataset,
+    BulkDownload,
     BulkRecord,
     CodeItem,
     DataRecord,
@@ -275,6 +277,25 @@ BULK_HEADERS = {
     field.validation_alias for field in BulkRecord.model_fields.values() if field.validation_alias
 }
 """The columns ``BulkRecord`` names, under the headers the files print."""
+
+
+async def test_list_bulk_downloads() -> None:
+    """QCL's files, one request: all its data, the normalized ZIP among them, and its regions."""
+    result = await tasks.list_bulk_downloads_async("QCL")
+    files = result.data
+    assert files
+    assert all(isinstance(file, BulkDownload) for file in files)
+    assert {file.domain_code for file in files} == {"QCL"}
+    assert {"All", "AllNorm", "Region"} <= {file.type for file in files}
+    assert all(file.url.startswith(f"{api.datasets_e.BULK_URL}/") for file in files)
+    assert all(file.url.endswith(f"/{file.file_name}") for file in files)
+    assert len({file.url for file in files}) == len(files), "one row per file"
+    assert all(file.file_size > 0 and file.file_size_unit for file in files)
+    assert all(file.created_date.tzinfo is None for file in files), "FAOSTAT prints no zone"
+    assert result.meta.endpoint == "get_bulkdownloads"
+    assert result.meta.vintage is None
+    answer = await api.get_bulkdownloads.get_bulkdownloads("en", "QCL")  # a cache hit
+    assert_dated_by_its_reads(result.meta.retrieved_at, answer.retrieved_at)
 
 
 @pytest.fixture

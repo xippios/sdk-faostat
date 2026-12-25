@@ -29,11 +29,12 @@ TOOLS = (
     "get_data",
     "get_series",
     "list_bulk_datasets",
+    "list_bulk_downloads",
     "list_codes",
     "list_dimensions",
     "list_domains",
 )
-"""The tasks that the MCP server serves, seven, ``list_codes`` the one that lists codes."""
+"""The tasks that the MCP server serves, ``list_codes`` the one that lists codes."""
 PACKAGE_DIR = Path(tasks.__file__).parent
 """The package's folder, ``src/xippios/faostat/``, which the wheel holds whole."""
 PACKAGED_TABLE = re.compile(
@@ -53,7 +54,7 @@ def named_by(model: type[DataRecord] | type[BulkRecord], field: str) -> object:
 
 @pytest.mark.anyio
 async def test_list_codes_takes_the_place_of_the_three_tasks_of_the_packaged_tables() -> None:
-    """Seven tools, ``list_codes`` for the codes of any dataset, where ``list_areas``,
+    """The tools, ``list_codes`` for the codes of any dataset, where ``list_areas``,
     ``list_elements`` and ``list_items`` read the packaged tables of five (ADR-0001)."""
     tools = {tool.name: tool for tool in await server.list_tools()}
     assert set(tools) == {f"faostat_{name}" for name in TOOLS}
@@ -94,6 +95,7 @@ CODED_TASKS = (
     "count_data",
     "get_data",
     "get_series",
+    "list_bulk_downloads",
     "list_dimensions",
 )
 """The tasks that send FAOSTAT's path parameter ``domain_code``, under upstream's name."""
@@ -137,6 +139,8 @@ REFUSED_BEFORE_SENDING: dict[str, tuple[str, tuple[Any, ...], dict[str, Any]]] =
     "a series' domain_code of no segment": ("get_series", ("..",), {"area": "231"}),
     "a structure's domain_code of no segment": ("list_dimensions", ("",), {}),
     "a code list's domain_code of no segment": ("list_codes", ("", "area"), {}),
+    "a file list's domain_code of no segment": ("list_bulk_downloads", ("..",), {}),
+    "a file list's language of none": ("list_bulk_downloads", ("QCL",), {"lang": "de"}),
     "a dimension_id of no segment": ("list_codes", ("QCL", "."), {}),
     "a filter without an id": ("get_data", ("PP",), {"area": "231", "filters": {"": "7001"}}),
     "a filter of count_data's option": (
@@ -188,6 +192,7 @@ def test_a_refusal_that_names_a_task_names_its_tool_too(
 
 PAGED_TOOLS = (
     "list_bulk_datasets",
+    "list_bulk_downloads",
     "list_codes",
     "list_dimensions",
     "list_domains",
