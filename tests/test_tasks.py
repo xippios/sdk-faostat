@@ -62,6 +62,15 @@ async def test_list_codes_takes_the_place_of_the_three_tasks_of_the_packaged_tab
     assert set(tasks.MCP_CAPS) <= set(TOOLS), "a cap for each served tool alone"
 
 
+@pytest.mark.anyio
+async def test_no_task_and_no_tool_stands_over_the_update_history() -> None:
+    """FAOSTAT refuses the history of the datasets it was asked for, so ``api.get_updates`` has
+    no caller in ``tasks.py`` (https://github.com/xippios/sdk-faostat/issues/39)."""
+    assert "get_updates" not in Path(tasks.__file__).read_text(encoding="utf-8")
+    tools = [tool.name for tool in await server.list_tools()]
+    assert [name for name in (*tasks.__all__, *tools) if "update" in name] == []
+
+
 def test_no_file_of_the_package_names_a_packaged_table() -> None:
     """The package ships no code list, so the wheel holds none (ADR-0001)."""
     assert not (PACKAGE_DIR / "reference").exists()

@@ -572,6 +572,8 @@ def test_the_recorded_401_and_403_are_core_auth_error(case: str, status: int) ->
         ("auth_login", "login"),
         ("get_dimensions", "QCL"),
         ("get_code_list", "year3_FS"),
+        ("get_updates", "QCL_500"),
+        ("get_updates", "XXX_unknown_domain"),
     ],
 )
 def test_classify_lets_every_other_answer_through(endpoint: str, case: str) -> None:

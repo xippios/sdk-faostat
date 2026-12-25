@@ -61,7 +61,8 @@ tests/
                    and one parser per module of parse/
   test_tasks.py    what holds for several tasks at once: the tools served and those with
                    offset, the arguments' names and order, the refusals before a request and
-                   the tools that they name, and no trace of a packaged code list
+                   the tools that they name, no trace of a packaged code list, and no task
+                   over get_updates
   test_data.py     get_data on its recordings: the rows and their columns, meta with its
                    vintage and the older of its two reads' times, a page, the refusals, the
                    tool and the route
