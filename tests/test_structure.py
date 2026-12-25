@@ -13,6 +13,10 @@ codes), ``year`` and ``element`` in French (``element_QCL_fr``), MDDW's ``survey
 (``item_MDDW_lacking_dimension_500``, ``year_FS_lacking_dimension_500``). The list of
 domains is ``tests/fixtures/get_groupsanddomains/all.json``. Every expected value is read
 from the recordings, never pinned beside them.
+
+No recording holds an empty HTTP 500 to a dataset or a dimension that FAOSTAT's own lists
+name or to one with a slash, nor a 404 or a 503 of the two operations: each test that serves
+one builds it, from those recordings or by hand, and says so.
 """
 
 import dataclasses
@@ -21,13 +25,14 @@ import json
 import re
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 import pytest
 import respx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from xippios.core import InvalidRequestError, NotFoundError, XippiosError, matches
+from xippios.core import InvalidRequestError, NotFoundError, UpstreamError, matches
 from xippios.core.mcp import ToolSet, build_server
 from xippios.core.testing import (
     Fixture,
@@ -39,7 +44,7 @@ from xippios.core.testing import (
 )
 
 from xippios.faostat import list_codes, list_dimensions, tasks
-from xippios.faostat._client import BASE_URL, SOURCE, classify
+from xippios.faostat._client import BASE_URL, SOURCE
 from xippios.faostat.http import router
 from xippios.faostat.mcp import server
 from xippios.faostat.models import (
@@ -69,6 +74,8 @@ FULL = ("EA", "FA", "FS", "MDDW", "PP", "QCL", "TM")
 """The datasets whose structure was recorded with ``full=true``, ``<dataset>_full``."""
 NOTHING_SENT = "Nothing was sent."
 EMPTY_500 = "with HTTP 500 and no body"
+NOT_AGAIN = "This HTTP 500 was not tried again; ask again later."
+"""The end of an ``UpstreamError`` for what FAOSTAT's own lists name."""
 
 
 def recorded(endpoint: str, case: str) -> Fixture:
@@ -95,18 +102,22 @@ def path_of(endpoint: str, case: str) -> str:
     return f"GET {httpx.URL(recorded(endpoint, case).request.url).path}"
 
 
-def classified(url: str) -> XippiosError:
-    """What ``classify`` maps FAOSTAT's empty HTTP 500 to, at ``url``, the one place that maps
-    it (conventions §6).
+def refused_after_a_503(endpoint: str, case: str) -> list[httpx.Response]:
+    """NOT RECORDED: a 503 of no shape FAOSTAT sends, which core's client tries again
+    (conventions §10, kind 5), then the recorded empty HTTP 500 of ``case``, which its test
+    serves at what the lists name (kind 3)."""
+    refused = recorded(endpoint, case).response
+    return [
+        httpx.Response(503, text="Service Unavailable"),
+        httpx.Response(refused.status, headers=refused.headers, content=refused.content),
+    ]
 
-    NOT RECORDED: an HTTP 500 with an empty body, composed as ``docs/upstream/OBSERVED.md``
-    notes the structure's and the code lists' answer to an unknown dataset or dimension, in
-    the shape of the recordings under ``get_dimensions/`` and ``get_code_list/`` that it
-    cites (conventions §10, kind 2).
-    """
-    error = classify(httpx.Response(500, request=httpx.Request("GET", url)))
-    assert isinstance(error, NotFoundError), "the class that the recorded answers back"
-    return error
+
+def not_found() -> httpx.Response:
+    """NOT RECORDED: a 404 of no shape FAOSTAT sends, to show that a task leaves it to core,
+    whose error is a ``NotFoundError`` as ``classify``'s of the empty HTTP 500 is (conventions
+    §10, kind 5)."""
+    return httpx.Response(404, text="No such page")
 
 
 # list_dimensions
@@ -212,24 +223,87 @@ def test_list_dimensions_refuses_an_unknown_dataset_by_the_list_of_domains(
     assert NOTHING_SENT not in message
 
 
-def test_list_dimensions_raises_classifys_error_where_the_list_of_domains_names_the_dataset(
-    replay_fixture: ReplayFixture,
+@pytest.mark.parametrize("lang", [Lang.EN, Lang.FR])
+def test_a_refused_structure_of_a_dataset_that_the_list_names_is_a_failure_of_faostat(
+    replay_fixture: ReplayFixture, lang: Lang
 ) -> None:
     """NOT RECORDED: the recorded empty HTTP 500 of an unknown dataset, served at QCL's
-    structure, as FAOSTAT answers every refusal of the structure alike (conventions §10,
-    kind 3). The list of domains names QCL, so no closer refusal follows from it, and the
-    error is the one ``classify`` gave, not mapped a second time."""
+    structure in each language (conventions §10, kind 3). The list of domains, read in English,
+    names QCL, so the dataset is right and the error is no ``NotFoundError``; it names the
+    request in the call's language, which is not sent again."""
+    path = f"/{lang.value}/dimensions/QCL"
+    structure = replay_fixture(DIMENSIONS, "XXX_unknown_domain_500", url=f"{BASE_URL}{path}")
+    domains = replay_fixture(DOMAINS, "all")
+    with pytest.raises(UpstreamError) as raised:
+        list_dimensions("QCL", lang=lang)
+    assert (structure.call_count, domains.call_count) == (1, 1)
+    assert (raised.value.status, raised.value.body) == (500, "")
+    assert raised.value.source == SOURCE
+    assert str(raised.value) == (
+        f"500 from GET /api/v1{path}: FAOSTAT answered with no body, as it answers a "
+        "dataset that it lacks, but its list of domains, read next, lists the dataset QCL, so "
+        f"the dataset is right and the failure is FAOSTAT's. {NOT_AGAIN}"
+    )
+
+
+def test_a_refused_structure_after_a_503_says_what_was_not_tried_again(
+    respx_mock: respx.MockRouter, replay_fixture: ReplayFixture
+) -> None:
+    """The structure was asked for twice, and its empty HTTP 500 once."""
+    structure = respx_mock.get(f"{BASE_URL}/en/dimensions/QCL").mock(
+        side_effect=refused_after_a_503(DIMENSIONS, "XXX_unknown_domain_500")
+    )
+    replay_fixture(DOMAINS, "all")
+    with pytest.raises(UpstreamError) as raised:
+        list_dimensions("QCL")
+    assert structure.call_count == 2
+    assert raised.value.status == 500
+    assert str(raised.value).endswith(NOT_AGAIN)
+
+
+def test_a_dataset_with_a_slash_is_asked_for_once_and_named_with_the_closest(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """The slash is sent quoted, so ``Q/CL`` is one code, which FAOSTAT lacks.
+
+    NOT RECORDED: the recorded empty HTTP 500s of an unknown dataset, served at the structure
+    and at a code list of ``Q/CL``, as FAOSTAT answers every unknown dataset alike (conventions
+    §10, kind 3)."""
+    slashed = quote("Q/CL", safe="")
     structure = replay_fixture(
-        DIMENSIONS, "XXX_unknown_domain_500", url=f"{BASE_URL}/en/dimensions/QCL"
+        DIMENSIONS, "XXX_unknown_domain_500", url=f"{BASE_URL}/en/dimensions/{slashed}"
+    )
+    codes = replay_fixture(
+        CODES, "area_XXX_unknown_domain_500", url=f"{BASE_URL}/en/codes/area/{slashed}"
     )
     domains = replay_fixture(DOMAINS, "all")
+    for call, path in (
+        (lambda: list_dimensions("Q/CL"), "dimensions/Q%2FCL"),
+        (lambda: list_codes("Q/CL", "area"), "codes/area/Q%2FCL"),
+    ):
+        with pytest.raises(NotFoundError) as raised:
+            call()
+        message = str(raised.value)
+        assert message.startswith(
+            f"FAOSTAT has no dataset 'Q/CL': it answered GET /api/v1/en/{path} {EMPTY_500}, "
+        )
+        assert "Did you mean QCL?" in message
+    assert (structure.call_count, codes.call_count) == (1, 1), "neither is tried again"
+    assert domains.call_count == 1, "kept by the client's cache"
+
+
+@pytest.mark.parametrize("domain", ["QCL", "XXX"])
+def test_a_404_at_a_structure_is_raised_as_core_raised_it(
+    respx_mock: respx.MockRouter, domain: str
+) -> None:
+    """No list is read after it, whether it names the dataset or not: the test mounts none."""
+    path = f"/en/dimensions/{domain}"
+    structure = respx_mock.get(f"{BASE_URL}{path}").mock(return_value=not_found())
     with pytest.raises(NotFoundError) as raised:
-        list_dimensions("QCL")
-    assert (structure.call_count, domains.call_count) == (1, 1)
-    expected = classified(f"{BASE_URL}/en/dimensions/QCL")
-    assert type(raised.value) is type(expected)
-    assert str(raised.value) == str(expected)
-    assert f"GET /api/v1/en/dimensions/QCL {EMPTY_500}" in str(raised.value)
+        list_dimensions(domain)
+    assert structure.call_count == 1
+    assert str(raised.value) == f"404 from GET /api/v1{path}: No such page"
+    assert raised.value.source == SOURCE
 
 
 # list_codes
@@ -455,44 +529,128 @@ def test_list_codes_names_year3_where_fs_lacks_year(replay_fixture: ReplayFixtur
     assert "Did you mean year3, years3?" in str(raised.value)
 
 
-def test_list_codes_raises_classifys_error_where_the_domains_and_the_structure_name_it(
-    replay_fixture: ReplayFixture,
+@pytest.mark.parametrize(
+    ("dimension", "lang"), [("area", Lang.EN), ("countries", Lang.EN), ("area", Lang.FR)]
+)
+def test_a_refused_code_list_of_a_dimension_that_the_structure_names_is_a_failure_of_faostat(
+    replay_fixture: ReplayFixture, dimension: str, lang: Lang
 ) -> None:
-    """NOT RECORDED: the recorded empty HTTP 500 of an unknown dimension, served at QCL's
-    ``countries``, which QCL's structure names, as FAOSTAT answers every refusal of a code
-    list alike (conventions §10, kind 3). Neither read names a closer refusal, so the error
-    is the code list's, as ``classify`` gave it."""
-    codes = replay_fixture(
-        CODES, "xxx_QCL_unknown_dimension_500", url=f"{BASE_URL}/en/codes/countries/QCL"
-    )
+    """A dimension of QCL's, a part of one, and the dimension asked for in French: the error
+    names the path in the call's language, though the two reads after it are in English.
+
+    NOT RECORDED: the recorded empty HTTP 500 of an unknown dimension, served at one that QCL's
+    structure names (conventions §10, kind 3). The list of domains names QCL and the structure
+    the dimension, so both are right and the error is no ``NotFoundError``; it names the code
+    list, which is not asked for again."""
+    path = f"/{lang.value}/codes/{dimension}/QCL"
+    codes = replay_fixture(CODES, "xxx_QCL_unknown_dimension_500", url=f"{BASE_URL}{path}")
     domains = replay_fixture(DOMAINS, "all")
     structure = replay_fixture(DIMENSIONS, "QCL")
-    with pytest.raises(NotFoundError) as raised:
-        list_codes("QCL", "countries")
+    with pytest.raises(UpstreamError) as raised:
+        list_codes("QCL", dimension, lang=lang)
     assert (codes.call_count, domains.call_count, structure.call_count) == (1, 1, 1)
-    expected = classified(f"{BASE_URL}/en/codes/countries/QCL")
-    assert type(raised.value) is type(expected)
-    assert str(raised.value) == str(expected)
+    assert (raised.value.status, raised.value.body) == (500, "")
+    assert raised.value.source == SOURCE
+    assert str(raised.value) == (
+        f"500 from GET /api/v1{path}: FAOSTAT answered with no body, as it answers a dataset "
+        "that it lacks or a dimension that the dataset lacks, but its list of domains, read "
+        f"next, lists the dataset QCL, and the structure of QCL names {dimension!r}, so both "
+        f"are right and the failure is FAOSTAT's. {NOT_AGAIN}"
+    )
 
 
-def test_list_codes_raises_classifys_error_where_the_structure_is_refused_too(
+def test_a_refused_code_list_after_a_503_says_what_was_not_tried_again(
+    respx_mock: respx.MockRouter, replay_fixture: ReplayFixture
+) -> None:
+    """The code list was asked for twice, and its empty HTTP 500 once."""
+    codes = respx_mock.get(f"{BASE_URL}/en/codes/area/QCL").mock(
+        side_effect=refused_after_a_503(CODES, "xxx_QCL_unknown_dimension_500")
+    )
+    replay_fixture(DOMAINS, "all")
+    replay_fixture(DIMENSIONS, "QCL")
+    with pytest.raises(UpstreamError) as raised:
+        list_codes("QCL", "area")
+    assert codes.call_count == 2
+    assert raised.value.status == 500
+    assert str(raised.value).endswith(NOT_AGAIN)
+
+
+@pytest.mark.parametrize(
+    ("given", "hint"), [("a/b", ""), ("area/countries", " Did you mean countries?")]
+)
+def test_a_dimension_with_a_slash_is_asked_for_once_and_named_with_the_closest(
+    replay_fixture: ReplayFixture, given: str, hint: str
+) -> None:
+    """The slash is sent quoted, so each is one id, which QCL lacks; no name is close to
+    ``a/b``, whose refusal names QCL's dimensions alone.
+
+    NOT RECORDED: the recorded empty HTTP 500 of an unknown dimension, served at an id with a
+    slash, as FAOSTAT answers every unknown dimension alike (conventions §10, kind 3)."""
+    path = f"/en/codes/{quote(given, safe='')}/QCL"
+    codes = replay_fixture(CODES, "xxx_QCL_unknown_dimension_500", url=f"{BASE_URL}{path}")
+    replay_fixture(DOMAINS, "all")
+    replay_fixture(DIMENSIONS, "QCL")
+    with pytest.raises(NotFoundError) as raised:
+        list_codes("QCL", given)
+    assert codes.call_count == 1, "not tried again"
+    message = str(raised.value)
+    assert message.startswith(
+        f"QCL has no dimension {given!r}: FAOSTAT answered GET /api/v1{path} {EMPTY_500}; "
+    )
+    assert f"regions, specialgroups, elements, items, itemsagg and years.{hint} list_dim" in message
+
+
+def test_a_refused_code_list_whose_structure_is_refused_too_is_a_failure_of_faostat(
     replay_fixture: ReplayFixture,
 ) -> None:
     """NOT RECORDED: the recorded empty HTTP 500s of an unknown dataset, served at QCL's code
-    list and structure, as FAOSTAT answers every refusal of both alike (conventions §10,
-    kind 3). The structure's refusal names no dimension, so the error is the code list's,
-    as ``classify`` gave it."""
-    replay_fixture(CODES, "area_XXX_unknown_domain_500", url=f"{BASE_URL}/en/codes/area/QCL")
-    replay_fixture(DOMAINS, "all")
+    list and structure (conventions §10, kind 3). The list of domains names QCL, so the
+    structure's refusal is a failure of FAOSTAT's, as ``list_dimensions`` raises it: whether
+    the dimension is right stays open, and the error names the structure."""
+    codes = replay_fixture(
+        CODES, "area_XXX_unknown_domain_500", url=f"{BASE_URL}/en/codes/area/QCL"
+    )
+    domains = replay_fixture(DOMAINS, "all")
     structure = replay_fixture(
         DIMENSIONS, "XXX_unknown_domain_500", url=f"{BASE_URL}/en/dimensions/QCL"
     )
-    with pytest.raises(NotFoundError) as raised:
+    with pytest.raises(UpstreamError) as refused:
         list_codes("QCL", "area")
-    assert structure.call_count == 1, "not tried again"
-    expected = classified(f"{BASE_URL}/en/codes/area/QCL")
-    assert type(raised.value) is type(expected)
-    assert str(raised.value) == str(expected)
+    assert (codes.call_count, domains.call_count, structure.call_count) == (1, 1, 1)
+    with pytest.raises(UpstreamError) as raised:
+        list_dimensions("QCL")
+    assert str(refused.value) == str(raised.value)
+    assert "500 from GET /api/v1/en/dimensions/QCL: " in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    ("domain", "dimension"), [("QCL", "area"), ("QCL", "xxx"), ("XXX", "area")]
+)
+def test_a_404_at_a_code_list_is_raised_as_core_raised_it(
+    respx_mock: respx.MockRouter, domain: str, dimension: str
+) -> None:
+    """No list is read after it, whether FAOSTAT's lists name the dataset and the dimension or
+    not: the test mounts none."""
+    path = f"/en/codes/{dimension}/{domain}"
+    codes = respx_mock.get(f"{BASE_URL}{path}").mock(return_value=not_found())
+    with pytest.raises(NotFoundError) as raised:
+        list_codes(domain, dimension)
+    assert codes.call_count == 1
+    assert str(raised.value) == f"404 from GET /api/v1{path}: No such page"
+    assert raised.value.source == SOURCE
+
+
+def test_a_404_at_the_structure_read_after_a_code_list_is_raised_as_core_raised_it(
+    replay_fixture: ReplayFixture, respx_mock: respx.MockRouter
+) -> None:
+    """The read that tells the dimension failed, so neither refusal follows from it."""
+    replay_fixture(CODES, "xxx_QCL_unknown_dimension_500")
+    replay_fixture(DOMAINS, "all")
+    structure = respx_mock.get(f"{BASE_URL}/en/dimensions/QCL").mock(return_value=not_found())
+    with pytest.raises(NotFoundError) as raised:
+        list_codes("QCL", "xxx")
+    assert structure.call_count == 1
+    assert str(raised.value) == "404 from GET /api/v1/en/dimensions/QCL: No such page"
 
 
 @pytest.mark.parametrize("name", ["list_codes", "list_dimensions"])
@@ -506,8 +664,8 @@ async def test_the_description_states_the_most_a_refused_call_sends(name: str) -
     described = " ".join((tools[f"faostat_{name}"].description or "").split())
     most = {"list_codes": "twelve requests at most", "list_dimensions": "eight requests at most"}
     assert most[name] in described
-    assert "raises NotFoundError" in described
-    assert "UpstreamError" not in described, "the class classify gives the empty HTTP 500"
+    assert "NotFoundError" in described
+    assert "UpstreamError" in described, "the class of an empty HTTP 500 to what the lists name"
     assert "refuses with 401 or 403" in described
     assert len(described) < 1000
 

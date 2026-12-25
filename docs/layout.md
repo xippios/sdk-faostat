@@ -44,7 +44,8 @@ src/xippios/faostat/
                    or FS's year3 codes, after the dataset's structure and its year3 list,
                    list_dimensions and list_codes, any dataset's structure and codes,
                    which read the list of domains and the structure after an empty
-                   HTTP 500, list_definition_types and list_definitions, each over two
+                   HTTP 500, to tell what FAOSTAT lacks from a failure of its own,
+                   list_definition_types and list_definitions, each over two
                    operations, all data's and, with domain_code, one dataset's, which read
                    the list of types and the list of domains after an empty HTTP 500 or an
                    empty list, get_metadata, one dataset's metadata, list_bulk_datasets and
@@ -93,8 +94,9 @@ tests/
                    Section against the OpenAPI document
   test_codes.py    the check of a call's codes, years, dimensions and coding systems in
                    any dataset: each refusal before the data and after an answer without
-                   rows, a code that only the live list holds, the four systems, the
-                   names of an answer without rows and the bound of twelve requests
+                   rows, a structure that FAOSTAT refuses, a dataset with a slash, a code
+                   that only the live list holds, the four systems, the names of an answer
+                   without rows and the bound of twelve requests
   test_count.py    count_data on the recorded small and large counts, the structure read
                    first, a count of none checked as an answer without rows, and its
                    refusals before the count
@@ -104,9 +106,9 @@ tests/
                    the release date fails
   test_structure.py  list_dimensions and list_codes on their recordings and as tools, full
                    on the seven structures recorded with it, each path after an empty HTTP
-                   500 with the requests it sends, Lang against the OpenAPI document and
-                   every task that takes it, and the parameters that the README's Scope
-                   leaves out
+                   500 with the requests it sends, a 404 left to core, Lang against the
+                   OpenAPI document and every task that takes it, and the parameters that
+                   the README's Scope leaves out
   test_definitions.py  list_definition_types and list_definitions on their recordings: the
                    columns of each type, a dataset's own types, search and lang, each
                    refusal with the requests it sends, the tools, a cut answer continued

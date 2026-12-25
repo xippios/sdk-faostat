@@ -63,9 +63,11 @@ from xippios.faostat._client import (
     classify,
     config,
 )
+from xippios.faostat.api.get_code_list import code_list_path
 from xippios.faostat.api.get_definitions_by_type import definitions_by_type_path
 from xippios.faostat.api.get_definitions_domain import definitions_domain_path
 from xippios.faostat.api.get_definitions_domain_by_type import definitions_domain_by_type_path
+from xippios.faostat.api.get_dimensions import dimensions_path
 
 FIXTURES = Path(__file__).parent / "fixtures"
 QCL = "QCL_231_2510_15_2015_2021"
@@ -532,6 +534,38 @@ def test_classify_maps_an_empty_500_of_the_structure_or_a_code_list(
         "list_domains names the datasets and list_dimensions their dimensions (over MCP, "
         "the tools faostat_list_domains and faostat_list_dimensions)"
     )
+
+
+@pytest.mark.parametrize(
+    ("endpoint", "case", "path"),
+    [
+        ("get_dimensions", "XXX_unknown_domain_500", dimensions_path("en", "Q/CL")),
+        (
+            "get_code_list",
+            "area_XXX_unknown_domain_500",
+            code_list_path("en", "area", "Q/CL"),
+        ),
+        (
+            "get_code_list",
+            "xxx_QCL_unknown_dimension_500",
+            code_list_path("en", "a/b", "QCL"),
+        ),
+    ],
+)
+def test_classify_reads_a_dataset_or_a_dimension_with_a_slash_as_the_one_segment_sent(
+    endpoint: str, case: str, path: str
+) -> None:
+    """The slash is sent as ``%2F``: mapped, so core's client does not send it four times.
+
+    NOT RECORDED: the recorded empty HTTP 500 of an unknown dataset or dimension, its request
+    replaced in memory by one for ``path``, which FAOSTAT was not asked for (conventions §10,
+    kind 4)."""
+    refused = response_from_fixture(recorded(endpoint, case))
+    answer = httpx.Response(
+        500, headers=refused.headers, request=httpx.Request("GET", f"{BASE_URL}{path}")
+    )
+    assert "%2F" in path
+    assert isinstance(classify(answer), NotFoundError)
 
 
 TYPE_500S = [

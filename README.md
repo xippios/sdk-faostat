@@ -177,9 +177,10 @@ codes that stand for a list of others, those ending `>`. Both answers are kept f
 and `lang` takes `en`, `fr` or `es`. The package ships no copy of a list,
 so a look-up needs the account and, once a day, a request (ADR-0001). FAOSTAT answers an
 unknown dataset, an unknown dimension and a dimension that the dataset lacks alike, with
-HTTP 500 and no body, which raises `NotFoundError`; the task then reads the list of domains
-and the dataset's structure, and names the closest dataset or dimension where they lack what
-was asked.
+HTTP 500 and no body; the task then reads the list of domains and, for a code list, the
+dataset's structure. A dataset or a dimension that they lack, one with a slash included,
+raises `NotFoundError` naming the closest. Where they name what was asked for, the failure is
+FAOSTAT's and raises `UpstreamError`.
 
 `list_definitions(type, *, domain_code, search, lang)` says what FAOSTAT's codes stand for,
 one type of definitions at a time: an item's description with its CPC and HS codes, an
