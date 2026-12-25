@@ -29,7 +29,6 @@ the rows that came, with ``meta.vintage`` ``None`` and a note
 
 import json
 import re
-from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -49,8 +48,10 @@ from xippios.core.testing import (
 )
 
 from xippios.faostat import api, get_data, get_series, tasks
-from xippios.faostat._client import BASE_URL, auth, client
+from xippios.faostat._client import BASE_URL, client
 from xippios.faostat.models import DataRecord, DataResponse
+
+pytestmark = pytest.mark.usefixtures("logged_in")
 
 FIXTURES = Path(__file__).parent / "fixtures"
 GET_DATA = "get_data"
@@ -112,15 +113,6 @@ IGNORED = re.compile(r"List\dCodes")
 """The names of FAOSTAT's procedure, ``List1Codes`` to ``List9Codes``, which it ignores as
 filters (``docs/upstream/OBSERVED.md``): ``get_data`` sends a dimension's id instead, so a
 recorded query with one is not ``get_data``'s."""
-
-
-@pytest.fixture(autouse=True)
-def logged_in(replay_fixture: ReplayFixture) -> Iterator[None]:
-    """Every test logs in through the recorded login, the process's token forgotten around it."""
-    auth.reset()
-    replay_fixture("auth_login", "login")
-    yield
-    auth.reset()
 
 
 def recorded(endpoint: str, case: str) -> Fixture:

@@ -15,7 +15,6 @@ recordings, never pinned beside them.
 
 import inspect
 import json
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -33,9 +32,11 @@ from xippios.core.testing import (
 )
 
 from xippios.faostat import count_data, tasks
-from xippios.faostat._client import BASE_URL, FILTER_REFUSAL, auth
+from xippios.faostat._client import BASE_URL, FILTER_REFUSAL
 from xippios.faostat.mcp import server
 from xippios.faostat.models import CodeResponse, NoRecordsResponse
+
+pytestmark = pytest.mark.usefixtures("logged_in")
 
 FIXTURES = Path(__file__).parent / "fixtures"
 GET_DATA = "get_data"
@@ -111,15 +112,6 @@ def counted(router: respx.MockRouter, count: int) -> respx.Route:
     return router.route(method="GET", host=url.host, path=url.path).mock(
         return_value=httpx.Response(200, headers=fixture.response.headers, json=body)
     )
-
-
-@pytest.fixture(autouse=True)
-def logged_in(replay_fixture: ReplayFixture) -> Iterator[None]:
-    """Every test logs in through the recorded login, the process's token forgotten around it."""
-    auth.reset()
-    replay_fixture("auth_login", "login")
-    yield
-    auth.reset()
 
 
 # The recorded counts

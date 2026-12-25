@@ -19,7 +19,6 @@ from the recordings, never pinned beside them.
 import inspect
 import json
 import re
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -39,7 +38,7 @@ from xippios.core.testing import (
 )
 
 from xippios.faostat import list_codes, list_dimensions, tasks
-from xippios.faostat._client import BASE_URL, auth, classify
+from xippios.faostat._client import BASE_URL, classify
 from xippios.faostat.http import router
 from xippios.faostat.mcp import server
 from xippios.faostat.models import (
@@ -51,6 +50,8 @@ from xippios.faostat.models import (
     Lang,
     Section,
 )
+
+pytestmark = pytest.mark.usefixtures("logged_in")
 
 FIXTURES = Path(__file__).parent / "fixtures"
 OPENAPI = Path(__file__).parents[1] / "docs" / "upstream" / "openapi" / "faostat_openapi.yaml"
@@ -103,15 +104,6 @@ def classified(url: str) -> XippiosError:
     error = classify(httpx.Response(500, request=httpx.Request("GET", url)))
     assert isinstance(error, NotFoundError), "the class that the recorded answers back"
     return error
-
-
-@pytest.fixture(autouse=True)
-def logged_in(replay_fixture: ReplayFixture) -> Iterator[None]:
-    """Every test logs in through the recorded login, the process's token forgotten around it."""
-    auth.reset()
-    replay_fixture("auth_login", "login")
-    yield
-    auth.reset()
 
 
 # list_dimensions

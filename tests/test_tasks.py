@@ -45,7 +45,6 @@ import importlib.util
 import inspect
 import json
 import re
-from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -89,7 +88,7 @@ from xippios.faostat import (
     list_domains,
     tasks,
 )
-from xippios.faostat._client import BASE_URL, FILTER_REFUSAL, SOURCE, auth, config
+from xippios.faostat._client import BASE_URL, FILTER_REFUSAL, SOURCE, config
 from xippios.faostat.http import router
 from xippios.faostat.mcp import server
 from xippios.faostat.models import (
@@ -103,6 +102,8 @@ from xippios.faostat.models import (
     GroupsAndDomainsResponse,
 )
 from xippios.faostat.parse import parse_bulk_csv
+
+pytestmark = pytest.mark.usefixtures("logged_in")
 
 FIXTURES = Path(__file__).parent / "fixtures"
 GET_DATA = "get_data"
@@ -162,15 +163,6 @@ def named_by(model: type[DataRecord] | type[BulkRecord], field: str) -> object:
 
 NOTHING_SENT = "Nothing was sent."
 """The sentence of every refusal before a request (conventions §5)."""
-
-
-@pytest.fixture(autouse=True)
-def logged_in(replay_fixture: ReplayFixture) -> Iterator[None]:
-    """Every test logs in through the recorded login, the process's token forgotten around it."""
-    auth.reset()
-    replay_fixture("auth_login", "login")
-    yield
-    auth.reset()
 
 
 @pytest.fixture
