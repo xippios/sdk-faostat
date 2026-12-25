@@ -309,7 +309,9 @@ def classify(response: httpx.Response) -> XippiosError | None:
     datasets and their dimensions, and core's client does not ask again (conventions §6).
 
     Everything else falls through, and core's mapping applies: the 401 and 403 of a
-    request without a valid token are ``AuthError``, another 500 ``UpstreamError``.
+    request without a valid token are ``AuthError``, another 500 ``UpstreamError``. So is
+    the empty 500 of ``GET /{lang}/updates/{domain_code}/``, which FAOSTAT answers for
+    datasets that it has, while one that it does not have gets an empty list.
     Messages name the method and the path, ``request_description``'s, never the host or
     the query (conventions §5).
     """

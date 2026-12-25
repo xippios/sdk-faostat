@@ -1,4 +1,4 @@
-"""The endpoint wrappers' own tests: ``get_code_list``, ``get_dimensions`` and ``datasets_e``.
+"""The wrappers' own tests: ``get_code_list``, ``get_dimensions``, ``get_updates``, ``datasets_e``.
 
 Every wrapper that reads a cached answer returns core's ``Answer``, the parsed answer as
 its ``payload`` beside ``retrieved_at``, never a pair of its own (conventions §6).
@@ -13,15 +13,21 @@ not cut); its body was the snapshot's ``docs/upstream/bulk/datasets_E.json`` byt
 then.
 ``tests/fixtures/get_dimensions/QCL.json`` is ``get_dimensions``'s answer for QCL, recorded
 on 2026-12-03 without a parameter.
+``tests/fixtures/get_updates/`` holds two answers of ``get_updates``, recorded on 2026-12-25
+without a query: ``QCL_500.json``, the HTTP 500 without a body to the history of QCL, and
+``XXX_unknown_domain.json``, the empty list to that of a dataset FAOSTAT does not have.
+Neither holds a row, so the row that ``HistoryUpdate`` is tested on is built by hand from the
+names that the OpenAPI document gives it.
 """
 
 import json
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 import respx
-from xippios.core import Answer
+from xippios.core import Answer, UpstreamError
 from xippios.core.testing import (
     ReplayFixture,
     assert_time_between,
@@ -31,6 +37,7 @@ from xippios.core.testing import (
 )
 
 from xippios.faostat import api
+from xippios.faostat._client import SOURCE, config
 from xippios.faostat.models import (
     BulkDataset,
     CodeItem,
@@ -39,11 +46,15 @@ from xippios.faostat.models import (
     Dimension,
     DimensionsResponse,
     GroupsAndDomainsResponse,
+    HistoryUpdate,
+    UpdatesResponse,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
+OPENAPI = Path(__file__).parents[1] / "docs" / "upstream" / "openapi" / "faostat_openapi.yaml"
 CODES = "get_code_list"
 CATALOGUE = "datasets_e"
+UPDATES = "get_updates"
 
 pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("logged_in")]
 
@@ -117,6 +128,81 @@ async def test_get_dimensions(replay_fixture: ReplayFixture) -> None:
 def test_dimensions_path_quotes_the_domain() -> None:
     assert api.get_dimensions.dimensions_path("en", "QCL") == "/en/dimensions/QCL"
     assert api.get_dimensions.dimensions_path("fr", "Q/L") == "/fr/dimensions/Q%2FL"
+
+
+async def test_get_updates_raises_the_refusal_of_a_dataset(replay_fixture: ReplayFixture) -> None:
+    """FAOSTAT's HTTP 500 without a body is core's ``UpstreamError``, not ``NotFoundError``.
+
+    QCL is a dataset that FAOSTAT has, so the call is not at fault: core's client asks as
+    often as it does for any read after a 5xx, and raises the last answer.
+    """
+    route = replay_fixture(UPDATES, "QCL_500")
+    with pytest.raises(UpstreamError) as raised:
+        await api.get_updates.get_updates("en", "QCL")
+    assert (raised.value.status, raised.value.body) == (500, "")
+    assert str(raised.value) == "500 from GET /api/v1/en/updates/QCL/: Internal Server Error"
+    assert raised.value.source == SOURCE
+    assert sent_query(route) == {}, "datasource and the query's domain_code left out"
+    assert route.call_count == config.retry.max_attempts
+
+
+async def test_get_updates_answers_an_unknown_dataset_with_the_empty_list(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """The list as FAOSTAT prints it, beside its metadata: the wrapper refuses nothing."""
+    route = replay_fixture(UPDATES, "XXX_unknown_domain")
+    before = datetime.now(UTC)
+    answer = await api.get_updates.get_updates("en", "XXX")
+    after = datetime.now(UTC)
+    assert route.call_count == 1
+    assert isinstance(answer, Answer)
+    body = load_fixture(FIXTURES / UPDATES / "XXX_unknown_domain.json").response.body
+    assert answer.payload == UpdatesResponse.model_validate_json(body)
+    assert answer.payload.model_dump() == json.loads(body), "nothing dropped, nothing added"
+    assert answer.payload.data == []
+    assert_time_between(answer.retrieved_at, before, after)
+
+
+def test_updates_path_quotes_the_domain_and_keeps_the_closing_slash() -> None:
+    assert api.get_updates.updates_path("en", "QCL") == "/en/updates/QCL/"
+    assert api.get_updates.updates_path("fr", "Q/L") == "/fr/updates/Q%2FL/"
+
+
+def documented_update() -> list[str]:
+    """The names that the OpenAPI document gives a row of ``get_updates``, in its order.
+
+    PyYAML is no dependency of the package, so the block is read by its indentation, as the
+    document is written.
+    """
+    text = OPENAPI.read_text(encoding="utf-8")
+    operation = text[text.index("operationId: get_updates\n") :]
+    block = re.search(
+        r"^                      properties:\n((?: {24}.*\n)+)", operation, re.MULTILINE
+    )
+    assert block is not None
+    return re.findall(r"^ {24}(\w+):$", block[1], re.MULTILINE)
+
+
+def test_an_update_has_the_documents_fields_and_keeps_every_other_key() -> None:
+    """No row of a history was recorded, so the document alone names the fields: each may be
+    missing, and a key that the document does not name is kept in ``columns``.
+
+    The row is an input of the test, not an answer from FAOSTAT.
+    """
+    names = documented_update()
+    assert names == ["Date_Update", "DomainCode", "Note", "Update_Type"]
+    fields = {
+        name: field.validation_alias
+        for name, field in HistoryUpdate.model_fields.items()
+        if name != "columns"
+    }
+    assert list(fields.values()) == names
+    row = {name: f"the text of {name}" for name in names}
+    update = HistoryUpdate.model_validate({**row, "Another_Key": "its text"})
+    assert {alias: getattr(update, name) for name, alias in fields.items()} == row
+    assert update.columns == {"Another_Key": "its text"}
+    empty = HistoryUpdate.model_validate({})
+    assert [getattr(empty, name) for name in fields] == [None] * len(names)
 
 
 async def test_datasets_e(replay_fixture: ReplayFixture, respx_mock: respx.MockRouter) -> None:

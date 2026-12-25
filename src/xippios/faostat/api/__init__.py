@@ -2,9 +2,10 @@
 
 ``/add-endpoint`` adds them. One module per ``operationId`` of the OpenAPI document,
 snake-cased: ``auth_login``, ``get_code_list`` (``getCodeList``), ``get_data``,
-``get_dimensions``, ``get_groupsanddomains``; and ``datasets_e``, the bulk downloads' catalogue
-``production/datasets_E.json`` on ``bulks-faostat.fao.org``, which the document does not
-describe, named from its path (conventions §2).
+``get_dimensions``, ``get_groupsanddomains``, ``get_updates``, which no task calls; and
+``datasets_e``, the bulk downloads' catalogue ``production/datasets_E.json`` on
+``bulks-faostat.fao.org``, which the document does not describe, named from its path
+(conventions §2).
 """
 
 from xippios.faostat.api import (
@@ -14,6 +15,7 @@ from xippios.faostat.api import (
     get_data,
     get_dimensions,
     get_groupsanddomains,
+    get_updates,
 )
 
 __all__ = [
@@ -23,4 +25,5 @@ __all__ = [
     "get_data",
     "get_dimensions",
     "get_groupsanddomains",
+    "get_updates",
 ]

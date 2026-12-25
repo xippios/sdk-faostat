@@ -24,8 +24,9 @@ src/xippios/faostat/
   api/             one module per operation of the OpenAPI document, named after its
                    operationId in snake case: auth_login, get_code_list (getCodeList),
                    get_data, which also holds get_data_no_records, the same request with
-                   no_records=true, get_dimensions and get_groupsanddomains; and datasets_e,
-                   the bulk downloads' catalogue on bulks-faostat.fao.org, named from its path
+                   no_records=true, get_dimensions, get_groupsanddomains and get_updates,
+                   which no task calls; and datasets_e, the bulk downloads' catalogue on
+                   bulks-faostat.fao.org, named from its path
   parse/bulk_csv.py  parse_bulk_csv, a bulk ZIP's normalized table read row by row, a
                    generator, and the readers of the archive and its members
   parse/bulk_codes.py  parse_bulk_codes, the code lists beside the table, the file kind
@@ -46,20 +47,22 @@ tests/
                    test_client.py mounts its logins itself
   fixtures/        recorded exchanges, one directory per wrapper or task: auth_login,
                    datasets_e, download_dataset, get_code_list, get_data,
-                   get_dimensions and get_groupsanddomains
+                   get_dimensions, get_groupsanddomains and get_updates
   fixtures/files/bulk-csv/  MDDW's whole ZIP, RL's table cut to 20 rows, and TCLI's cut
                    likewise beside its four code lists, the samples of the table
   fixtures/files/bulk-codes/  copies of MDDW's and TCLI's ZIPs, byte for byte, the
                    samples of the code lists, since one ZIP holds both file kinds
   test_api.py      the endpoint wrappers on their recordings: get_code_list,
-                   get_dimensions and datasets_e
+                   get_dimensions, get_updates, its rows against the OpenAPI document, and
+                   datasets_e
   test_client.py   the login and classify on the recorded exchanges
   test_parse.py    parse_bulk_csv and parse_bulk_codes, each on the samples of its file
                    kind under tests/fixtures/files/, the copies against their originals,
                    and one parser per module of parse/
   test_tasks.py    what holds for several tasks at once: the tools served and those with
                    offset, the arguments' names and order, the refusals before a request and
-                   the tools that they name, and no trace of a packaged code list
+                   the tools that they name, no trace of a packaged code list, and no task
+                   over get_updates
   test_data.py     get_data on its recordings: the rows and their columns, meta with its
                    vintage and the older of its two reads' times, a page, the refusals, the
                    tool and the route
