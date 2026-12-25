@@ -17,8 +17,9 @@ answer's (``tests/fixtures/get_data/QCL_2510_no_records.json``);
 ``DomainMetadata`` schemas (``docs/upstream/samples/groupsanddomains.json``);
 ``CodeResponse`` with ``CodeItem`` is ``getCodeList``'s, the document's ``CodeResponse``
 and ``CodeItem`` schemas (``docs/upstream/samples/codes_element_QCL.json``);
-``DimensionsResponse`` with ``Dimension`` and ``Subdimension`` is ``get_dimensions``'s, the
-document's schemas of the same names (``tests/fixtures/get_dimensions/QCL.json``);
+``DimensionsResponse`` with ``Dimension``, ``Subdimension`` and ``Options`` is
+``get_dimensions``'s, the document's schemas of the same names
+(``tests/fixtures/get_dimensions/QCL.json``, and ``QCL_full.json`` with ``full=true``);
 ``UpdatesResponse`` with ``HistoryUpdate`` is ``get_updates``'s, whose rows the document
 describes under no schema name of their own and no recorded answer holds
 (``tests/fixtures/get_updates/XXX_unknown_domain.json``, an empty list);
@@ -127,6 +128,27 @@ class _KeepsColumns(UpstreamModel):
         }
         others = {header: value for header, value in data.items() if header not in named}
         return {**data, "columns": others}
+
+
+class _LeavesOutUnprinted(UpstreamModel):
+    """A model whose dump leaves out every field that the record does not print.
+
+    ``Definition``, ``Dimension`` and ``Subdimension`` share it: their fields depend on what
+    was asked for, so one that is absent is ``None`` in Python, or its default, and no key of
+    the served JSON, which holds the record's own keys alone.
+    """
+
+    # No return annotation, on purpose: pydantic then reads the schema of a dump from the
+    # fields, each an optional property, where ``-> Any`` would make it a dump of any shape.
+    @model_serializer(mode="wrap")
+    def _printed_columns(self, handler: SerializerFunctionWrapHandler):  # type: ignore[no-untyped-def]  # noqa: ANN202
+        """The dump, each field left out that the record does not print."""
+        dumped = handler(self)
+        if isinstance(dumped, dict):
+            for name in type(self).model_fields:
+                if name not in self.model_fields_set:
+                    dumped.pop(name, None)
+        return dumped
 
 
 class AuthenticationResult(UpstreamModel):
@@ -634,7 +656,29 @@ class Section(StrEnum):
     """The domains that the portal compares."""
 
 
-class Subdimension(UpstreamModel):
+class Options(UpstreamModel):
+    """What the portal's form does with a part of a dimension: the document's ``Options``.
+
+    ``get_dimensions`` prints it with ``full=true`` alone, and no request of the package
+    takes any of it. The document names the first three and describes none.
+
+    Attributes:
+        select_type: ``selectType``, how many codes the form takes, ``"multi"`` in every
+            recorded part.
+        type: How the form shows the codes, ``"list"`` or ``"tree"``.
+        visible: Whether the form shows the part, ``false`` for MDDW's ``elements`` alone
+            in the recorded structures.
+        select_default: ``selectDefault``, which the document does not name, ``false`` in
+            every recorded part.
+    """
+
+    select_type: str = Field(validation_alias="selectType")
+    type: str
+    visible: bool
+    select_default: bool = Field(validation_alias="selectDefault")
+
+
+class Subdimension(_LeavesOutUnprinted):
     """A part of a dimension, as ``get_dimensions`` names it: the document's ``Subdimension``.
 
     A list of codes of its own, which ``list_codes`` takes as its ``dimension_id`` too:
@@ -646,23 +690,26 @@ class Subdimension(UpstreamModel):
         href: The path of its code list as printed, e.g. ``"/codes/countries/"``.
         coding_systems: The coding systems its codes come in, e.g. ``["M49", "FAO",
             "ISO2", "ISO3"]`` for QCL's countries; ``[]`` where it names none.
+        parameter: With ``full=true``, its dimension's ``parameter``, e.g. ``"List1Codes"``;
+            ``None`` without it, and then left out of the served JSON.
+        options: With ``full=true``, what the portal's form does with the part; ``None``
+            and left out likewise.
     """
 
     id: str
     label: str
     href: str
     coding_systems: list[str] = Field(default_factory=list)
+    parameter: str | None = None
+    options: Options | None = None
 
 
-class Dimension(UpstreamModel):
+class Dimension(_LeavesOutUnprinted):
     """One dimension of a dataset, as ``get_dimensions`` answers it: the document's ``Dimension``.
 
     The id is the name to filter the dataset's data by, ``month`` in PP or ``survey`` in
     MDDW, and the ``dimension_id`` that ``list_codes`` takes. FAOSTAT names dimensions by
-    dataset: FS has ``year3`` and no ``year``, EA ``recipientarea`` and ``donor``. With
-    ``full=true``, which the package does not send, FAOSTAT adds ``parameter``, a name of
-    its procedure (``List1Codes``) that the data query ignores as a filter, and the portal's
-    form ``options``; ``docs/upstream/OBSERVED.md`` notes both.
+    dataset: FS has ``year3`` and no ``year``, EA ``recipientarea`` and ``donor``.
 
     Attributes:
         id: The dimension's id, e.g. ``"area"``, ``"element"``, ``"item"``, ``"year"``
@@ -670,11 +717,16 @@ class Dimension(UpstreamModel):
         href: The path of its code list as printed, e.g. ``"/codes/area/"``.
         subdimensions: Its parts, each a code list of its own, e.g. ``countries``,
             ``regions`` and ``specialgroups`` under ``area``.
+        parameter: With ``full=true``, the parameter of FAOSTAT's procedure that stands for
+            the dimension, ``"List1Codes"`` for the first, and no name to filter by: the data
+            query ignores it beside another filter (``docs/upstream/OBSERVED.md``). ``None``
+            without it, and then left out of the served JSON.
     """
 
     id: str
     href: str
     subdimensions: list[Subdimension] = Field(default_factory=list)
+    parameter: str | None = None
 
 
 class DimensionsResponse(UpstreamModel):
@@ -727,7 +779,7 @@ class DefinitionTypesResponse(UpstreamModel):
     data: list[DefinitionType]
 
 
-class Definition(_KeepsColumns):
+class Definition(_LeavesOutUnprinted, _KeepsColumns):
     """One definition: what a code, a group's member, a flag or a unit of FAOSTAT stands for.
 
     A row of ``get_definitions_by_type`` or ``get_definitions_domain_by_type``. Each type
@@ -853,18 +905,6 @@ class Definition(_KeepsColumns):
     year: str | None = Field(default=None, validation_alias="Year")
     description: str | None = Field(default=None, validation_alias="Description")
     columns: Mapping[str, Any] = Field(default_factory=dict)
-
-    # No return annotation, on purpose: pydantic then reads the schema of a dump from the
-    # fields, each an optional property, where ``-> Any`` would make it a dump of any shape.
-    @model_serializer(mode="wrap")
-    def _printed_columns(self, handler: SerializerFunctionWrapHandler):  # type: ignore[no-untyped-def]  # noqa: ANN202
-        """The dump, each field left out whose column the row does not print."""
-        dumped = handler(self)
-        if isinstance(dumped, dict):
-            for name in type(self).model_fields:
-                if name not in self.model_fields_set:
-                    dumped.pop(name, None)
-        return dumped
 
 
 class DefinitionsResponse(UpstreamModel):

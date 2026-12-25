@@ -30,9 +30,10 @@ its answer was read and is not in the repository.
 one body: a query of 30,942 rows answered 9.3 MB at once. No maximum page size was found:
 `page_size=60000` answered 60,000 rows, 19 MB in 32 s.
 
-FAOSTAT refuses no paging that makes no sense. `page_number=2` without `page_size`, and
+Most pagings that make no sense are not refused. `page_number=2` without `page_size`, and
 `page_size=0&page_number=1`, each answered all seven rows of that query, and a page past
-the end, `page_size=2&page_number=5`, answered HTTP 200 without a row.
+the end, `page_size=2&page_number=5`, answered HTTP 200 without a row. The next note has a
+`page_number` below 1.
 
 Probe: 2026-10-29 and 2026-12-03, `get_data`; samples
 `tests/fixtures/get_data/QCL_page_2.json` (QCL, area 231, item 15, element 2510, 2015 to
@@ -41,6 +42,17 @@ of the first day, and `tests/fixtures/get_data/QCL_page_number_alone.json`,
 `tests/fixtures/get_data/QCL_page_size_0.json` and
 `tests/fixtures/get_data/QCL_page_past_the_end.json` of the second; the requests with
 `limit=2&offset=0`, without paging and with `page_size=60000` kept no answer.
+
+### A `page_number` below 1
+
+On the same query, `page_size=2&page_number=0` answered HTTP 200 with all seven rows, as
+`page_size=0` did, and `page_size=2&page_number=-1` answered HTTP 500 with the text
+`Incorrect syntax near '-'.`, which reads as a fault of the database query that FAOSTAT
+builds. No other number below 1 was asked for, nor a `page_size` below 0.
+
+Probe: 2026-12-25, `get_data`, two requests; samples
+`tests/fixtures/get_data/QCL_page_number_0.json` and
+`tests/fixtures/get_data/QCL_page_number_minus_1.json`.
 
 ### `no_records`
 
@@ -383,10 +395,22 @@ Probe: 2026-12-03, `get_dimensions` with `full=true` for each of the 69 datasets
 Without `full` a dimension has `id`, `href` and `subdimensions`, its parts, and each part
 `id`, `label`, `href` and `coding_systems`. `full=true` adds `parameter` to both
 (`List1Codes`) and `options` to a part: `selectType`, `type` (`list` or `tree`), `visible`
-and `selectDefault`, what the portal's form shows.
+and `selectDefault`, what the portal's form shows. The document's `Options` names the
+first three and not `selectDefault`. QCL's body has 1,868 bytes with `full` and 1,005
+without.
 
-Probe: 2026-12-03, `get_dimensions` for QCL; samples
-`tests/fixtures/get_dimensions/QCL.json` and `tests/fixtures/get_dimensions/QCL_full.json`.
+Seven structures are recorded with `full`, 33 dimensions with 49 parts. FAOSTAT numbers
+`parameter` in the order of the dimensions, `List1Codes` to `List6Codes` in EA, the
+longest, and a part has the one of its dimension. All 49 parts have `selectType` `multi`
+and `selectDefault` `false`; `type` is `tree` for five, QCL's `items` and `itemsagg` and
+EA's `donors`, `items` and `purposes`; and `visible` is `false` for one, MDDW's `elements`.
+
+Probe: 2026-12-03, `get_dimensions`, for QCL without `full` too; samples
+`tests/fixtures/get_dimensions/QCL.json` and, with `full`,
+`tests/fixtures/get_dimensions/EA_full.json`, `tests/fixtures/get_dimensions/FA_full.json`,
+`tests/fixtures/get_dimensions/FS_full.json`, `tests/fixtures/get_dimensions/MDDW_full.json`,
+`tests/fixtures/get_dimensions/PP_full.json`, `tests/fixtures/get_dimensions/QCL_full.json`
+and `tests/fixtures/get_dimensions/TM_full.json`.
 
 ### `section` and `show_lists` leave rows out
 
