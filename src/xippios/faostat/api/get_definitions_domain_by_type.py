@@ -8,7 +8,8 @@ parameters ``datasource``, ``output_type`` and, once more, ``domain_code`` and `
 document gives the answer as a bare object, and each type prints columns of its own
 (``docs/upstream/OBSERVED.md``), which ``models.Definition`` holds
 (``tests/fixtures/get_definitions_domain_by_type/``). They are the columns that
-``get_definitions_by_type`` prints for the type, without the dataset's code and name.
+``get_definitions_by_type`` prints for the type, without the dataset's code and name, and
+``models.definitions_in`` reads them in French and Spanish by their places likewise.
 
 The path is sent without a query, as recorded: ``datasource`` is left out, since the answer's
 ``metadata`` names one, ``PRODUCTION``, the query's ``domain_code`` and ``type``, since they
@@ -24,7 +25,7 @@ from urllib.parse import quote
 from xippios.core import Answer
 
 from xippios.faostat._client import client
-from xippios.faostat.models import DefinitionsResponse
+from xippios.faostat.models import DefinitionsResponse, definition_headers, definitions_in
 
 __all__ = ["ENDPOINT", "definitions_domain_by_type_path", "get_definitions_domain_by_type"]
 
@@ -63,6 +64,6 @@ async def get_definitions_domain_by_type(
     """
     return await client.get_answer(
         definitions_domain_by_type_path(lang, domain_code, type),
-        parse=DefinitionsResponse,
+        parse=definitions_in(lang, definition_headers(type, dataset=True)),
         endpoint=ENDPOINT,
     )

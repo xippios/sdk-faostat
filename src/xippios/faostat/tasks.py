@@ -166,8 +166,13 @@ an empty HTTP 500 to such a type is ``UpstreamError``, since the type is right a
 FAOSTAT's, as it refuses the history of updates of datasets that it has
 (``docs/upstream/OBSERVED.md``). An HTTP 404, which FAOSTAT was not seen to answer there, is
 core's ``NotFoundError``, raised as it came, with no list read. ``search`` filters in Python
-over every column that a row prints, since each type prints others. ``meta.vintage`` is
-``None``, as no answer carries a release.
+over every column that a row prints, since each type prints others. In French or Spanish the
+headers of a type's definitions are translated, as a data row's are, but no ``metadata.dsd``
+describes them, so ``models.definitions_in`` reads a row by the places of its columns, those of
+the type's English answer, and a row has the same fields in each language. An answer with other
+columns than those, or of a type that was not recorded, stays in ``columns`` whole, under
+FAOSTAT's headers. The keys of the list of types are the same in every language.
+``meta.vintage`` is ``None``, as no answer carries a release.
 
 ``get_metadata`` answers what FAOSTAT says of one dataset as a whole, from ``get_metadata``
 (``api.get_metadata``), in the language given and cached for five minutes: the numbered
@@ -1913,15 +1918,16 @@ async def list_definitions_async(
     """List what FAOSTAT's codes, units, flags or terms mean, the definitions of one type.
 
     One request, kept for five minutes, filtered by search. A row holds its type's columns
-    alone: an item's description with its CPC and HS codes, a country group's members, an
-    abbreviation's or a unit's meaning. domain_code narrows a type to one dataset
-    (get_definitions_domain_by_type, else get_definitions_by_type). list_codes lists the codes
-    a query filters by instead, bare: an element's definition has the code the rows print
-    (5510), not the filter's (2510). An unknown type raises NotFoundError: FAOSTAT answers it
-    with HTTP 500, and the list of types (list_definition_types) and, for a dataset without
-    one, the list of domains are then read to name the closest. A call sends those three at
-    most, each tried up to four times, twelve requests at most, a login where the process
-    holds no token, and a login and the request again where FAOSTAT refuses with 401 or 403.
+    alone, in French and Spanish the same fields: an item's description with its CPC and HS
+    codes, a country group's members, a unit's meaning. domain_code narrows a type to one
+    dataset (get_definitions_domain_by_type, else get_definitions_by_type). list_codes lists
+    the codes a query filters by instead, bare: an element's definition has the code the rows
+    print (5510), not the filter's (2510). An unknown type raises NotFoundError: FAOSTAT
+    answers it with HTTP 500, and the list of types (list_definition_types) and, for a dataset
+    without one, the list of domains are then read to name the closest. A call sends those
+    three at most, each tried up to four times, twelve requests at most, a login where the
+    process holds no token, and a login and the request again where FAOSTAT refuses with 401
+    or 403.
 
     Args:
         type: The type's code, as ``list_definition_types`` lists it, e.g. ``"item"``,
@@ -1933,8 +1939,9 @@ async def list_definitions_async(
             of all data. An empty text, ``"."`` or ``".."`` is refused before sending.
         search: Text to look for, ignoring case, in every column of a row, e.g. ``"wheat"``,
             ``"231"`` or ``"tonnes"``; ``None`` lists every row.
-        lang: Language of the texts: ``"en"`` (the default), ``"fr"`` or ``"es"``; a text
-            whose header FAOSTAT translates stands in ``columns`` under that header.
+        lang: Language of the texts: ``"en"`` (the default), ``"fr"`` or ``"es"``. A French
+            or Spanish answer whose columns are not those of the type's English one stands in
+            ``columns`` whole, under the headers that FAOSTAT printed.
     """
     if type in NO_SEGMENT:
         raise InvalidRequestError(

@@ -522,8 +522,7 @@ columns, each a text, `""` where there is none, but `Factor`, a JSON number:
 The document describes the four answers of the definitions as bare objects. The largest were
 `itemgroup`'s with 2,542,748 bytes and `item`'s with 1,837,618, and `definitions/types` held
 610. In French the list names the same 13 codes with translated labels, in the order of those
-labels. No type's definitions were asked in French or Spanish, so whether their headers are
-translated, as a data row's are, is open. No request carried a query.
+labels. No request carried a query.
 
 Probe: 2026-12-25, `get_definitions_types`, two requests, and `get_definitions_by_type`,
 thirteen; samples `tests/fixtures/get_definitions_types/all.json` and `all_fr.json` there, and
@@ -563,6 +562,39 @@ Probe: 2026-12-25, `get_definitions_domain`, one request, and
 `QCL_glossary.json`, `QCL_itemfactor.json` and `QCL_year.json`. The other five answers were
 read and are not in the repository. The code lists beside them are
 `tests/fixtures/get_code_list/area_QCL.json`, `item_QCL.json` and `element_QCL.json` there.
+
+### The language translates the definitions' headers and keeps their places
+
+`fr/definitions/types/<type>` answered each of the 13 types, and `fr/definitions/domain/QCL/<type>`
+`flag`, `glossary`, `itemfactor` and `year`. Each answer has the columns of the English one, in
+the same number and order, under French headers: `Symbole` and `Symboles` for `Flag` and `Flags`,
+`Code Produit` and `Produit` for `Item Code` and `Item`, `Coefficient` for `Factor`. `Description`
+alone reads the same in both. In Spanish, `es/definitions/types/flag` printed `Símbolo` and
+`Símbolos`. The codes, the flags, the factors and the years of each column are those of the
+English column at its place. The answers' `metadata` holds no `dsd`, so nothing in them describes
+a column but its header.
+
+A header's words do not tell its column. The seventh header of the French `area` is Spanish,
+`Año de inicio`, "start year", and its column holds what English prints under `End Year`, beside
+`Année de début` for `Start Year`.
+
+The number of rows differs by language in one type: `unit` holds 68 in French and 65 in English.
+Its names are translated, such as `tonnes` for `t`, as are the abbreviations. Every other answer
+has as many rows as its English one.
+
+The list of a dataset's types keeps its keys, as the list of all types does:
+`fr/definitions/domain/QCL` answered the ten types under `code`, `label`, `id` and
+`subdimension_id`, the labels alone in French. No type but `flag` was asked in Spanish, none of
+QCL's other six in French, and no other dataset in either.
+
+Probe: 2026-12-25, `get_definitions_by_type`, fourteen requests,
+`get_definitions_domain_by_type`, four, and `get_definitions_domain`, one; samples
+`tests/fixtures/get_definitions_domain/QCL_fr.json`, under
+`tests/fixtures/get_definitions_by_type/` `flag_es.json` and those of `abbreviation`, `donor`,
+`flag`, `purpose`, `purposegroup` and `unit` that end in `_fr`, and under
+`tests/fixtures/get_definitions_domain_by_type/` `QCL_glossary_fr.json`,
+`QCL_itemfactor_fr.json` and `QCL_year_fr.json`. The other eight answers were read and are not in
+the repository.
 
 ### A dataset's metadata is a numbered list of texts
 

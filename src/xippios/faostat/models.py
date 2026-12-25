@@ -28,7 +28,8 @@ describes under no schema name of their own and no recorded answer holds
 ``Definition`` that of ``get_definitions_by_type`` and ``get_definitions_domain_by_type``, four
 operations whose answers the document describes as bare objects, so their fields are those
 that the recorded answers print (``tests/fixtures/get_definitions_domain/QCL.json``,
-``tests/fixtures/get_definitions_by_type/unit.json``);
+``tests/fixtures/get_definitions_by_type/unit.json``), and ``definitions_in`` reads the
+second in another language than English by the places of its columns;
 ``MetadataResponse`` with ``MetadataEntry`` is ``get_metadata``'s, a bare object in the
 document too, its fields those of the recorded answers
 (``tests/fixtures/get_metadata/QCL.json``);
@@ -47,13 +48,15 @@ the fields the files' headers snake_cased (sdk-core ADR-0020, decision 2).
 """
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Annotated, Any
+from functools import partial
+from typing import Annotated, Any, cast
 
 from pydantic import (
+    BeforeValidator,
     Field,
     SecretStr,
     SerializerFunctionWrapHandler,
@@ -788,9 +791,9 @@ class Definition(_LeavesOutUnprinted, _KeepsColumns):
     ``None`` in Python where the row does not print it, and left out of the served JSON, so a
     row names the columns of its own type alone. A column that FAOSTAT prints without a text
     is ``""``. Every column that no field names stays in ``columns`` under upstream's
-    header, so nothing is dropped or renamed (sdk-core ADR-0028). The headers are those of the
-    English answers, the only ones recorded: a header that FAOSTAT translates in another
-    language, as it does a data row's, leaves its text in ``columns``.
+    header, so nothing is dropped or renamed (sdk-core ADR-0028). FAOSTAT translates the headers
+    in French and Spanish, as it does a data row's, and a row has the same fields there, read by
+    its columns' places (``definitions_in``).
 
     The codes of a country, a donor and their groups are named by the text beside them
     (``NamedBy``, conventions §4); the M49 and the ISO codes stand beside a country in one
@@ -849,7 +852,9 @@ class Definition(_LeavesOutUnprinted, _KeepsColumns):
         description: What the element, the indicator, the item, the purpose, the term or the unit
             means, or ``""`` where FAOSTAT prints none.
         columns: Every column that the row prints and no field names, under upstream's
-            header, as sent; ``{}`` in the recorded answers, whose columns are all named.
+            header, as sent; ``{}`` in the recorded answers, whose columns are all named. In
+            French and Spanish the whole row, where the answer has other columns than the
+            type's English one, or the type is none that was recorded.
     """
 
     domain_code: str | None = Field(default=None, validation_alias="Domain Code")
@@ -910,6 +915,9 @@ class Definition(_LeavesOutUnprinted, _KeepsColumns):
 class DefinitionsResponse(UpstreamModel):
     """The answer of ``get_definitions_by_type`` and of ``get_definitions_domain_by_type``.
 
+    It names neither the type nor its columns, so the wrappers, which know the type, parse it
+    with ``definitions_in``.
+
     Attributes:
         metadata: Processing time, datasource and output type.
         data: The type's definitions in upstream's order.
@@ -917,6 +925,145 @@ class DefinitionsResponse(UpstreamModel):
 
     metadata: Metadata
     data: list[Definition]
+
+
+DEFINITION_HEADERS: Mapping[str, tuple[str, ...]] = {
+    "abbreviation": ("Abbreviation", "Definition"),
+    "area": (
+        "Country Code",
+        "Country",
+        "M49 Code",
+        "ISO2 Code",
+        "ISO3 Code",
+        "Start Year",
+        "End Year",
+    ),
+    "areagroup": (
+        "Country Group Code",
+        "Country Group",
+        "Group M49 Code",
+        "Country Code",
+        "Country",
+        "M49 Code",
+        "ISO2 Code",
+        "ISO3 Code",
+    ),
+    "donor": ("Donor Code", "Donor", "M49 Code", "ISO2 Code", "ISO3 Code"),
+    "donorgroup": (
+        "Donor Group Code",
+        "Donor Group",
+        "Donor Code",
+        "Donor",
+        "M49 Code",
+        "ISO2 Code",
+        "ISO3 Code",
+    ),
+    "element": ("Domain Code", "Domain", "Element Code", "Element", "Unit", "Description"),
+    "flag": ("Flag", "Flags"),
+    "glossary": ("Glossary Code", "Glossary", "Description"),
+    "indicator": ("Domain Code", "Domain", "Indicator Code", "Indicator", "Description"),
+    "item": (
+        "Domain Code",
+        "Domain",
+        "Item Code",
+        "Item",
+        "Description",
+        "CPC Code",
+        "HS Code",
+        "HS07 Code",
+        "HS12 Code",
+    ),
+    "itemfactor": (
+        "Item Group Code",
+        "Item Group",
+        "Item Code",
+        "Item",
+        "Element Code",
+        "Element",
+        "Factor",
+    ),
+    "itemgroup": (
+        "Domain Code",
+        "Domain",
+        "Item Group Code",
+        "Item Group",
+        "Item Code",
+        "Item",
+        "Factor",
+        "CPC Code",
+        "HS Code",
+        "HS07 Code",
+        "HS12 Code",
+    ),
+    "purpose": ("Purpose Code", "Purpose", "Description"),
+    "purposegroup": ("Purpose Group Code", "Purpose Group", "Purpose Code", "Purpose"),
+    "unit": ("Unit Name", "Description"),
+    "year": ("Year Code", "Year"),
+}
+"""The English headers of each type of definitions, in the order of its columns, as the
+recorded answers print them (``docs/upstream/OBSERVED.md``): those of all data, and for
+``glossary``, ``itemfactor`` and ``year``, which only a dataset lists, the dataset's own."""
+
+OF_THE_DATASET: frozenset[str] = frozenset({"Domain Code", "Domain"})
+"""The headers of the two columns that name a row's dataset, which the definitions of all data
+print for some types and a dataset's own leave out."""
+
+
+def definition_headers(type: str, *, dataset: bool) -> tuple[str, ...]:
+    """The English headers of a type's columns, in their order.
+
+    Args:
+        type: The type's code, e.g. ``"element"``.
+        dataset: ``True`` for a dataset's own definitions, which print the type's columns
+            without the dataset's code and name; ``False`` for those of all data.
+
+    Returns:
+        The headers, or ``()`` for a type that ``DEFINITION_HEADERS`` does not hold.
+    """
+    headers = DEFINITION_HEADERS.get(type, ())
+    if not dataset:
+        return headers
+    return tuple(header for header in headers if header not in OF_THE_DATASET)
+
+
+def _read_by_place(headers: Sequence[str], answer: Any) -> Any:
+    """``answer`` with each row's values under ``headers``, the type's English ones, by place.
+
+    Where the rows print another number of columns than ``headers`` has, or not all the same
+    columns, a place tells nothing, so each row goes into its ``columns`` whole, as printed.
+    """
+    rows = answer.get("data") if isinstance(answer, Mapping) else None
+    if not isinstance(rows, list) or not all(isinstance(row, Mapping) for row in rows):
+        return answer
+    printed = {tuple(row) for row in rows}
+    if len(printed) == 1 and len(printed.pop()) == len(headers):
+        read = [dict(zip(headers, row.values(), strict=True)) for row in rows]
+    else:
+        read = [{"columns": row} for row in rows]
+    return {**answer, "data": read}
+
+
+def definitions_in(lang: str, headers: Sequence[str]) -> type[DefinitionsResponse]:
+    """The type into which an answer of definitions in ``lang`` is parsed.
+
+    An English row is read by its headers, which are the fields' own. In another language
+    FAOSTAT translates the headers and keeps the order of the columns. The answer has no
+    ``metadata.dsd``, by which ``DataResponse`` reads a translated data row, and the words of a
+    header do not tell its column: a French one was seen in Spanish and with another column's
+    meaning (``docs/upstream/OBSERVED.md``). So a row is read by its columns' places.
+
+    Args:
+        lang: The language asked for, e.g. ``"fr"``.
+        headers: The English headers of the type's columns, ``definition_headers``'s.
+
+    Returns:
+        ``DefinitionsResponse``, for another language than English with ``_read_by_place``
+        before it.
+    """
+    if lang == Lang.EN:
+        return DefinitionsResponse
+    by_place = BeforeValidator(partial(_read_by_place, headers))
+    return cast("type[DefinitionsResponse]", Annotated[DefinitionsResponse, by_place])
 
 
 class MetadataEntry(_KeepsColumns):
