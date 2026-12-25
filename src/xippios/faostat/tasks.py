@@ -150,7 +150,9 @@ a type's definitions, or an empty list, ``list_definitions`` reads the list of t
 ``domain_code``, where that is empty, the list of domains, each through the cache, to name what
 was refused: the type with the closest, or the dataset. A right call sends one request alone. A
 dataset or a type that the list names keeps its empty list (sdk-core ADR-0061, decision 6), and
-an empty HTTP 500 to such a type stays ``classify``'s error. ``search`` filters in Python over
+an empty HTTP 500 to such a type is ``UpstreamError``, since the type is right and the failure
+FAOSTAT's, as it refuses the history of updates of datasets that it has
+(``docs/upstream/OBSERVED.md``). ``search`` filters in Python over
 every column that a row prints, since each type prints others. ``meta.vintage`` is ``None``,
 as no answer carries a release.
 
@@ -212,6 +214,7 @@ from xippios.core import (
     Result,
     ResultCap,
     ResultMeta,
+    UpstreamError,
     XippiosError,
     check_dest,
     closest,
@@ -1775,33 +1778,43 @@ list_definition_types = sync(list_definition_types_async)
 
 async def _refused_definitions(
     type: str, domain_code: str | None, asked: str, answered: str
-) -> NotFoundError | None:
-    """The type or the dataset that FAOSTAT refused, as its list of types tells.
+) -> NotFoundError | UpstreamError | None:
+    """What an answer without definitions means, as FAOSTAT's list of types tells.
 
     Read in English through the client's cache after FAOSTAT answered ``asked``, a request
-    named by ``_sent``, as ``answered`` says, with an empty HTTP 500 or an empty list. The
-    list of a dataset that FAOSTAT does not have is empty, so the list of domains then says
-    whether it is unknown. ``None`` where the list names the type, or where it is empty for a
-    dataset that the list of domains has: neither says more than the answer did.
+    named by ``_sent``, as ``answered`` says, with an empty HTTP 500 or an empty list. A type
+    that the list lacks is ``NotFoundError``. The list of a dataset that FAOSTAT does not have
+    is empty, so the list of domains then says whether it is unknown. A type that the list
+    names is right, so its empty HTTP 500 is ``UpstreamError``, a failure of FAOSTAT's, and its
+    empty list ``None``, the answer. ``None`` too where the list is empty for a dataset that
+    the list of domains has: it says no more than the answer did.
     """
     answer, _, _ = await _definition_types(Lang.EN, domain_code)
     types = {row.code: row.label for row in answer.payload.data}
     if domain_code is not None and not types:
         return await _no_dataset(domain_code, asked, answered)
+    read = "its list of types" if domain_code is None else "the dataset's list of types"
+    if type in types and answered == EMPTY_500:
+        return UpstreamError(
+            f"500 from {asked}: FAOSTAT answered with no body, as it answers a type that it "
+            f"lacks, but {read}, read next, names {type!r}, so the type is right and the "
+            "failure is FAOSTAT's. The definitions were asked for once; ask again later.",
+            status=500,
+            body="",
+            source=SOURCE,
+        )
     if type in types or not types:
         return None
     near = closest(type, {code: code for code in types}) or closest(type, types)
     hint = f" Did you mean {', '.join(code for code, _ in near)}?" if near else ""
     if domain_code is None:
         refused = f"FAOSTAT has no definitions of the type {type!r}: it answered"
-        read = "its list of types"
         lists = (
             "list_definition_types lists them, and with domain_code a dataset's own, which can "
             "name others"
         )
     else:
         refused = f"{domain_code} has no definitions of the type {type!r}: FAOSTAT answered"
-        read = "the dataset's list of types"
         lists = f'list_definition_types(domain_code="{domain_code}") lists them'
     return NotFoundError(
         f"{refused} {asked} {answered}, and {read}, read next, names {_listed(list(types))}."

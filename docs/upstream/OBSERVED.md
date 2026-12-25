@@ -208,7 +208,7 @@ an empty body. So did `definitions/domain/QCL/<type>` for each of the six types 
 `donorgroup`, `indicator`, `purpose` and `purposegroup`. The list of types of an unknown
 dataset, `definitions/domain/XXX`, answered HTTP 200 with an empty `data`. No type of an
 unknown dataset was asked, nor `glossary`, `itemfactor` or `year`, which QCL's list names, of
-all data.
+all data, nor a type with a slash, which a path carries as `%2F`.
 
 Probe: 2026-12-25, `get_definitions_by_type`, one request, `get_definitions_domain_by_type`,
 six, and `get_definitions_domain`, one; samples
@@ -509,15 +509,18 @@ are five members of the group 5815 and two of the group 5817, which the answer f
 does not name in those groups.
 
 The definitions of `element` hold the codes that the rows print, `5510` for one, and none of
-the codes that `codes/element/QCL` lists (`2510`). The codes of `area` and `item` are those
-that `codes/area/QCL` and `codes/item/QCL` list.
+the codes that `codes/element/QCL` lists (`2510`). The codes of `area` and `item` are the
+filter's, but not all of them: the definitions hold 244 of the 278 codes that `codes/area/QCL`
+listed on 2026-10-29, and 302 of the 333 of `codes/item/QCL`. Each of the 34 and the 31 that
+they lack ends in `>` and stands for a list of others (`5000>` World > (List)).
 
 Probe: 2026-12-25, `get_definitions_domain`, one request, and
 `get_definitions_domain_by_type`, ten; samples
 `tests/fixtures/get_definitions_domain/QCL.json` and, under
 `tests/fixtures/get_definitions_domain_by_type/`, `QCL_area.json`, `QCL_element.json`,
 `QCL_glossary.json`, `QCL_itemfactor.json` and `QCL_year.json`. The other five answers were
-read and are not in the repository.
+read and are not in the repository. The code lists beside them are
+`tests/fixtures/get_code_list/area_QCL.json`, `item_QCL.json` and `element_QCL.json` there.
 
 ## Access
 

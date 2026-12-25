@@ -193,7 +193,8 @@ does the data rows', the texts stand in `columns` under the translated headers. 
 through every column of a row, and both answers are kept for five minutes. FAOSTAT answers a
 type that its list lacks with HTTP 500 and no body, and the types of an unknown dataset with
 an empty list; the task then reads the list of types, and for a dataset without one the list of
-domains, and raises `NotFoundError` naming the closest.
+domains, and raises `NotFoundError` naming the closest. Where the list names the type that
+FAOSTAT refused, the failure is FAOSTAT's and raises `UpstreamError`.
 
 ### Bulk downloads
 

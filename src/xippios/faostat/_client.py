@@ -139,7 +139,8 @@ _DEFINITIONS_PATH = re.compile(
 )
 """``get_definitions_by_type``'s and ``get_definitions_domain_by_type``'s paths,
 ``/{lang}/definitions/types/{type}`` and ``/{lang}/definitions/domain/{domain_code}/{type}``
-under ``BASE_URL``, and neither list of types."""
+under ``BASE_URL``, and neither list of types. Matched on the path as sent, in which a slash
+of a type is ``%2F``: in the decoded one ``Country/Region`` would be two segments."""
 CACHE_LIFETIMES: dict[str, float | None] = {
     "/": 300.0,
     **{
@@ -348,7 +349,8 @@ def classify(response: httpx.Response) -> XippiosError | None:
             f"{tool_name(SOURCE, 'list_dimensions')})",
             source=SOURCE,
         )
-    if _DEFINITIONS_PATH.fullmatch(request.url.path) and not response.content.strip():
+    path_sent = request.url.raw_path.partition(b"?")[0].decode("ascii")
+    if _DEFINITIONS_PATH.fullmatch(path_sent) and not response.content.strip():
         return NotFoundError(
             f"FAOSTAT answered {request_description(response)} with HTTP 500 and no body, as "
             "it answers a type of definition that its list of types lacks; "
