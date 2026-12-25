@@ -1,0 +1,45 @@
+{
+  "recorded_at": "2026-12-25T09:47:46.583141Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/es/definitions/domain/QCL/year"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 23,\"datasource\": \"PRODUCTION\",\"output_type\": \"OBJECTS\"},\"data\": [{\"C\u00f3digo del a\u00f1o\":\"1961\",\"A\u00f1o\":\"1961\"},{\"C\u00f3digo del a\u00f1o\":\"1962\",\"A\u00f1o\":\"1962\"},{\"C\u00f3digo del a\u00f1o\":\"1963\",\"A\u00f1o\":\"1963\"},{\"C\u00f3digo del a\u00f1o\":\"1964\",\"A\u00f1o\":\"1964\"},{\"C\u00f3digo del a\u00f1o\":\"1965\",\"A\u00f1o\":\"1965\"},{\"C\u00f3digo del a\u00f1o\":\"1966\",\"A\u00f1o\":\"1966\"},{\"C\u00f3digo del a\u00f1o\":\"1967\",\"A\u00f1o\":\"1967\"},{\"C\u00f3digo del a\u00f1o\":\"1968\",\"A\u00f1o\":\"1968\"},{\"C\u00f3digo del a\u00f1o\":\"1969\",\"A\u00f1o\":\"1969\"},{\"C\u00f3digo del a\u00f1o\":\"1970\",\"A\u00f1o\":\"1970\"},{\"C\u00f3digo del a\u00f1o\":\"1971\",\"A\u00f1o\":\"1971\"},{\"C\u00f3digo del a\u00f1o\":\"1972\",\"A\u00f1o\":\"1972\"},{\"C\u00f3digo del a\u00f1o\":\"1973\",\"A\u00f1o\":\"1973\"},{\"C\u00f3digo del a\u00f1o\":\"1974\",\"A\u00f1o\":\"1974\"},{\"C\u00f3digo del a\u00f1o\":\"1975\",\"A\u00f1o\":\"1975\"},{\"C\u00f3digo del a\u00f1o\":\"1976\",\"A\u00f1o\":\"1976\"},{\"C\u00f3digo del a\u00f1o\":\"1977\",\"A\u00f1o\":\"1977\"},{\"C\u00f3digo del a\u00f1o\":\"1978\",\"A\u00f1o\":\"1978\"},{\"C\u00f3digo del a\u00f1o\":\"1979\",\"A\u00f1o\":\"1979\"},{\"C\u00f3digo del a\u00f1o\":\"1980\",\"A\u00f1o\":\"1980\"},{\"C\u00f3digo del a\u00f1o\":\"1981\",\"A\u00f1o\":\"1981\"},{\"C\u00f3digo del a\u00f1o\":\"1982\",\"A\u00f1o\":\"1982\"},{\"C\u00f3digo del a\u00f1o\":\"1983\",\"A\u00f1o\":\"1983\"},{\"C\u00f3digo del a\u00f1o\":\"1984\",\"A\u00f1o\":\"1984\"},{\"C\u00f3digo del a\u00f1o\":\"1985\",\"A\u00f1o\":\"1985\"},{\"C\u00f3digo del a\u00f1o\":\"1986\",\"A\u00f1o\":\"1986\"},{\"C\u00f3digo del a\u00f1o\":\"1987\",\"A\u00f1o\":\"1987\"},{\"C\u00f3digo del a\u00f1o\":\"1988\",\"A\u00f1o\":\"1988\"},{\"C\u00f3digo del a\u00f1o\":\"1989\",\"A\u00f1o\":\"1989\"},{\"C\u00f3digo del a\u00f1o\":\"1990\",\"A\u00f1o\":\"1990\"},{\"C\u00f3digo del a\u00f1o\":\"1991\",\"A\u00f1o\":\"1991\"},{\"C\u00f3digo del a\u00f1o\":\"1992\",\"A\u00f1o\":\"1992\"},{\"C\u00f3digo del a\u00f1o\":\"1993\",\"A\u00f1o\":\"1993\"},{\"C\u00f3digo del a\u00f1o\":\"1994\",\"A\u00f1o\":\"1994\"},{\"C\u00f3digo del a\u00f1o\":\"1995\",\"A\u00f1o\":\"1995\"},{\"C\u00f3digo del a\u00f1o\":\"1996\",\"A\u00f1o\":\"1996\"},{\"C\u00f3digo del a\u00f1o\":\"1997\",\"A\u00f1o\":\"1997\"},{\"C\u00f3digo del a\u00f1o\":\"1998\",\"A\u00f1o\":\"1998\"},{\"C\u00f3digo del a\u00f1o\":\"1999\",\"A\u00f1o\":\"1999\"},{\"C\u00f3digo del a\u00f1o\":\"2000\",\"A\u00f1o\":\"2000\"},{\"C\u00f3digo del a\u00f1o\":\"2001\",\"A\u00f1o\":\"2001\"},{\"C\u00f3digo del a\u00f1o\":\"2002\",\"A\u00f1o\":\"2002\"},{\"C\u00f3digo del a\u00f1o\":\"2003\",\"A\u00f1o\":\"2003\"},{\"C\u00f3digo del a\u00f1o\":\"2004\",\"A\u00f1o\":\"2004\"},{\"C\u00f3digo del a\u00f1o\":\"2005\",\"A\u00f1o\":\"2005\"},{\"C\u00f3digo del a\u00f1o\":\"2006\",\"A\u00f1o\":\"2006\"},{\"C\u00f3digo del a\u00f1o\":\"2007\",\"A\u00f1o\":\"2007\"},{\"C\u00f3digo del a\u00f1o\":\"2008\",\"A\u00f1o\":\"2008\"},{\"C\u00f3digo del a\u00f1o\":\"2009\",\"A\u00f1o\":\"2009\"},{\"C\u00f3digo del a\u00f1o\":\"2010\",\"A\u00f1o\":\"2010\"},{\"C\u00f3digo del a\u00f1o\":\"2011\",\"A\u00f1o\":\"2011\"},{\"C\u00f3digo del a\u00f1o\":\"2012\",\"A\u00f1o\":\"2012\"},{\"C\u00f3digo del a\u00f1o\":\"2013\",\"A\u00f1o\":\"2013\"},{\"C\u00f3digo del a\u00f1o\":\"2014\",\"A\u00f1o\":\"2014\"},{\"C\u00f3digo del a\u00f1o\":\"2015\",\"A\u00f1o\":\"2015\"},{\"C\u00f3digo del a\u00f1o\":\"2016\",\"A\u00f1o\":\"2016\"},{\"C\u00f3digo del a\u00f1o\":\"2017\",\"A\u00f1o\":\"2017\"},{\"C\u00f3digo del a\u00f1o\":\"2018\",\"A\u00f1o\":\"2018\"},{\"C\u00f3digo del a\u00f1o\":\"2019\",\"A\u00f1o\":\"2019\"},{\"C\u00f3digo del a\u00f1o\":\"2020\",\"A\u00f1o\":\"2020\"},{\"C\u00f3digo del a\u00f1o\":\"2021\",\"A\u00f1o\":\"2021\"},{\"C\u00f3digo del a\u00f1o\":\"2022\",\"A\u00f1o\":\"2022\"},{\"C\u00f3digo del a\u00f1o\":\"2023\",\"A\u00f1o\":\"2023\"},{\"C\u00f3digo del a\u00f1o\":\"2024\",\"A\u00f1o\":\"2024\"}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Fri, 25 Dec 2026 09:47:48 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Miss from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 806ffb6a63af1ca2a021e7e1a06dab74.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 200
+  }
+}

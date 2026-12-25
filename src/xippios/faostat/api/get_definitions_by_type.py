@@ -5,7 +5,9 @@ Reference: ``docs/upstream/openapi/faostat_openapi.yaml``, path
 type", "FAOSTAT definitions by type."): the path parameters ``lang`` and ``type``, and the
 query parameters ``datasource`` and ``type`` once more. The document gives the answer as a
 bare object, and each type prints columns of its own (``docs/upstream/OBSERVED.md``), which
-``models.Definition`` holds (``tests/fixtures/get_definitions_by_type/``).
+``models.Definition`` holds (``tests/fixtures/get_definitions_by_type/``). In French and
+Spanish FAOSTAT translates the headers, so ``models.definitions_in`` reads those rows by the
+places of the type's columns.
 
 The definitions are those of all of FAOSTAT's data: where a type differs by dataset, as
 ``element`` and ``item`` do, each row names its dataset. ``get_definitions_domain_by_type``
@@ -22,7 +24,7 @@ from urllib.parse import quote
 from xippios.core import Answer
 
 from xippios.faostat._client import client
-from xippios.faostat.models import DefinitionsResponse
+from xippios.faostat.models import DefinitionsResponse, definition_headers, definitions_in
 
 __all__ = ["ENDPOINT", "definitions_by_type_path", "get_definitions_by_type"]
 
@@ -53,5 +55,7 @@ async def get_definitions_by_type(lang: str, type: str) -> Answer[DefinitionsRes
             does not have; one request, not tried again.
     """
     return await client.get_answer(
-        definitions_by_type_path(lang, type), parse=DefinitionsResponse, endpoint=ENDPOINT
+        definitions_by_type_path(lang, type),
+        parse=definitions_in(lang, definition_headers(type, dataset=False)),
+        endpoint=ENDPOINT,
     )

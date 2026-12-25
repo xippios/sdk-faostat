@@ -1,0 +1,45 @@
+{
+  "recorded_at": "2026-12-25T09:13:05.496788Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/fr/definitions/types/unit"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 30,\"datasource\": \"PRODUCTION\",\"output_type\": \"OBJECTS\"},\"data\": [{\"Nom de l\\u0027unit\u00e9\":\"%\",\"Description\":\"Pour cent\"},{\"Nom de l\\u0027unit\u00e9\":\"% du total des UGB\",\"Description\":\"% du total des UGB\"},{\"Nom de l\\u0027unit\u00e9\":\"\u00b0C\",\"Description\":\"Degr\u00e9 Celsius\"},{\"Nom de l\\u0027unit\u00e9\":\"100 g/t\",\"Description\":\"100 Grammes par tonne\"},{\"Nom de l\\u0027unit\u00e9\":\"1000 ha\",\"Description\":\"milliers de Hectares\"},{\"Nom de l\\u0027unit\u00e9\":\"1000 Int$\",\"Description\":\"milliers de Dollar international\"},{\"Nom de l\\u0027unit\u00e9\":\"1000 Int$/cap\",\"Description\":\"milliers de Dollar international par habitant\"},{\"Nom de l\\u0027unit\u00e9\":\"1000 MLS\",\"Description\":\"milliers de Monnaie locale standardis\u00e9e\"},{\"Nom de l\\u0027unit\u00e9\":\"1000 No\",\"Description\":\"milliers de Nombre\"},{\"Nom de l\\u0027unit\u00e9\":\"1000 t\",\"Description\":\"milliers de Tonnes\"},{\"Nom de l\\u0027unit\u00e9\":\"1000 t\u00eates\",\"Description\":\"milliers de Animaux\"},{\"Nom de l\\u0027unit\u00e9\":\"1000 USD\",\"Description\":\"1000 dollars des \u00c9tats-Unis\"},{\"Nom de l\\u0027unit\u00e9\":\"1000 USD\",\"Description\":\"milliers de Dollars am\u00e9ricains\"},{\"Nom de l\\u0027unit\u00e9\":\"g\",\"Description\":\"Grammes\"},{\"Nom de l\\u0027unit\u00e9\":\"g/Int$\",\"Description\":\"Grammes par Dollar international\"},{\"Nom de l\\u0027unit\u00e9\":\"g/personne/jour\",\"Description\":\"Grammes par habitant et par jour\"},{\"Nom de l\\u0027unit\u00e9\":\"g/T\u00eate\",\"Description\":\"Grammes par animal\"},{\"Nom de l\\u0027unit\u00e9\":\"ha\",\"Description\":\"Hectares\"},{\"Nom de l\\u0027unit\u00e9\":\"ha/personne\",\"Description\":\"Hectares par habitant\"},{\"Nom de l\\u0027unit\u00e9\":\"Int$\",\"Description\":\"Dollar international\"},{\"Nom de l\\u0027unit\u00e9\":\"Int$ (PPP) per person per day\",\"Description\":\"purchasing power parity dollar per person per day\"},{\"Nom de l\\u0027unit\u00e9\":\"Int$/cap\",\"Description\":\"Dollar international par habitant\"},{\"Nom de l\\u0027unit\u00e9\":\"kcal\",\"Description\":\"Kilocalories\"},{\"Nom de l\\u0027unit\u00e9\":\"kcal/personne\",\"Description\":\"Kilogrammes par habitant\"},{\"Nom de l\\u0027unit\u00e9\":\"kcal/personne/jour\",\"Description\":\"Kilocalories par habitant et par jour\"},{\"Nom de l\\u0027unit\u00e9\":\"kg\",\"Description\":\"Kilogrammes\"},{\"Nom de l\\u0027unit\u00e9\":\"kg CO2eq/Int$\",\"Description\":\"Kilogrammes d\\u0027\u00e9quivalent CO2 par Dollar international\"},{\"Nom de l\\u0027unit\u00e9\":\"kg CO2eq/kg\",\"Description\":\"Kilogrammes d\\u0027\u00e9quivalent CO2 par kilogramme\"},{\"Nom de l\\u0027unit\u00e9\":\"kg/ha\",\"Description\":\"Kilogramos por hect\u00e1rea\"},{\"Nom de l\\u0027unit\u00e9\":\"kg/personne\",\"Description\":\"Kilogrammes par habitant\"},{\"Nom de l\\u0027unit\u00e9\":\"kg/T\u00eate\",\"Description\":\"Kilogrammes par animal\"},{\"Nom de l\\u0027unit\u00e9\":\"kilotonnes\",\"Description\":\"Kilotonnes\"},{\"Nom de l\\u0027unit\u00e9\":\"kJ\",\"Description\":\"Kilojoules\"},{\"Nom de l\\u0027unit\u00e9\":\"km\",\"Description\":\"Kilom\u00e8tres\"},{\"Nom de l\\u0027unit\u00e9\":\"km2\",\"Description\":\"Kilom\u00e8tres carr\u00e9s\"},{\"Nom de l\\u0027unit\u00e9\":\"m3\",\"Description\":\"M\u00e8tres cubes\"},{\"Nom de l\\u0027unit\u00e9\":\"mg\",\"Description\":\"Milligrammes\"},{\"Nom de l\\u0027unit\u00e9\":\"mg/personne/jour\",\"Description\":\"Milligrammes par habitant et par jour\"},{\"Nom de l\\u0027unit\u00e9\":\"Millions d\u2019USD\",\"Description\":\"millions de Dollars am\u00e9ricain\"},{\"Nom de l\\u0027unit\u00e9\":\"millions de kcal\",\"Description\":\"millions de Kilocalories\"},{\"Nom de l\\u0027unit\u00e9\":\"millions de MLS\",\"Description\":\"millions de Monnaie locale standardis\u00e9e\"},{\"Nom de l\\u0027unit\u00e9\":\"millions de No\",\"Description\":\"millions de Nombre\"},{\"Nom de l\\u0027unit\u00e9\":\"millions de tonnes\",\"Description\":\"millions de Tonnes\"},{\"Nom de l\\u0027unit\u00e9\":\"millions de UML\",\"Description\":\"millions de Unit\u00e9s de devise locale\"},{\"Nom de l\\u0027unit\u00e9\":\"MLS\",\"Description\":\"Monnaie locale standardis\u00e9e\"},{\"Nom de l\\u0027unit\u00e9\":\"No\",\"Description\":\"Nombre\"},{\"Nom de l\\u0027unit\u00e9\":\"No\",\"Description\":\"Number\"},{\"Nom de l\\u0027unit\u00e9\":\"No/An\",\"Description\":\"Nombre par animal\"},{\"Nom de l\\u0027unit\u00e9\":\"Score\",\"Description\":\"Score\"},{\"Nom de l\\u0027unit\u00e9\":\"t CO2eq/ha\",\"Description\":\"Tonnes d\\u0027\u00e9quivalent CO2 par hectare\"},{\"Nom de l\\u0027unit\u00e9\":\"t/ha\",\"Description\":\"Tonnes par hectare\"},{\"Nom de l\\u0027unit\u00e9\":\"Terajoule\",\"Description\":\"T\u00e9rajoule\"},{\"Nom de l\\u0027unit\u00e9\":\"T\u00eate\",\"Description\":\"Animaux\"},{\"Nom de l\\u0027unit\u00e9\":\"TLU\",\"Description\":\"Unit\u00e9s d\\u0027\u00e9levage tropicales\"},{\"Nom de l\\u0027unit\u00e9\":\"tonnes\",\"Description\":\"Tonnes\"},{\"Nom de l\\u0027unit\u00e9\":\"tonnes CO2eq/personne\",\"Description\":\"Tonnes d\\u0027\u00e9quivalent CO2 par personne\"},{\"Nom de l\\u0027unit\u00e9\":\"UGB/ha\",\"Description\":\"Unit\u00e9s de b\u00e9tail par hectare\"},{\"Nom de l\\u0027unit\u00e9\":\"UML\",\"Description\":\"Unit\u00e9s de devise locale\"},{\"Nom de l\\u0027unit\u00e9\":\"UML/personne/jour\",\"Description\":\"Unit\u00e9s de monnaie locale par habitant et par jour\"},{\"Nom de l\\u0027unit\u00e9\":\"UML/t\",\"Description\":\"Local Currency Units per tonne\"},{\"Nom de l\\u0027unit\u00e9\":\"Unit\u00e9s de gros b\u00e9tail (UGB)\",\"Description\":\"Unit\u00e9s de b\u00e9tail\"},{\"Nom de l\\u0027unit\u00e9\":\"USD\",\"Description\":\"Dollar am\u00e9ricain\"},{\"Nom de l\\u0027unit\u00e9\":\"USD/m3\",\"Description\":\"Dollars am\u00e9ricains par m\u00e8tre cube\"},{\"Nom de l\\u0027unit\u00e9\":\"USD_PPA\",\"Description\":\"Dollar am\u00e9ricain, converti en utilisant les parit\u00e9s de pouvoir d\\u0027achat\"},{\"Nom de l\\u0027unit\u00e9\":\"USD_PPA/personne\",\"Description\":\"Dollar am\u00e9ricain, converti en utilisant les parit\u00e9s de pouvoir d\\u0027achat par habitant\"},{\"Nom de l\\u0027unit\u00e9\":\"USD_PPP/ha\",\"Description\":\"Dollar am\u00e9ricain, converti en utilisant les parit\u00e9s de pouvoir d\\u0027achat par hectare\"},{\"Nom de l\\u0027unit\u00e9\":\"\u03bcg\",\"Description\":\"Microgrammes\"},{\"Nom de l\\u0027unit\u00e9\":\"\u03bcg/personne/jour\",\"Description\":\"Microgrammes par habitant et par jour\"}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Fri, 25 Dec 2026 09:13:06 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Miss from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 b0b28ec8da60bdc40e5fb6dc8ad8eae8.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 200
+  }
+}

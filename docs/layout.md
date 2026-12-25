@@ -110,9 +110,10 @@ tests/
                    OpenAPI document and every task that takes it, and the parameters that
                    the README's Scope leaves out
   test_definitions.py  list_definition_types and list_definitions on their recordings: the
-                   columns of each type, a dataset's own types, search and lang, each
-                   refusal with the requests it sends, the tools, a cut answer continued
-                   from the cache and the route
+                   columns of each type, a dataset's own types, search, the French and
+                   Spanish rows read by their columns' places beside their English twins,
+                   each refusal with the requests it sends, the tools, a cut answer
+                   continued from the cache and the route
   test_metadata.py  get_metadata on its recordings: every entry as printed, the French
                    labels under the same keys, its refusal of an unknown dataset, the tool, a
                    cut answer continued from the cache and the route
