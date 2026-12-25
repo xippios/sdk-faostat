@@ -1,0 +1,45 @@
+{
+  "recorded_at": "2026-12-25T09:47:21.644962Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/es/definitions/types/unit"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 46,\"datasource\": \"PRODUCTION\",\"output_type\": \"OBJECTS\"},\"data\": [{\"Nombre del unidad\":\"%\",\"Descripci\u00f3n\":\"Por ciento\"},{\"Nombre del unidad\":\"% del total de UGM\",\"Descripci\u00f3n\":\"% del total de UGM\"},{\"Nombre del unidad\":\"\u00b0C\",\"Descripci\u00f3n\":\"Grados Celsius\"},{\"Nombre del unidad\":\"100 g/t\",\"Descripci\u00f3n\":\"100 Gramos por tonelada\"},{\"Nombre del unidad\":\"1000 cabezas\",\"Descripci\u00f3n\":\"miles de Animales\"},{\"Nombre del unidad\":\"1000 ha\",\"Descripci\u00f3n\":\"miles de Hect\u00e1reas\"},{\"Nombre del unidad\":\"1000 Int$\",\"Descripci\u00f3n\":\"miles de D\u00f3lar internacional\"},{\"Nombre del unidad\":\"1000 Int$/cap\",\"Descripci\u00f3n\":\"D\u00f3lar internacional per c\u00e1pita\"},{\"Nombre del unidad\":\"1000 MLE\",\"Descripci\u00f3n\":\"miles de Moneda local estandarizada\"},{\"Nombre del unidad\":\"1000 No.\",\"Descripci\u00f3n\":\"miles de N\u00famero\"},{\"Nombre del unidad\":\"1000 t\",\"Descripci\u00f3n\":\"miles de Toneladas\"},{\"Nombre del unidad\":\"1000 USD\",\"Descripci\u00f3n\":\"1000 d\u00f3lares de los Estados Unidos\"},{\"Nombre del unidad\":\"1000 USD\",\"Descripci\u00f3n\":\"miles de D\u00f3lar estadounidense\"},{\"Nombre del unidad\":\"Cabeza\",\"Descripci\u00f3n\":\"Animales\"},{\"Nombre del unidad\":\"g\",\"Descripci\u00f3n\":\"Gramos\"},{\"Nombre del unidad\":\"g/Cabeza\",\"Descripci\u00f3n\":\"Gramos por animal\"},{\"Nombre del unidad\":\"g/Int$\",\"Descripci\u00f3n\":\"Gramos por D\u00f3lar internacional\"},{\"Nombre del unidad\":\"g/persona/d\u00eda\",\"Descripci\u00f3n\":\"Gramos per c\u00e1pita por d\u00eda\"},{\"Nombre del unidad\":\"ha\",\"Descripci\u00f3n\":\"Hect\u00e1reas\"},{\"Nombre del unidad\":\"ha/persona\",\"Descripci\u00f3n\":\"Hect\u00e1reas per c\u00e1pita\"},{\"Nombre del unidad\":\"Int$\",\"Descripci\u00f3n\":\"D\u00f3lar internacional\"},{\"Nombre del unidad\":\"Int$ (PPP) per person per day\",\"Descripci\u00f3n\":\"purchasing power parity dollar per person per day\"},{\"Nombre del unidad\":\"Int$/cap\",\"Descripci\u00f3n\":\"D\u00f3lar internacional per c\u00e1pita\"},{\"Nombre del unidad\":\"kcal\",\"Descripci\u00f3n\":\"Kilocalor\u00edas\"},{\"Nombre del unidad\":\"kcal/persona\",\"Descripci\u00f3n\":\"Kilogramos per c\u00e1pita\"},{\"Nombre del unidad\":\"kcal/persona/d\u00eda\",\"Descripci\u00f3n\":\"Kilocalor\u00edas per c\u00e1pita por d\u00eda\"},{\"Nombre del unidad\":\"kg\",\"Descripci\u00f3n\":\"Kilogramos\"},{\"Nombre del unidad\":\"kg CO2eq/Int$\",\"Descripci\u00f3n\":\"Kilogramos de CO2 equivalente por D\u00f3lar internacional\"},{\"Nombre del unidad\":\"kg CO2eq/kg\",\"Descripci\u00f3n\":\"Kilogramos de CO2 equivalente por kilogramo\"},{\"Nombre del unidad\":\"kg/Cabeza\",\"Descripci\u00f3n\":\"Kilogramos por animal\"},{\"Nombre del unidad\":\"kg/ha\",\"Descripci\u00f3n\":\"Kilogrammes par hectare\"},{\"Nombre del unidad\":\"kg/persona\",\"Descripci\u00f3n\":\"Kilogramos per c\u00e1pita\"},{\"Nombre del unidad\":\"kilotones\",\"Descripci\u00f3n\":\"Mil toneladas\"},{\"Nombre del unidad\":\"kJ\",\"Descripci\u00f3n\":\"Kilojulios\"},{\"Nombre del unidad\":\"km\",\"Descripci\u00f3n\":\"Kilometers\"},{\"Nombre del unidad\":\"km2\",\"Descripci\u00f3n\":\"Kil\u00f3metros cuadrados\"},{\"Nombre del unidad\":\"m3\",\"Descripci\u00f3n\":\"Metros cubicos\"},{\"Nombre del unidad\":\"mg\",\"Descripci\u00f3n\":\"Miligramos\"},{\"Nombre del unidad\":\"mg/persona/d\u00eda\",\"Descripci\u00f3n\":\"Miligramos per c\u00e1pita por d\u00eda\"},{\"Nombre del unidad\":\"milliones de MLE\",\"Descripci\u00f3n\":\"milliones de Moneda local estandarizada\"},{\"Nombre del unidad\":\"milliones de UML\",\"Descripci\u00f3n\":\"milliones de Unidades de moneda local\"},{\"Nombre del unidad\":\"millones de kcal\",\"Descripci\u00f3n\":\"milliones de Kilocalor\u00edas\"},{\"Nombre del unidad\":\"millones de No.\",\"Descripci\u00f3n\":\"milliones de N\u00famero\"},{\"Nombre del unidad\":\"millones de toneladas\",\"Descripci\u00f3n\":\"milliones de Toneladas\"},{\"Nombre del unidad\":\"Millones de USD\",\"Descripci\u00f3n\":\"milliones de D\u00f3lar estadounidense\"},{\"Nombre del unidad\":\"MLE\",\"Descripci\u00f3n\":\"Moneda local estandarizada\"},{\"Nombre del unidad\":\"No.\",\"Descripci\u00f3n\":\"Number\"},{\"Nombre del unidad\":\"No.\",\"Descripci\u00f3n\":\"N\u00famero\"},{\"Nombre del unidad\":\"No./An\",\"Descripci\u00f3n\":\"N\u00famero por animal\"},{\"Nombre del unidad\":\"Score\",\"Descripci\u00f3n\":\"Puntaje\"},{\"Nombre del unidad\":\"t CO2eq/ha\",\"Descripci\u00f3n\":\"Toneladas de CO2 equivalente por hect\u00e1rea\"},{\"Nombre del unidad\":\"t/ha\",\"Descripci\u00f3n\":\"Toneladas por hect\u00e1rea\"},{\"Nombre del unidad\":\"Terajulio\",\"Descripci\u00f3n\":\"Terajulio\"},{\"Nombre del unidad\":\"TLU\",\"Descripci\u00f3n\":\"Unidades ganaderas tropicales\"},{\"Nombre del unidad\":\"toneladas\",\"Descripci\u00f3n\":\"Toneladas\"},{\"Nombre del unidad\":\"toneladas CO2eq/persona\",\"Descripci\u00f3n\":\"Toneladas de CO2 equivalente per persona\"},{\"Nombre del unidad\":\"UGM/ha\",\"Descripci\u00f3n\":\"Unidades ganaderas por hect\u00e1rea\"},{\"Nombre del unidad\":\"UML\",\"Descripci\u00f3n\":\"Unidades de moneda local\"},{\"Nombre del unidad\":\"UML/persona/d\u00eda\",\"Descripci\u00f3n\":\"Unidades de moneda local per c\u00e1pita por d\u00eda\"},{\"Nombre del unidad\":\"UML/t\",\"Descripci\u00f3n\":\"Local Currency Units per tonne\"},{\"Nombre del unidad\":\"Unidades \\r\\nde ganado mayor (UGM)\",\"Descripci\u00f3n\":\"Unidades ganaderas\"},{\"Nombre del unidad\":\"USD\",\"Descripci\u00f3n\":\"D\u00f3lar estadounidense\"},{\"Nombre del unidad\":\"USD/m3\",\"Descripci\u00f3n\":\"D\u00f3lares estadounidenses por metro c\u00fabico\"},{\"Nombre del unidad\":\"USD_PPA\",\"Descripci\u00f3n\":\"D\u00f3lar estadounidense, convertido utilizando paridades de poder adquisitivo\"},{\"Nombre del unidad\":\"USD_PPA/persona\",\"Descripci\u00f3n\":\"D\u00f3lar estadounidense, convertido utilizando paridades de poder adquisitivo per c\u00e1pita\"},{\"Nombre del unidad\":\"USD_PPP/ha\",\"Descripci\u00f3n\":\"D\u00f3lar estadounidense, convertido utilizando paridades de poder adquisitivo por hect\u00e1rea\"},{\"Nombre del unidad\":\"\u03bcg\",\"Descripci\u00f3n\":\"Microgramos\"},{\"Nombre del unidad\":\"\u03bcg/persona/d\u00eda\",\"Descripci\u00f3n\":\"Microgramos per c\u00e1pita por d\u00eda\"}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Fri, 25 Dec 2026 09:47:24 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Miss from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 806ffb6a63af1ca2a021e7e1a06dab74.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 200
+  }
+}

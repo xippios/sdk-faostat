@@ -10,16 +10,16 @@ that FAOSTAT does not have (``XXX_unknown_domain``).
 each set of columns, and each of the two folders one empty HTTP 500, to a type that no list
 names (``xxx_unknown_type_500``) and to one that QCL's list lacks
 (``QCL_purpose_lacking_type_500``). A case that ends in ``_fr`` is the French answer of the
-case without it, and ``flag_es`` the Spanish one of ``flag``, recorded likewise on the same
-day: QCL's own types, the definitions of the six types and QCL's of ``glossary``,
-``itemfactor`` and ``year``. The list of domains is
+case without it, and one in ``_es`` the Spanish one, recorded likewise on the same day: the
+definitions of the six types and QCL's of ``glossary``, ``itemfactor`` and ``year`` in both,
+and QCL's own types and its ``area`` and ``element`` in French. The list of domains is
 ``tests/fixtures/get_groupsanddomains/all.json``. Every expected value is read from the
 recordings, never pinned beside them.
 
 The answers of the other types are too large for a fixture, so ``HEADERS`` names their
 columns by hand, as the answers printed them (``docs/upstream/OBSERVED.md``), and the rows
-built from it are inputs of their test. ``FRENCH_AREA`` and ``FRENCH_ELEMENT`` name by hand the
-French headers of two of them, which a test puts on QCL's recorded English rows.
+built from it are inputs of their test. ``SPANISH_AREA`` and ``FRENCH_ELEMENT`` name by hand
+the translated headers of two such answers, which a test puts on QCL's recorded English rows.
 """
 
 import dataclasses
@@ -111,26 +111,23 @@ QCL's own answers of ``element``, ``item`` and ``itemgroup`` print them without 
 domain."""
 
 TRANSLATED: list[tuple[str, str | None, str, str, Lang]] = [
-    ("abbreviation", None, BY_TYPE, "abbreviation", Lang.FR),
-    ("donor", None, BY_TYPE, "donor", Lang.FR),
-    ("flag", None, BY_TYPE, "flag", Lang.FR),
-    ("flag", None, BY_TYPE, "flag", Lang.ES),
-    ("purpose", None, BY_TYPE, "purpose", Lang.FR),
-    ("purposegroup", None, BY_TYPE, "purposegroup", Lang.FR),
-    ("unit", None, BY_TYPE, "unit", Lang.FR),
-    ("glossary", "QCL", DOMAIN_BY_TYPE, "QCL_glossary", Lang.FR),
-    ("itemfactor", "QCL", DOMAIN_BY_TYPE, "QCL_itemfactor", Lang.FR),
-    ("year", "QCL", DOMAIN_BY_TYPE, "QCL_year", Lang.FR),
+    (type_, domain, endpoint, case, lang)
+    for type_, domain, endpoint, case in RECORDED
+    for lang in (Lang.FR, Lang.ES)
+    if (case, lang) not in {("QCL_area", Lang.ES), ("QCL_element", Lang.ES)}
 ]
 """Each recorded list of definitions in French or Spanish: its type, its dataset, its operation,
-the case of its English twin and its language."""
+the case of its English twin and its language. QCL's ``area`` and ``element`` were not asked in
+Spanish."""
 
-FRENCH_AREA = "Code Pays, Pays, Code M49, Code ISO2, Code ISO3, Année de début, Año de inicio"
-"""``area``'s headers in French, in their order, as the answer for all data printed them. The
-seventh is Spanish and says "start year", and its column holds the end years
+SPANISH_AREA = (
+    "Código del País, País, Código M49, Código ISO2, Código ISO3, Année de fin, Año final"
+)
+"""``area``'s headers in Spanish, in their order, as the answer for all data printed them. The
+sixth is French and says "end year", and its column holds the start years
 (``docs/upstream/OBSERVED.md``)."""
-FRENCH_ELEMENT = "Code Élément, Élément, Unité, Description"
-"""``element``'s, likewise, after ``Code Domaine`` and ``Domaine``."""
+FRENCH_ELEMENT = "Code Domaine, Domaine, Code Élément, Élément, Unité, Description"
+"""``element``'s in French, likewise."""
 
 
 def recorded(endpoint: str, case: str) -> Fixture:
@@ -381,7 +378,8 @@ def test_a_translated_answer_holds_the_codes_of_its_english_twin(
     """A code, a flag, a factor and a year read the same in every language, so equal ones in
     both answers show that a column's place is the English one. The rows can stand in another
     order, as the purposes do, so the values are counted. An abbreviation and a unit's name are
-    translated, so their types hold nothing to compare."""
+    translated, so their types hold nothing to compare. The seventh header of QCL's ``area`` in
+    French says "start year" in Spanish, and its column holds the end years."""
     replay_fixture(endpoint, twin)
     replay_fixture(endpoint, f"{twin}_{lang.value}")
     english = list_definitions(type_, domain_code=domain).data
@@ -389,7 +387,7 @@ def test_a_translated_answer_holds_the_codes_of_its_english_twin(
     compared = [
         name
         for name in sorted(english[0].model_fields_set)
-        if name.endswith("_code") or name in ("flag", "factor", "year")
+        if name.endswith(("_code", "year")) or name in ("flag", "factor")
     ]
     assert compared
     for name in compared:
@@ -399,31 +397,34 @@ def test_a_translated_answer_holds_the_codes_of_its_english_twin(
 
 
 @pytest.mark.parametrize(
-    ("type_", "domain", "path", "french"),
+    ("type_", "lang", "translated", "added"),
     [
-        ("area", "QCL", "domain/QCL/area", FRENCH_AREA),
-        ("element", "QCL", "domain/QCL/element", FRENCH_ELEMENT),
-        ("element", None, "types/element", f"Code Domaine, Domaine, {FRENCH_ELEMENT}"),
+        ("area", Lang.ES, SPANISH_AREA, {}),
+        (
+            "element",
+            Lang.FR,
+            FRENCH_ELEMENT,
+            {"Domain Code": "QCL", "Domain": "Production: Crops and livestock products"},
+        ),
     ],
-    ids=["QCL_area", "QCL_element", "element"],
+    ids=["area_es", "element_fr"],
 )
 def test_a_column_is_read_by_its_place_and_not_by_the_words_of_its_header(
-    respx_mock: respx.MockRouter, type_: str, domain: str | None, path: str, french: str
+    respx_mock: respx.MockRouter, type_: str, lang: Lang, translated: str, added: dict[str, str]
 ) -> None:
-    """NOT RECORDED: QCL's recorded English rows under the French headers of the type, so that
-    each field can be compared with its English value (conventions §10, kind 4). ``area``'s
-    seventh header is in Spanish and names the start year, and its column is the end year's.
-    ``element`` prints the two columns of the domain for all data, added here before QCL's own
-    columns, and leaves them out for a dataset."""
+    """NOT RECORDED: QCL's recorded English rows under the translated headers that the answer for
+    all data printed, so that each field can be compared with its English value (conventions §10,
+    kind 4). ``area``'s sixth header is in French and names the end year, and its column is the
+    start year's. ``element`` prints the two columns of the domain for all data, added here
+    before QCL's own columns."""
     body = json.loads(recorded(DOMAIN_BY_TYPE, f"QCL_{type_}").response.body)
-    named = {"Domain Code": "QCL", "Domain": "Production: Crops and livestock products"}
-    english = [{**({} if domain else named), **row} for row in body["data"]]
-    headers = french.split(", ")
+    english = [{**added, **row} for row in body["data"]]
+    headers = translated.split(", ")
     rows = [dict(zip(headers, row.values(), strict=True)) for row in english]
-    respx_mock.get(f"{BASE_URL}/fr/definitions/{path}").mock(
+    respx_mock.get(f"{BASE_URL}/{lang.value}/definitions/types/{type_}").mock(
         return_value=httpx.Response(200, json={**body, "data": rows})
     )
-    result = list_definitions(type_, domain_code=domain, lang=Lang.FR)
+    result = list_definitions(type_, lang=lang)
     assert [read_back(row) for row in result.data] == english
     assert all(row.columns == {} for row in result.data)
 
@@ -441,7 +442,8 @@ def description_first(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def one_row_of_other_columns(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    return [*rows[:-1], {"Description": "son texte", "Autre colonne": "un autre"}]
+    """Its two columns alone could be the type's, ``Description`` at its place."""
+    return [*rows[:-1], {"Autre colonne": "un autre", "Description": "son texte"}]
 
 
 @pytest.mark.parametrize(
