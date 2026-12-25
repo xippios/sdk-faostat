@@ -103,7 +103,7 @@ def test_get_data_sends_several_codes_of_a_filter_as_a_comma_list(
 
     NOT RECORDED: the recorded answer to January alone serves a query for two months, and
     the test asserts what was sent; PP's structure, recorded with ``full=true``, which the
-    package does not send, serves the path without it, its ids the same (conventions §10,
+    call does not send, serves the path without it, its ids the same (conventions §10,
     kind 3).
     """
     route = replay_fixture(GET_DATA, MONTH)
@@ -363,7 +363,7 @@ def test_get_series_on_fs_answers_the_period_of_the_middle_year(
     opens with that year, ``20013`` for ``2001 / 2000-2002``, and FAOSTAT answers the row of
     that period, which prints the code ``20002002``.
 
-    NOT RECORDED: FS's structure was recorded with ``full=true``, which the package does not
+    NOT RECORDED: FS's structure was recorded with ``full=true``, which the call does not
     send, and its ids are the same without it (conventions §10, kind 3). The data answer is
     the one recorded for the query sent.
     """
@@ -386,7 +386,7 @@ def test_get_series_on_fs_sends_the_year3_codes_of_the_middle_years(
     """From ``since`` to ``until``, one code of FS's ``year3`` list for each middle year, the
     oldest first.
 
-    NOT RECORDED: FS's structure was recorded with ``full=true``, which the package does not
+    NOT RECORDED: FS's structure was recorded with ``full=true``, which the call does not
     send, and its ids are the same without it; the recorded answer to ``year3=20013`` serves
     the query with two codes, and the test asserts what was sent (conventions §10, kind 3).
     """
@@ -410,7 +410,7 @@ def test_get_series_on_fs_sends_the_year3_codes_of_the_middle_years(
 def test_get_series_refuses_a_period_that_the_year3_list_lacks(
     replay_fixture: ReplayFixture, respx_mock: respx.MockRouter
 ) -> None:
-    """NOT RECORDED: FS's structure was recorded with ``full=true``, which the package does not
+    """NOT RECORDED: FS's structure was recorded with ``full=true``, which the call does not
     send; its ids are the same without it (conventions §10, kind 3)."""
     replay_fixture(DIMENSIONS, "FS_full")
     replay_fixture(CODES, "year3_FS")
@@ -433,7 +433,7 @@ def test_get_series_refuses_since_and_until_where_a_dataset_has_neither_year_nor
     replay_fixture: ReplayFixture, respx_mock: respx.MockRouter
 ) -> None:
     """MDDW's dimensions are its surveys' (conventions §10, kind 3: MDDW's structure was
-    recorded with ``full=true``, which the package does not send; its ids are the same)."""
+    recorded with ``full=true``, which the call does not send; its ids are the same)."""
     replay_fixture(DIMENSIONS, "MDDW_full")
     data = respx_mock.get(url__regex=r"/data/")
     with pytest.raises(InvalidRequestError) as raised:
@@ -451,7 +451,7 @@ def test_get_series_takes_a_dataset_without_an_area_by_its_filters(
 ) -> None:
     """TM's countries are its reporter and partner: no ``area``, and the recorded query sent
     as recorded. NOT RECORDED: TM's structure was recorded with ``full=true``, which the
-    package does not send; its ids are the same without it (conventions §10, kind 3)."""
+    call does not send; its ids are the same without it (conventions §10, kind 3)."""
     case = "TM_231_110_15_2020"
     route = replay_fixture(GET_DATA, case)
     replay_fixture(DIMENSIONS, "TM_full")

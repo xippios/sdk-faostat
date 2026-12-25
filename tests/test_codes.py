@@ -81,7 +81,7 @@ def requests(router: respx.MockRouter) -> list[str]:
 def full_structure(replay_fixture: ReplayFixture, dataset: str) -> respx.Route:
     """Mount the dataset's recorded structure at the path that ``list_dimensions`` asks.
 
-    NOT RECORDED: the structure was recorded with ``full=true``, which the package does not
+    NOT RECORDED: the structure was recorded with ``full=true``, which the call does not
     send, and its ids, parts and coding systems are the same without it (conventions §10,
     kind 3).
     """
