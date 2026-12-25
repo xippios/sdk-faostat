@@ -522,6 +522,33 @@ Probe: 2026-12-25, `get_definitions_domain`, one request, and
 read and are not in the repository. The code lists beside them are
 `tests/fixtures/get_code_list/area_QCL.json`, `item_QCL.json` and `element_QCL.json` there.
 
+### A dataset's metadata is a numbered list of texts
+
+`metadata/QCL` and `metadata/FS` each answered 60 entries in 20 groups, numbered `1` to `20`,
+with the same numbers, labels and order in both. An entry prints `domain_code`,
+`metadata_group_code`, `metadata_group_label`, `metadata_code` (`1.0` to `20.0`),
+`metadata_label`, `metadata_text` and `ord`, a JSON number that rises from entry to entry.
+The entries `19.0`, "Recommended uses and limitations", and `20.0`, "Comment", had no key
+`metadata_text` in either. The document describes the answer as a bare object.
+
+Some texts hold HTML, links (`<a href=…>`) and line breaks (`<br>`). The quotes of most links
+are printed with a backslash before them, `<a href=\"https://…\">`, as a part of the text. The
+entries `4.1`, "Metadata last posted", and `4.2`, "Metadata last update", print a day in
+another form than `groupsanddomains` does. QCL's was `15/12/2025` in both, where
+`groupsanddomains` answered the `date_update` `2025-12-31` on 2026-10-29. FS's was
+`21/07/2026` in both, the day of its `date_update` there.
+
+In French, `metadata/QCL` answered the same 60 entries under the same English keys, where a
+data row's headers are translated. The labels were translated. 56 of the 58 texts were the
+English ones: the title `1.0` and the link `2.2` alone differed. An unknown dataset,
+`metadata/XXX`, answered HTTP 200 with an empty `data`. No other dataset was asked, nor `es`
+or `datasource`.
+
+Probe: 2026-12-25, `get_metadata`, four requests; samples
+`tests/fixtures/get_metadata/QCL.json`, `tests/fixtures/get_metadata/FS.json`,
+`tests/fixtures/get_metadata/QCL_fr.json` and
+`tests/fixtures/get_metadata/XXX_unknown_domain.json`.
+
 ## Access
 
 ### A login that is refused

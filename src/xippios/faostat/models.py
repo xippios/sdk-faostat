@@ -28,6 +28,9 @@ describes under no schema name of their own and no recorded answer holds
 operations whose answers the document describes as bare objects, so their fields are those
 that the recorded answers print (``tests/fixtures/get_definitions_domain/QCL.json``,
 ``tests/fixtures/get_definitions_by_type/unit.json``);
+``MetadataResponse`` with ``MetadataEntry`` is ``get_metadata``'s, a bare object in the
+document too, its fields those of the recorded answers
+(``tests/fixtures/get_metadata/QCL.json``);
 ``BulkDownloadsResponse`` with ``BulkDownload`` is ``get_bulkdownloads``'s, whose recorded
 rows hold other keys than the document's (``tests/fixtures/get_bulkdownloads/QCL.json``).
 ``Lang`` is the document's ``lang`` and ``Section`` its ``section``. Each field is upstream's
@@ -86,6 +89,8 @@ __all__ = [
     "HistoryUpdate",
     "Lang",
     "Metadata",
+    "MetadataEntry",
+    "MetadataResponse",
     "NoRecords",
     "NoRecordsResponse",
     "Section",
@@ -97,11 +102,11 @@ __all__ = [
 class _KeepsColumns(UpstreamModel):
     """A model that keeps every column no field of its own names in its ``columns``.
 
-    ``DataRecord``, ``CodeItem``, ``DefinitionType``, ``Definition``, ``HistoryUpdate``,
-    ``BulkRecord`` and ``BulkCode`` share it: each declares ``columns`` itself, last, and the
-    validator below fills it with the keys that no field and no ``validation_alias`` names,
-    under upstream's names, as sent and in the record's order (sdk-core ADR-0028: nothing
-    dropped), so a named column is never there too.
+    ``DataRecord``, ``CodeItem``, ``DefinitionType``, ``Definition``, ``MetadataEntry``,
+    ``HistoryUpdate``, ``BulkRecord`` and ``BulkCode`` share it: each declares ``columns``
+    itself, last, and the validator below fills it with the keys that no field and no
+    ``validation_alias`` names, under upstream's names, as sent and in the record's order
+    (sdk-core ADR-0028: nothing dropped), so a named column is never there too.
     """
 
     @model_validator(mode="before")
@@ -872,6 +877,50 @@ class DefinitionsResponse(UpstreamModel):
 
     metadata: Metadata
     data: list[Definition]
+
+
+class MetadataEntry(_KeepsColumns):
+    """One entry of a dataset's metadata: a numbered text with its label and its group.
+
+    FAOSTAT prints the keys in English in every language recorded, and translates the labels
+    (``tests/fixtures/get_metadata/QCL_fr.json``). Each code is named by the label beside it
+    (``NamedBy``, conventions §4).
+
+    Attributes:
+        domain_code: The dataset's code, e.g. ``"QCL"``.
+        metadata_group_code: The number of the entry's group, e.g. ``"3"``.
+        metadata_group_label: The group's name in the language asked for, e.g. ``"Contacts"``.
+        metadata_code: The entry's number, e.g. ``"3.1"``, or ``"6.0"`` where the group has one
+            entry alone.
+        metadata_label: The entry's name in the language asked for, e.g. ``"Contact
+            organization"``.
+        metadata_text: The text as printed, the HTML of a link or a line break in it included,
+            e.g. ``"Calendar year"``; ``None`` where FAOSTAT prints the entry without one.
+        ord: The number that FAOSTAT orders the entries by, e.g. ``310``.
+        columns: Every key that the entry prints and no field names, under upstream's name, as
+            sent; ``{}`` in the recorded answers.
+    """
+
+    domain_code: str
+    metadata_group_code: Annotated[str, NamedBy("metadata_group_label")]
+    metadata_group_label: str
+    metadata_code: Annotated[str, NamedBy("metadata_label")]
+    metadata_label: str
+    metadata_text: str | None = None
+    ord: int
+    columns: Mapping[str, Any] = Field(default_factory=dict)
+
+
+class MetadataResponse(UpstreamModel):
+    """``get_metadata``'s answer: its metadata and the entries of the dataset's metadata.
+
+    Attributes:
+        metadata: Processing time, datasource and output type of the answer.
+        data: The entries in upstream's order, none for a dataset that FAOSTAT does not have.
+    """
+
+    metadata: Metadata
+    data: list[MetadataEntry]
 
 
 class HistoryUpdate(_KeepsColumns):
