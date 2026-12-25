@@ -200,6 +200,25 @@ Probe: 2026-10-29, `get_data`; samples `tests/fixtures/get_data/no_filter_500.js
 `tests/fixtures/get_code_list/item_MDDW_lacking_dimension_500.json` and
 `tests/fixtures/get_code_list/year_FS_lacking_dimension_500.json`.
 
+### The update history of a dataset is refused
+
+`updates/QCL/` answered HTTP 500 with an empty body, in `en` and in `fr`. So did
+`updates/QCL` without the document's closing slash, `updates/QCL/?domain_code=QCL` with the
+query parameter that the document requires beside the path's, and `updates/FS/` and
+`updates/PP/`. An unknown dataset, `updates/XXX/`, answered HTTP 200 with an empty `data`,
+where the structure and the code lists refuse one with the empty HTTP 500. No other dataset
+was asked, nor `es` or `datasource`.
+
+No row was seen, so whether FAOSTAT prints the document's `Date_Update`, `DomainCode`,
+`Note` and `Update_Type` is open. The document types the answer's `metadata` as text, and
+the empty list came with the object of the other answers, `processing_time`, `datasource`
+and `output_type`.
+
+Probe: 2026-12-25, `get_updates`, seven requests; samples
+`tests/fixtures/get_updates/QCL_500.json` (`updates/QCL/` in `en`) and
+`tests/fixtures/get_updates/XXX_unknown_domain.json`. The other five answers were read and
+are not in the repository.
+
 ### Three requests by the year alone timed out
 
 A page of two rows is no small request where the years are the only filter: TM with

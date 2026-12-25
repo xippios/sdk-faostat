@@ -278,11 +278,17 @@ lists and its releases, sixteen of them: the login, `auth_login`; `get_data`, wi
 `get_groups`; `get_bulkdownloads`, beside the bulk catalogue and its ZIPs; the history of
 updates, `get_updates`; the four definitions, `get_definitions_domain`,
 `get_definitions_domain_by_type`, `get_definitions_types` and `get_definitions_by_type`;
-and `get_metadata`. Five of them are wrapped today, the login, the data, the groups and
+and `get_metadata`. Six of them are wrapped today: the login, the data, the groups and
 domains, the code list and the structure, `get_dimensions`, as the status table above
-names them; the count that `post_datasize` stands for is `count_data`'s, sent as
-`get_data` with `no_records`, which the document names under `post_datasize` alone, so
-`post_datasize` itself is not sent. Eight are left out: `post_rankings`, `post_reportdata` and
+names them, and the history of updates, `get_updates`, over which no task stands. The count
+that `post_datasize` stands for is `count_data`'s, sent as `get_data` with `no_records`,
+which the document names under `post_datasize` alone, so `post_datasize` itself is not sent.
+The task over `get_updates` is left out because FAOSTAT refused the history of each of its
+datasets that it was asked for, with HTTP 500 and no body, while it answered an unknown
+dataset with an empty list; `docs/upstream/OBSERVED.md` dates both. The wrapper,
+`xippios.faostat.api.get_updates`, raises `UpstreamError` for that refusal, and
+https://github.com/xippios/sdk-faostat/issues/39 takes the task up once FAOSTAT answers a
+history. Eight are left out: `post_rankings`, `post_reportdata` and
 `post_reportheaders`, since they are FAOSTAT's computed rankings and report tables of the
 data, and
 `get_search`, `get_suggestions`, `get_documents`, `get_metadata_print` and `get_ping`,
@@ -290,9 +296,11 @@ since they serve FAOSTAT's portal: its search, its suggestions, its list of docu
 printable metadata and its ping. One documented parameter of the wrapped operations waits:
 the value `csv` of `get_data`'s `output_type`
 (https://github.com/xippios/sdk-faostat/issues/41). These are left out: `datasource` on
-`get_data`, `get_groupsanddomains` and `get_dimensions`, since it has one value, the
-`PRODUCTION` that every answer's `metadata` names
-(https://github.com/xippios/sdk-faostat/issues/72); `List1Codes` to `List9Codes` on
+`get_data`, `get_groupsanddomains`, `get_dimensions` and `get_updates`, since it has one
+value, the `PRODUCTION` that every answer's `metadata` names
+(https://github.com/xippios/sdk-faostat/issues/72); the query's `domain_code` on
+`get_updates`, since it repeats the path's and FAOSTAT refused the history with it too
+(https://github.com/xippios/sdk-faostat/issues/132); `List1Codes` to `List9Codes` on
 `get_data`, since FAOSTAT ignores them where another filter stands beside them and refuses
 a query by them alone, and `filters` sends each dimension under its id instead
 (https://github.com/xippios/sdk-faostat/issues/22); and three of `get_dimensions`'s,

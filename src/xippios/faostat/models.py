@@ -18,7 +18,10 @@ answer's (``tests/fixtures/get_data/QCL_2510_no_records.json``);
 ``CodeResponse`` with ``CodeItem`` is ``getCodeList``'s, the document's ``CodeResponse``
 and ``CodeItem`` schemas (``docs/upstream/samples/codes_element_QCL.json``);
 ``DimensionsResponse`` with ``Dimension`` and ``Subdimension`` is ``get_dimensions``'s, the
-document's schemas of the same names (``tests/fixtures/get_dimensions/QCL.json``).
+document's schemas of the same names (``tests/fixtures/get_dimensions/QCL.json``);
+``UpdatesResponse`` with ``HistoryUpdate`` is ``get_updates``'s, whose rows the document
+describes under no schema name of their own and no recorded answer holds
+(``tests/fixtures/get_updates/XXX_unknown_domain.json``, an empty list).
 ``Lang`` is the document's ``lang`` and ``Section`` its ``section``. Each field is upstream's
 name snake_cased, the upstream spelling accepted with ``validation_alias``, so every output
 surface stays snake_case.
@@ -59,22 +62,25 @@ __all__ = [
     "Domain",
     "DsdColumn",
     "GroupsAndDomainsResponse",
+    "HistoryUpdate",
     "Lang",
     "Metadata",
     "NoRecords",
     "NoRecordsResponse",
     "Section",
     "Subdimension",
+    "UpdatesResponse",
 ]
 
 
 class _KeepsColumns(UpstreamModel):
     """A model that keeps every column no field of its own names in its ``columns``.
 
-    ``DataRecord``, ``CodeItem``, ``BulkRecord`` and ``BulkCode`` share it: each declares
-    ``columns`` itself, last, and the validator below fills it with the keys that no field
-    and no ``validation_alias`` names, under upstream's names, as sent and in the record's
-    order (sdk-core ADR-0028: nothing dropped), so a named column is never there too.
+    ``DataRecord``, ``CodeItem``, ``HistoryUpdate``, ``BulkRecord`` and ``BulkCode`` share
+    it: each declares ``columns`` itself, last, and the validator below fills it with the
+    keys that no field and no ``validation_alias`` names, under upstream's names, as sent and
+    in the record's order (sdk-core ADR-0028: nothing dropped), so a named column is never
+    there too.
     """
 
     @model_validator(mode="before")
@@ -656,6 +662,45 @@ class DimensionsResponse(UpstreamModel):
 
     metadata: Metadata
     data: list[Dimension]
+
+
+class HistoryUpdate(_KeepsColumns):
+    """One update of a dataset, as the document describes it: a "FAOSTAT History Update".
+
+    FAOSTAT was not seen to answer one (``docs/upstream/OBSERVED.md``), so the four fields are
+    the document's, each text and ``None`` where a row leaves it out, and any other key stays
+    in ``columns``, since other answers of FAOSTAT print other names than the document's.
+
+    Attributes:
+        date_update: The document's "Date of update.", as sent, since the document states no
+            form that a date could be read by; upstream's ``Date_Update``.
+        domain_code: The dataset's code; upstream's ``DomainCode``.
+        note: The document's "Note"; upstream's ``Note``.
+        update_type: The document's "Type of the update"; upstream's ``Update_Type``.
+        columns: Every key that the row prints and no field names, under upstream's name, as
+            sent.
+    """
+
+    date_update: str | None = Field(default=None, validation_alias="Date_Update")
+    domain_code: str | None = Field(default=None, validation_alias="DomainCode")
+    note: str | None = Field(default=None, validation_alias="Note")
+    update_type: str | None = Field(default=None, validation_alias="Update_Type")
+    columns: Mapping[str, Any] = Field(default_factory=dict)
+
+
+class UpdatesResponse(UpstreamModel):
+    """``get_updates``'s answer: its metadata and a dataset's updates.
+
+    The document types ``metadata`` as text, and FAOSTAT answers the object that its other
+    answers carry.
+
+    Attributes:
+        metadata: Processing time, datasource and output type.
+        data: The updates in upstream's order, none for a dataset that FAOSTAT does not have.
+    """
+
+    metadata: Metadata
+    data: list[HistoryUpdate]
 
 
 class BulkDataset(UpstreamModel):
