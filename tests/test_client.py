@@ -63,6 +63,9 @@ from xippios.faostat._client import (
     classify,
     config,
 )
+from xippios.faostat.api.get_definitions_by_type import definitions_by_type_path
+from xippios.faostat.api.get_definitions_domain import definitions_domain_path
+from xippios.faostat.api.get_definitions_domain_by_type import definitions_domain_by_type_path
 
 FIXTURES = Path(__file__).parent / "fixtures"
 QCL = "QCL_231_2510_15_2015_2021"
@@ -555,17 +558,41 @@ def test_classify_maps_an_empty_500_of_the_definitions_of_a_type(endpoint: str, 
     )
 
 
-@pytest.mark.parametrize("path", ["/en/definitions/types", "/en/definitions/domain/QCL"])
-def test_classify_leaves_an_empty_500_of_a_list_of_types_to_core(path: str) -> None:
+def refused_type_at(path: str) -> httpx.Response:
     """NOT RECORDED: the recorded empty HTTP 500 of an unknown type, its request replaced in
-    memory by one for a list of types, which FAOSTAT was not seen to refuse (conventions §10,
-    kind 4)."""
+    memory by one for ``path``, which FAOSTAT was not asked for or not seen to refuse
+    (conventions §10, kind 4)."""
     refused = response_from_fixture(recorded("get_definitions_by_type", "xxx_unknown_type_500"))
-    moved = httpx.Response(
+    return httpx.Response(
         500, headers=refused.headers, request=httpx.Request("GET", f"{BASE_URL}{path}")
     )
-    assert classify(moved) is None
-    assert classify(refused) is not None
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/en/definitions/types",
+        "/en/definitions/domain/QCL",
+        definitions_domain_path("en", "Q/CL"),
+    ],
+)
+def test_classify_leaves_an_empty_500_of_a_list_of_types_to_core(path: str) -> None:
+    """A dataset's code with a slash, sent as ``%2F``, is one segment and no dataset and type."""
+    assert classify(refused_type_at(path)) is None
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        definitions_by_type_path("en", "Country/Region"),
+        definitions_domain_by_type_path("en", "QCL", "Country/Region"),
+    ],
+)
+def test_classify_reads_a_type_with_a_slash_as_the_one_segment_sent(path: str) -> None:
+    """``Country/Region``, the label of ``area``, is sent as ``Country%2FRegion``: mapped, so
+    core's client does not send it four times."""
+    assert path.endswith("/Country%2FRegion")
+    assert isinstance(classify(refused_type_at(path)), NotFoundError)
 
 
 def test_classify_leaves_a_500_with_a_body_at_a_code_list_to_core() -> None:

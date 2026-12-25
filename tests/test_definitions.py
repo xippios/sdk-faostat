@@ -24,13 +24,14 @@ import json
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 import pytest
 import respx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from xippios.core import InvalidRequestError, NamedBy, NotFoundError
+from xippios.core import InvalidRequestError, NamedBy, NotFoundError, UpstreamError
 from xippios.core.mcp import ToolSet, build_server
 from xippios.core.testing import (
     Fixture,
@@ -41,7 +42,7 @@ from xippios.core.testing import (
 )
 
 from xippios.faostat import list_definition_types, list_definitions, tasks
-from xippios.faostat._client import BASE_URL, SOURCE, classify
+from xippios.faostat._client import BASE_URL, SOURCE
 from xippios.faostat.http import router
 from xippios.faostat.mcp import server
 from xippios.faostat.models import Definition, DefinitionType, Lang
@@ -374,21 +375,30 @@ def test_list_definitions_refuses_a_type_that_the_dataset_lacks(
 
 
 @pytest.mark.parametrize(
-    ("given", "meant"), [("units", "unit"), ("ITEM", "item, itemgroup"), ("country", "area")]
+    ("given", "meant"),
+    [
+        ("units", "unit"),
+        ("ITEM", "item, itemgroup"),
+        ("country", "area"),
+        ("Country/Region", "area"),
+    ],
 )
 def test_a_wrong_type_is_named_with_the_closest(
     replay_fixture: ReplayFixture, given: str, meant: str
 ) -> None:
-    """The closest code, else the code of the closest label, ``Country/Region`` say.
+    """The closest code, else the code of the closest label, ``Country/Region`` say, whose slash
+    is sent quoted; each costs two requests.
 
     NOT RECORDED: the recorded empty HTTP 500 of an unknown type, served at a type close to one
-    that the list names, as FAOSTAT answers each type that it lacks alike (conventions §10,
-    kind 3).
+    that the list names, or at a label of the list, as FAOSTAT answers each type that it lacks
+    alike (conventions §10, kind 3).
     """
-    replay_fixture(BY_TYPE, UNKNOWN_TYPE, url=f"{BASE_URL}/en/definitions/types/{given}")
-    replay_fixture(TYPES, "all")
+    url = f"{BASE_URL}/en/definitions/types/{quote(given, safe='')}"
+    definitions = replay_fixture(BY_TYPE, UNKNOWN_TYPE, url=url)
+    types = replay_fixture(TYPES, "all")
     with pytest.raises(NotFoundError, match=rf"\. Did you mean [a-z, ]*\b{meant}\b"):
         list_definitions(given)
+    assert (definitions.call_count, types.call_count) == (1, 1)
 
 
 def without_a_row() -> httpx.Response:
@@ -427,21 +437,33 @@ def test_list_definitions_refuses_an_unknown_dataset_however_faostat_answers_it(
     )
 
 
-def test_list_definitions_raises_classifys_error_where_the_list_names_the_type(
-    replay_fixture: ReplayFixture,
+@pytest.mark.parametrize("domain", [None, "QCL"])
+def test_a_refused_type_that_the_list_names_is_a_failure_of_faostat(
+    replay_fixture: ReplayFixture, domain: str | None
 ) -> None:
-    """NOT RECORDED: the recorded empty HTTP 500 of a type that QCL lacks, served at one that
-    its list names (conventions §10, kind 3). The list names no closer refusal, so the error is
-    the one that ``classify`` gave."""
-    url = f"{BASE_URL}/en/definitions/domain/QCL/unit"
-    definitions = replay_fixture(DOMAIN_BY_TYPE, LACKING_TYPE, url=url)
-    types = replay_fixture(DOMAIN, "QCL")
-    with pytest.raises(NotFoundError) as raised:
-        list_definitions("unit", domain_code="QCL")
+    """NOT RECORDED: the recorded empty HTTP 500 of a type that a list lacks, served at one that
+    the list names (conventions §10, kind 3). The list says that the type is right, so the
+    error is no ``NotFoundError``, and it names the request, sent once."""
+    if domain is None:
+        path = "/en/definitions/types/unit"
+        definitions = replay_fixture(BY_TYPE, UNKNOWN_TYPE, url=f"{BASE_URL}{path}")
+        types = replay_fixture(TYPES, "all")
+        named = "its list of types"
+    else:
+        path = f"/en/definitions/domain/{domain}/unit"
+        definitions = replay_fixture(DOMAIN_BY_TYPE, LACKING_TYPE, url=f"{BASE_URL}{path}")
+        types = replay_fixture(DOMAIN, domain)
+        named = "the dataset's list of types"
+    with pytest.raises(UpstreamError) as raised:
+        list_definitions("unit", domain_code=domain)
     assert (definitions.call_count, types.call_count) == (1, 1)
-    expected = classify(httpx.Response(500, request=httpx.Request("GET", url)))
-    assert isinstance(expected, NotFoundError)
-    assert str(raised.value) == str(expected)
+    assert (raised.value.status, raised.value.body) == (500, "")
+    assert raised.value.source == SOURCE
+    assert str(raised.value) == (
+        f"500 from GET /api/v1{path}: FAOSTAT answered with no body, as it answers a type that "
+        f"it lacks, but {named}, read next, names 'unit', so the type is right and the failure "
+        "is FAOSTAT's. The definitions were asked for once; ask again later."
+    )
 
 
 def test_a_listed_type_without_a_row_keeps_the_empty_list(
