@@ -444,7 +444,7 @@ def test_a_refused_type_that_the_list_names_is_a_failure_of_faostat(
 ) -> None:
     """NOT RECORDED: the recorded empty HTTP 500 of a type that a list lacks, served at one that
     the list names (conventions §10, kind 3). The list says that the type is right, so the
-    error is no ``NotFoundError``, and it names the request, sent once."""
+    error is no ``NotFoundError``, and it names the request, not sent again."""
     if domain is None:
         path = "/en/definitions/types/unit"
         definitions = replay_fixture(BY_TYPE, UNKNOWN_TYPE, url=f"{BASE_URL}{path}")
@@ -463,8 +463,55 @@ def test_a_refused_type_that_the_list_names_is_a_failure_of_faostat(
     assert str(raised.value) == (
         f"500 from GET /api/v1{path}: FAOSTAT answered with no body, as it answers a type that "
         f"it lacks, but {named}, read next, names 'unit', so the type is right and the failure "
-        "is FAOSTAT's. The definitions were asked for once; ask again later."
+        "is FAOSTAT's. This HTTP 500 was not tried again; ask again later."
     )
+
+
+def test_a_refused_type_that_the_list_names_after_a_503_says_what_was_not_tried_again(
+    respx_mock: respx.MockRouter, replay_fixture: ReplayFixture
+) -> None:
+    """NOT RECORDED: a 503 of no shape FAOSTAT sends, which core's client tries again
+    (conventions §10, kind 5), then the recorded empty HTTP 500 of a type that the list lacks,
+    served at one that it names (kind 3). The definitions were asked for twice."""
+    refused = recorded(BY_TYPE, UNKNOWN_TYPE).response
+    path = "/en/definitions/types/unit"
+    definitions = respx_mock.get(f"{BASE_URL}{path}").mock(
+        side_effect=[
+            httpx.Response(503, text="Service Unavailable"),
+            httpx.Response(refused.status, headers=refused.headers, content=refused.content),
+        ]
+    )
+    types = replay_fixture(TYPES, "all")
+    with pytest.raises(UpstreamError) as raised:
+        list_definitions("unit")
+    assert (definitions.call_count, types.call_count) == (2, 1)
+    assert raised.value.status == 500
+    assert str(raised.value).startswith(f"500 from GET /api/v1{path}: ")
+    assert str(raised.value).endswith("This HTTP 500 was not tried again; ask again later.")
+
+
+@pytest.mark.parametrize(
+    ("type_", "domain"),
+    [("unit", None), ("unit", "QCL"), ("xxx", None), ("xxx", "QCL")],
+)
+def test_a_404_is_raised_as_core_raised_it(
+    respx_mock: respx.MockRouter, type_: str, domain: str | None
+) -> None:
+    """NOT RECORDED: a 404 of no shape FAOSTAT sends, to show that the task leaves it to core
+    (conventions §10, kind 5). Core's error is a ``NotFoundError`` as ``classify``'s of the
+    empty HTTP 500 is, but no list of types is read after it, whether it names the type or
+    not: the test mounts none."""
+    path = f"/en/definitions/types/{type_}"
+    if domain is not None:
+        path = f"/en/definitions/domain/{domain}/{type_}"
+    definitions = respx_mock.get(f"{BASE_URL}{path}").mock(
+        return_value=httpx.Response(404, text="No such page")
+    )
+    with pytest.raises(NotFoundError) as raised:
+        list_definitions(type_, domain_code=domain)
+    assert definitions.call_count == 1
+    assert str(raised.value) == f"404 from GET /api/v1{path}: No such page"
+    assert raised.value.source == SOURCE
 
 
 def test_a_refused_type_of_a_dataset_without_types_raises_classifys_error(
