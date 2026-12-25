@@ -170,9 +170,10 @@ over every column that a row prints, since each type prints others. In French or
 headers of a type's definitions are translated, as a data row's are, but no ``metadata.dsd``
 describes them, so ``models.definitions_in`` reads a row by the places of its columns, those of
 the type's English answer, and a row has the same fields in each language. An answer with other
-columns than those, or of a type that was not recorded, stays in ``columns`` whole, under
-FAOSTAT's headers. The keys of the list of types are the same in every language.
-``meta.vintage`` is ``None``, as no answer carries a release.
+columns than those, or with a header that reads the same in both languages at another place, or
+of a type that was not recorded, stays in ``columns`` whole, under FAOSTAT's headers. The keys
+of the list of types are the same in every language. ``meta.vintage`` is ``None``, as no answer
+carries a release.
 
 ``get_metadata`` answers what FAOSTAT says of one dataset as a whole, from ``get_metadata``
 (``api.get_metadata``), in the language given and cached for five minutes: the numbered
@@ -1940,8 +1941,9 @@ async def list_definitions_async(
         search: Text to look for, ignoring case, in every column of a row, e.g. ``"wheat"``,
             ``"231"`` or ``"tonnes"``; ``None`` lists every row.
         lang: Language of the texts: ``"en"`` (the default), ``"fr"`` or ``"es"``. A French
-            or Spanish answer whose columns are not those of the type's English one stands in
-            ``columns`` whole, under the headers that FAOSTAT printed.
+            or Spanish answer whose columns are not those of the type's English one, or not in
+            their order as far as a header shows it, stands in ``columns`` whole, under the
+            headers that FAOSTAT printed.
     """
     if type in NO_SEGMENT:
         raise InvalidRequestError(

@@ -199,13 +199,14 @@ every field that its type does not print, the tool and the route leave those fie
 column that no field names stays under FAOSTAT's header in `columns`. In French and Spanish
 FAOSTAT translates the headers, as it does the data rows', but describes no column of a
 definition, so a row is read by the places of its type's columns and has the same fields in
-each language; an answer with other columns than the type's English one stands in `columns`
-whole, under the headers that FAOSTAT printed. `search` looks through every column of a row,
-and both answers are kept for five minutes. FAOSTAT answers a type that its list lacks with
-HTTP 500 and no body, and the types of an unknown dataset with an empty list; the task then
-reads the list of types, and for a dataset without one the list of domains, and raises
-`NotFoundError` naming the closest. Where the list names the type that FAOSTAT refused, the
-failure is FAOSTAT's and raises `UpstreamError`.
+each language; an answer with other columns than the type's English one, or with a header that
+is the same word in both languages, as `Description` is in French, at another place, stands in
+`columns` whole, under the headers that FAOSTAT printed. `search` looks through every column
+of a row, and both answers are kept for five minutes. FAOSTAT answers a type that its list
+lacks with HTTP 500 and no body, and the types of an unknown dataset with an empty list; the
+task then reads the list of types, and for a dataset without one the list of domains, and
+raises `NotFoundError` naming the closest. Where the list names the type that FAOSTAT refused,
+the failure is FAOSTAT's and raises `UpstreamError`.
 
 `get_metadata(domain_code, *, lang)` answers what FAOSTAT says of one dataset as a whole
 (`get_metadata`, `GET /{lang}/metadata/{domain_code}`): its contacts, description, coverage,

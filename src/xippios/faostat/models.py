@@ -854,7 +854,8 @@ class Definition(_LeavesOutUnprinted, _KeepsColumns):
         columns: Every column that the row prints and no field names, under upstream's
             header, as sent; ``{}`` in the recorded answers, whose columns are all named. In
             French and Spanish the whole row, where the answer has other columns than the
-            type's English one, or the type is none that was recorded.
+            type's English one, or a header such as ``Description`` at another place, or where
+            the type is none that was recorded.
     """
 
     domain_code: str | None = Field(default=None, validation_alias="Domain Code")
@@ -1026,17 +1027,30 @@ def definition_headers(type: str, *, dataset: bool) -> tuple[str, ...]:
     return tuple(header for header in headers if header not in OF_THE_DATASET)
 
 
+def _in_their_places(headers: Sequence[str], printed: Sequence[str]) -> bool:
+    """Whether ``printed``, a translated answer's headers, can be ``headers`` in their order.
+
+    They are as many, and one that reads the same in both languages, as ``Description`` does in
+    French, stands at its own place: at another it shows that the order changed.
+    """
+    return len(printed) == len(headers) and all(
+        header not in headers or header == here
+        for here, header in zip(headers, printed, strict=True)
+    )
+
+
 def _read_by_place(headers: Sequence[str], answer: Any) -> Any:
     """``answer`` with each row's values under ``headers``, the type's English ones, by place.
 
-    Where the rows print another number of columns than ``headers`` has, or not all the same
-    columns, a place tells nothing, so each row goes into its ``columns`` whole, as printed.
+    Where the rows do not all print the same columns, or not in the places of ``headers``
+    (``_in_their_places``), a place tells nothing, so each row goes into its ``columns`` whole,
+    as printed.
     """
     rows = answer.get("data") if isinstance(answer, Mapping) else None
     if not isinstance(rows, list) or not all(isinstance(row, Mapping) for row in rows):
         return answer
     printed = {tuple(row) for row in rows}
-    if len(printed) == 1 and len(printed.pop()) == len(headers):
+    if len(printed) == 1 and _in_their_places(headers, printed.pop()):
         read = [dict(zip(headers, row.values(), strict=True)) for row in rows]
     else:
         read = [{"columns": row} for row in rows]
@@ -1050,7 +1064,8 @@ def definitions_in(lang: str, headers: Sequence[str]) -> type[DefinitionsRespons
     FAOSTAT translates the headers and keeps the order of the columns. The answer has no
     ``metadata.dsd``, by which ``DataResponse`` reads a translated data row, and the words of a
     header do not tell its column: a French one was seen in Spanish and with another column's
-    meaning (``docs/upstream/OBSERVED.md``). So a row is read by its columns' places.
+    meaning (``docs/upstream/OBSERVED.md``). So a row is read by its columns' places. Another
+    order is noticed where a header that reads the same in both languages shows it.
 
     Args:
         lang: The language asked for, e.g. ``"fr"``.
