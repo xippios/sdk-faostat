@@ -2,10 +2,9 @@
 
 The fixtures were recorded on 2026-12-03 through the package's client, with the FAO
 account's token. ``tests/fixtures/get_dimensions/`` holds ``get_dimensions``'s answers:
-``QCL``, without a parameter, QCL's four dimensions; ``FS_full``, ``MDDW_full``,
-``PP_full`` and ``EA_full``, recorded with ``full=true``, which the package does not send,
-so a test that replays one names the third kind of conventions §10; and
-``XXX_unknown_domain_500``, an unknown dataset's empty HTTP 500.
+``QCL``, without a parameter, QCL's four dimensions; the seven of ``FULL``, recorded with
+``full=true``, so a test that serves one to a call without ``full`` names the third kind of
+conventions §10; and ``XXX_unknown_domain_500``, an unknown dataset's empty HTTP 500.
 ``tests/fixtures/get_code_list/`` holds ``getCodeList``'s: QCL's ``countries`` (210
 codes), ``year`` and ``element`` in French (``element_QCL_fr``), MDDW's ``survey``, FS's
 ``year3``, ``area_QCL_no_lists``, recorded with ``show_lists=false``, and the empty HTTP
@@ -66,6 +65,8 @@ ISSUE = re.compile(r"https://github\.com/xippios/sdk-faostat/issues/(\d+)")
 DIMENSIONS = "get_dimensions"
 CODES = "get_code_list"
 DOMAINS = "get_groupsanddomains"
+FULL = ("EA", "FA", "FS", "MDDW", "PP", "QCL", "TM")
+"""The datasets whose structure was recorded with ``full=true``, ``<dataset>_full``."""
 NOTHING_SENT = "Nothing was sent."
 EMPTY_500 = "with HTTP 500 and no body"
 
@@ -125,27 +126,72 @@ def test_list_dimensions_qcl_answers_its_four_dimensions(replay_fixture: ReplayF
     assert result.meta.vintage is None
     assert result.meta.published_at is None
     assert result.meta.total is None
-    assert result.meta.request == {"lang": "en", "domain_code": "QCL"}
+    assert result.meta.request == {"lang": "en", "domain_code": "QCL", "full": False}
 
 
-def test_list_dimensions_names_no_procedure_parameter(replay_fixture: ReplayFixture) -> None:
-    """The record leads a caller to the id, which filters, never to ``List1Codes``.
+def test_list_dimensions_without_full_has_neither_parameter_nor_options(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """The default leads a caller to the id, which filters, never to ``List1Codes``: the two
+    are ``None`` in Python and left out of the dump, which holds the keys that FAOSTAT
+    printed."""
+    replay_fixture(DIMENSIONS, "QCL")
+    result = list_dimensions("QCL")
+    parts = [part for dimension in result.data for part in dimension.subdimensions]
+    assert {dimension.parameter for dimension in result.data} == {None}
+    assert {(part.parameter, part.options) for part in parts} == {(None, None)}
+    printed = json.loads(recorded(DIMENSIONS, "QCL").response.body)["data"]
+    assert [dimension.model_dump(mode="json") for dimension in result.data] == printed
 
-    NOT RECORDED: FS's structure was recorded with ``full=true``, which adds ``parameter``
-    and ``options``; served to a request without it, the test shows that the model keeps
-    neither. The ids, hrefs and parts are the same with and without ``full``, as
-    ``QCL.json`` and ``QCL_full.json`` show (conventions §10, kind 3).
-    """
-    route = replay_fixture(DIMENSIONS, "FS_full")
-    result = list_dimensions("FS")
-    assert sent_query(route) == {}, "full is never sent"
-    assert [dimension.id for dimension in result.data] == ["area", "element", "item", "year3"]
-    assert [part.id for part in result.data[3].subdimensions] == ["years3"]
-    dumped = json.dumps([dimension.model_dump() for dimension in result.data])
-    assert "parameter" not in dumped
-    assert "List1Codes" not in dumped
-    assert "options" not in dumped
-    assert "parameter" not in Dimension.model_fields
+
+@pytest.mark.parametrize("dataset", FULL)
+def test_list_dimensions_with_full_answers_every_recorded_structure_as_printed(
+    replay_fixture: ReplayFixture, dataset: str
+) -> None:
+    """Every key of the seven recordings has its field: nothing is dropped or added."""
+    case = f"{dataset}_full"
+    route = replay_fixture(DIMENSIONS, case)
+    result = list_dimensions(dataset, full=True)
+    assert route.call_count == 1
+    assert sent_query(route) == recorded_query(recorded(DIMENSIONS, case)) == {"full": "true"}
+    printed = json.loads(recorded(DIMENSIONS, case).response.body)["data"]
+    assert [dimension.dump_upstream() for dimension in result.data] == printed
+    assert result.meta.endpoint == DIMENSIONS
+    assert result.meta.request == {"lang": "en", "domain_code": dataset, "full": True}
+
+
+def test_list_dimensions_with_full_names_each_parameter_and_each_parts_options(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """What a caller reads: FAOSTAT numbers the dimensions, and a part takes its number."""
+    replay_fixture(DIMENSIONS, "QCL_full")
+    result = list_dimensions("QCL", full=True)
+    named = {dimension.id: dimension.parameter for dimension in result.data}
+    assert named == {
+        "area": "List1Codes",
+        "element": "List2Codes",
+        "item": "List3Codes",
+        "year": "List4Codes",
+    }
+    for dimension in result.data:
+        for part in dimension.subdimensions:
+            assert part.parameter == dimension.parameter
+    items = result.data[2].subdimensions[0].options
+    assert items is not None
+    assert (items.select_type, items.type) == ("multi", "tree")
+    assert (items.visible, items.select_default) == (True, False)
+
+
+def test_the_structure_with_full_is_kept_beside_the_one_without(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """Two answers, each sent for once and then read from the client's cache."""
+    full = replay_fixture(DIMENSIONS, "QCL_full", match_params=["full"])
+    plain = replay_fixture(DIMENSIONS, "QCL")
+    for _ in range(2):
+        assert list_dimensions("QCL", full=True).data[0].parameter == "List1Codes"
+        assert list_dimensions("QCL").data[0].parameter is None
+    assert (full.call_count, plain.call_count) == (1, 1)
 
 
 def test_list_dimensions_refuses_an_unknown_dataset_by_the_list_of_domains(
@@ -381,7 +427,7 @@ def test_list_codes_refuses_an_unknown_dimension_by_the_structure(
 def test_list_codes_refuses_a_dimension_that_the_dataset_lacks(
     replay_fixture: ReplayFixture,
 ) -> None:
-    """NOT RECORDED: MDDW's structure was recorded with ``full=true``, which the package does
+    """NOT RECORDED: MDDW's structure was recorded with ``full=true``, which the call does
     not send; the ids are the same without it (conventions §10, kind 3)."""
     codes = replay_fixture(CODES, "item_MDDW_lacking_dimension_500")
     replay_fixture(DOMAINS, "all")
@@ -398,7 +444,7 @@ def test_list_codes_refuses_a_dimension_that_the_dataset_lacks(
 
 
 def test_list_codes_names_year3_where_fs_lacks_year(replay_fixture: ReplayFixture) -> None:
-    """NOT RECORDED: FS's structure was recorded with ``full=true``, which the package does
+    """NOT RECORDED: FS's structure was recorded with ``full=true``, which the call does
     not send; the ids are the same without it (conventions §10, kind 3)."""
     replay_fixture(CODES, "year_FS_lacking_dimension_500")
     replay_fixture(DOMAINS, "all")
@@ -467,6 +513,17 @@ async def test_the_description_states_the_most_a_refused_call_sends(name: str) -
 
 
 @pytest.mark.anyio
+async def test_the_description_names_full_and_what_it_adds() -> None:
+    """``full`` and the two fields it adds stand in the text that an agent reads first, and
+    the tool takes it with the document's default."""
+    tools = {tool.name: tool for tool in await server.list_tools()}
+    tool = tools["faostat_list_dimensions"]
+    words = set(re.findall(r"\w+", tool.description or ""))
+    assert {"full", "parameter", "options"} <= words
+    assert tool.input_schema["properties"]["full"]["default"] is False
+
+
+@pytest.mark.anyio
 async def test_list_codes_tool_end_to_end(replay_fixture: ReplayFixture) -> None:
     replay_fixture(CODES, "year3_FS")
     payload = await mcp_call(
@@ -512,6 +569,33 @@ async def test_list_dimensions_tool_end_to_end(replay_fixture: ReplayFixture) ->
     payload = await mcp_call(server, "faostat_list_dimensions", {"domain_code": "QCL"})
     assert [row["id"] for row in payload["data"]] == ["area", "element", "item", "year"]
     assert payload["meta"]["endpoint"] == "get_dimensions"
+    printed = json.loads(recorded(DIMENSIONS, "QCL").response.body)["data"]
+    assert payload["data"] == printed, "neither parameter nor options without full"
+
+
+@pytest.mark.anyio
+async def test_list_dimensions_tool_and_route_take_full(replay_fixture: ReplayFixture) -> None:
+    """Both serve what ``full`` adds under names in snake case, about twice the answer."""
+    replay_fixture(DIMENSIONS, "QCL_full")
+    arguments: dict[str, str | bool] = {"domain_code": "QCL", "full": True}
+    payload = await mcp_call(server, "faostat_list_dimensions", arguments)
+    assert "note" not in payload, "within the family's cap"
+    countries = payload["data"][0]["subdimensions"][0]
+    assert payload["data"][0]["parameter"] == countries["parameter"] == "List1Codes"
+    assert countries["options"] == {
+        "select_type": "multi",
+        "type": "list",
+        "visible": True,
+        "select_default": False,
+    }
+    plain = json.loads(recorded(DIMENSIONS, "QCL").response.body)["data"]
+    assert 1.8 < len(json.dumps(payload["data"])) / len(json.dumps(plain)) < 2.2
+    app = FastAPI()
+    app.include_router(router)
+    with TestClient(app) as http:
+        answered = http.get("/faostat/list_dimensions", params=arguments)
+    assert answered.status_code == 200
+    assert answered.json()["data"] == payload["data"]
 
 
 @pytest.mark.anyio
@@ -560,22 +644,23 @@ def openapi_lang() -> tuple[str, list[str]]:
     return default[1], re.findall(r"- (\w+)", values[1])
 
 
+WITHOUT_LANG = {"count_data", "download_dataset", "list_bulk_datasets"}
+"""The tasks that take no ``lang``: a count prints no label, and neither the bulk catalogue nor
+a dataset's ZIP is asked for by language."""
+
+
 def test_lang_holds_the_values_of_the_openapi_document() -> None:
-    """``Lang``, written by hand, holds the ``lang`` schema's values in its order, and the
-    tasks that take it take its default (sdk-core ADR-0061, decision 12)."""
+    """``Lang``, written by hand, holds the ``lang`` schema's values in its order, and every
+    task that takes it takes its default (sdk-core ADR-0061, decision 12). The tasks are read
+    from ``tasks.__all__``, so none is left out
+    (https://github.com/xippios/sdk-faostat/issues/146)."""
     default, values = openapi_lang()
     assert [member.value for member in Lang] == values
-    for task in (
-        tasks.get_data,
-        tasks.get_metadata,
-        tasks.get_series,
-        tasks.list_codes,
-        tasks.list_definition_types,
-        tasks.list_definitions,
-        tasks.list_dimensions,
-        tasks.list_domains,
-    ):
-        assert inspect.signature(task).parameters["lang"].default == default
+    signatures = {name: inspect.signature(getattr(tasks, name)) for name in tasks.__all__}
+    without = {name for name, taken in signatures.items() if "lang" not in taken.parameters}
+    assert without == WITHOUT_LANG, "a task without lang says so there"
+    for name in signatures.keys() - without:
+        assert signatures[name].parameters["lang"].default == default, name
     text = OPENAPI.read_text(encoding="utf-8")
     code_list = text[text.index("operationId: getCodeList") :]
     lang_parameter = code_list[: code_list.index("name: dimension_id")]
@@ -629,36 +714,22 @@ def test_full_adds_parameter_and_options_alone() -> None:
     assert without_full(full) == plain
 
 
-def test_the_scope_cites_the_issue_of_get_dimensions_three_parameters() -> None:
+def test_the_scope_cites_the_issue_of_each_parameter_that_it_leaves_out() -> None:
     """A documented parameter that a caller cannot set stands while the README's Scope names it
     with its public issue (conventions §2, sdk-core ADR-0060 decision 8): ``datasource``,
     ``get_updates``'s and ``get_bulkdownloads``'s ``domain_code`` in the query, the query
     parameters of the definitions, ``List1Codes`` to ``List9Codes`` and
-    ``get_dimensions``'s three, ``full``, ``report_code`` and ``domain_code``, which
-    https://github.com/xippios/sdk-faostat/issues/114 holds."""
+    ``get_dimensions``'s two, ``report_code`` and ``domain_code``, which stay out by
+    https://github.com/xippios/sdk-faostat/issues/129. ``full``, which ``list_dimensions``
+    takes, is not named."""
     text = README.read_text(encoding="utf-8")
     scope = " ".join(text.split("\n## Scope\n", 1)[1].split("\n## ", 1)[0].split())
+    assert "`full`" not in scope
     left_out = scope.split("These are left out: ", 1)[1]
-    *groups, three = left_out.split("three of `get_dimensions`'s")
-    assert groups, "the three stand last of what the Scope leaves out"
-    assert all(f"`{name}`" in three for name in ("full", "report_code", "domain_code"))
-    assert ISSUE.findall(three) == ["114"]
-    assert ISSUE.findall(" ".join(groups)) == ["72", "132", "133", "134", "22"], (
+    others, two = left_out.rsplit("`get_dimensions`'s", 1)
+    assert all(f"`{name}`" in two for name in ("report_code", "domain_code"))
+    assert ISSUE.findall(two) == ["129"], "the two stand last of what the Scope leaves out"
+    assert ISSUE.findall(others) == ["72", "132", "133", "134", "22"], (
         "datasource, get_updates's and get_bulkdownloads's domain_code, the definitions' "
         "domain_code, type and output_type, then List1Codes"
     )
-
-
-def test_list_dimensions_answers_every_recorded_structure(
-    replay_fixture: ReplayFixture,
-) -> None:
-    """NOT RECORDED: the structures of PP and EA were recorded with ``full=true``, which the
-    package does not send; served without it, the model reads each. The ids, hrefs and parts
-    are the same with and without ``full``, as ``QCL.json`` and ``QCL_full.json`` show
-    (conventions §10, kind 3).
-    """
-    for domain in ("PP", "EA"):
-        replay_fixture(DIMENSIONS, f"{domain}_full")
-        result = list_dimensions(domain)
-        assert result.data == recorded_dimensions(f"{domain}_full")
-        assert all(part.label for dimension in result.data for part in dimension.subdimensions)

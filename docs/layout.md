@@ -38,7 +38,8 @@ src/xippios/faostat/
   tasks.py         also the check of get_data's, get_series's and count_data's filters
                    against the dataset's structure and code lists, one rule in every
                    dataset; count_data, the rows of a query counted by no_records, after
-                   the structure; get_data's refusal of a paging that names no page;
+                   the structure; get_data's refusal of a paging that names no page,
+                   either number below 1 or a page without its size;
                    get_series, which composes get_data, one request with a year list
                    or FS's year3 codes, after the dataset's structure and its year3 list,
                    list_dimensions and list_codes, any dataset's structure and codes,
@@ -101,9 +102,11 @@ tests/
                    task where it sends the recorded query and through the client where it
                    does not, and the rows of get_data and get_series kept where the read of
                    the release date fails
-  test_structure.py  list_dimensions and list_codes on their recordings and as tools,
-                   each path after an empty HTTP 500 with the requests it sends, and Lang
-                   against the OpenAPI document
+  test_structure.py  list_dimensions and list_codes on their recordings and as tools, full
+                   on the seven structures recorded with it, each path after an empty HTTP
+                   500 with the requests it sends, Lang against the OpenAPI document and
+                   every task that takes it, and the parameters that the README's Scope
+                   leaves out
   test_definitions.py  list_definition_types and list_definitions on their recordings: the
                    columns of each type, a dataset's own types, search and lang, each
                    refusal with the requests it sends, the tools, a cut answer continued

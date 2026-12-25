@@ -178,6 +178,11 @@ REFUSED_BEFORE_SENDING: dict[str, tuple[str, tuple[Any, ...], dict[str, Any]]] =
     "a series' year alone": ("get_series", ("QCL",), {"area": "231", "since": 2001}),
     "a query without a filter": ("get_data", ("QCL",), {}),
     "a page without its size": ("get_data", ("QCL",), {"area": "231", "page_number": 2}),
+    "a page below the first": (
+        "get_data",
+        ("QCL",),
+        {"area": "231", "page_size": 2, "page_number": 0},
+    ),
     "a language of none": ("list_domains", (), {"lang": "de"}),
     "a section of none": ("list_domains", (), {"section": "search"}),
 }

@@ -14,9 +14,11 @@ output options the portal sends, fixed (``OUTPUT_OPTIONS``: ``show_codes``, ``sh
 ``show_flags`` and ``show_notes`` true, ``output_type`` objects; not in the OpenAPI
 document, as ``docs/upstream/OBSERVED.md`` notes), and ``page_size`` and ``page_number``
 only when given: the default is one request for every row the query matches. ``page_number``
-without ``page_size``, and a ``page_size`` below 1, are refused before any request, since
-FAOSTAT answers ``page_number`` alone and ``page_size=0`` with every row, as if unpaged
-(https://github.com/xippios/sdk-faostat/issues/24). In French or
+without ``page_size``, and either of them below 1, are refused before any request, since
+FAOSTAT answers ``page_number`` alone, ``page_size=0`` and ``page_number=0`` with every row,
+as if unpaged, and ``page_number=-1`` with HTTP 500
+(https://github.com/xippios/sdk-faostat/issues/24,
+https://github.com/xippios/sdk-faostat/issues/115). In French or
 Spanish the rows' headers are translated too, so ``models.DataResponse`` reads them by
 their columns' descriptions in ``metadata.dsd``, and a row has the same fields in each
 language. Release metadata: the data answer carries no
@@ -126,10 +128,14 @@ whose three lists differ, and nothing without it.
 part of one, from ``getCodeList`` (``api.get_code_list``), both in the language given
 (``models.Lang``) and kept by the client's cache for a day; ``list_codes`` filters by
 ``search`` in Python, as ``list_domains`` does, and sends ``show_lists=false`` only where
-the caller leaves the lists out. FAOSTAT answers an unknown dataset, an unknown dimension
-and a dimension that the dataset lacks alike, with HTTP 500 and no body, which
-``_client.classify`` maps to ``NotFoundError`` without a second try, the one place that maps
-it (conventions §6), since each answer recorded so is such a refusal. The task then reads the
+the caller leaves the lists out. ``list_dimensions`` sends ``full=true`` only where the
+caller asks for it, and that answer is kept beside the one without it: it adds the names of
+FAOSTAT's procedure and the settings of the portal's form, which no query of this package
+takes (https://github.com/xippios/sdk-faostat/issues/114). FAOSTAT answers an unknown
+dataset, an unknown dimension and a dimension that the dataset lacks alike, with HTTP 500
+and no body, which ``_client.classify`` maps to ``NotFoundError`` without a second try, the
+one place that maps it (conventions §6), since each answer recorded so is such a refusal.
+The task then reads the
 list of domains, whose datasets are its rows but the subgroups, and, for a code list, the
 dataset's structure in English, both through the cache, to tell which it refused: a dataset
 or a dimension that they lack is ``NotFoundError`` naming the closest and the task that
@@ -1049,17 +1055,29 @@ async def _get_data(
 def _check_paging(page_size: int | None, page_number: int | None) -> None:
     """Refuse a paging that names no page, before any request.
 
-    FAOSTAT answers ``page_number`` without ``page_size``, and ``page_size=0``, with every row
-    of the query, as if neither were sent (``docs/upstream/OBSERVED.md``), so the call would
-    not get the page it names (https://github.com/xippios/sdk-faostat/issues/24).
+    FAOSTAT answers ``page_number`` without ``page_size``, ``page_size=0`` and
+    ``page_number=0`` with every row of the query, as if neither were sent, and
+    ``page_number=-1`` with HTTP 500, which the client would try again
+    (``docs/upstream/OBSERVED.md``), so no such call would get the page it names
+    (https://github.com/xippios/sdk-faostat/issues/24,
+    https://github.com/xippios/sdk-faostat/issues/115). A number below 1 is refused before a
+    missing size, whose refusal names the number to send with it.
 
     Raises:
-        InvalidRequestError: ``page_size`` is below 1, or ``page_number`` comes without it.
+        InvalidRequestError: ``page_size`` or ``page_number`` is below 1, or ``page_number``
+            comes without ``page_size``.
     """
     if page_size is not None and page_size < 1:
         raise InvalidRequestError(
             f"page_size={page_size} holds no row: a page holds one row or more, so give "
             "page_size from 1, or leave page_size and page_number out for every row. "
+            f"{NOTHING_SENT}",
+            source=SOURCE,
+        )
+    if page_number is not None and page_number < 1:
+        raise InvalidRequestError(
+            f"page_number={page_number} names no page: the first page is 1, so give "
+            "page_number from 1 with page_size, or leave both out for every row. "
             f"{NOTHING_SENT}",
             source=SOURCE,
         )
@@ -1154,8 +1172,9 @@ async def get_data_async(
             answer. ``None`` returns every row, and ``count_data`` counts them first. One
             below 1 is refused before sending, since FAOSTAT answers ``0`` with every row.
         page_number: The page to return, from 1, e.g. ``2`` (rows 101 to 200 with
-            ``page_size=100``); without ``page_size`` it is refused before sending, since
-            FAOSTAT answers it alone with every row.
+            ``page_size=100``). One below 1, and one without ``page_size``, are refused
+            before sending, since FAOSTAT answers ``0``, and a page without its size, with
+            every row, and ``-1`` with HTTP 500.
         lang: Language of the labels and the headers: ``"en"`` (the default), ``"fr"`` or
             ``"es"``. The rows are read by their columns' descriptions, so a row has the
             same fields in each.
@@ -1553,32 +1572,39 @@ async def _no_dataset(
 
 
 async def list_dimensions_async(
-    domain_code: str, *, lang: Lang = Lang.EN
+    domain_code: str, *, full: bool = False, lang: Lang = Lang.EN
 ) -> Result[list[Dimension]]:
     """List a FAOSTAT dataset's dimensions, the names its data is filtered by, and their parts.
 
     One request to get_dimensions, kept for a day. Each dimension's id is the name to
     filter the dataset's data by and the dimension_id list_codes takes: QCL's area,
-    element, item and year, PP's month, MDDW's survey, FS's year3 in place of year. Its
-    parts are code lists of their own, which list_codes takes too, each with its coding
-    systems (M49, FAO, ISO2 and ISO3 for QCL's countries). FAOSTAT answers an unknown
-    dataset with HTTP 500 and no body, which raises NotFoundError; the list of domains is
-    then read, and a dataset it lacks is named with the closest. A call sends the structure
-    and, after that answer, the list of domains, each tried up to four times, eight requests
-    at most, a login where the process holds no token, and a login and the request again
-    where FAOSTAT refuses with 401 or 403.
+    element, item and year, PP's month, FS's year3 in place of year. Its parts are code
+    lists of their own, which list_codes takes too, each with its coding systems. full=True
+    about doubles the answer: it adds parameter, FAOSTAT's internal name (List1Codes), which
+    filters nothing, and options, the settings of the portal's form. FAOSTAT answers an
+    unknown dataset with HTTP 500 and no body, which raises NotFoundError, naming the closest
+    of the list of domains, read next. A call sends the structure and, after that answer, the
+    list of domains, each tried up to four times, eight requests at most, a login where the
+    process holds no token, and a login and the request again where FAOSTAT refuses with 401
+    or 403.
 
     Args:
         domain_code: The dataset's code, as ``list_domains`` lists it, e.g. ``"QCL"``
             (Crops and livestock products), ``"PP"`` (Producer Prices), ``"MDDW"``
             (Minimum Dietary Diversity for Women) or ``"FS"`` (Suite of Food Security
             Indicators). An empty text, ``"."`` or ``".."`` is refused before sending.
+        full: ``True`` adds to each dimension and each part its ``parameter``, the
+            ``List1Codes`` that FAOSTAT ignores as a filter, and to each part its
+            ``options``, how the portal's form shows it. ``False``, FAOSTAT's default,
+            leaves both out, and what filters the data is the ``id`` either way.
         lang: Language of the parts' labels: ``"en"`` (the default), ``"fr"`` or ``"es"``.
     """
     _check_dataset(domain_code)
     language = _member(Lang, lang, "lang")
     try:
-        answer = await api.get_dimensions.get_dimensions(language.value, domain_code)
+        answer = await api.get_dimensions.get_dimensions(
+            language.value, domain_code, full=True if full else None
+        )
     except NotFoundError as error:
         asked = _sent(api.get_dimensions.dimensions_path(language.value, domain_code))
         refused = await _no_dataset(domain_code, asked)
@@ -1591,7 +1617,7 @@ async def list_dimensions_async(
         retrieved_at=answer.retrieved_at,
         published_at=None,
         vintage=None,
-        request={"lang": language.value, "domain_code": domain_code},
+        request={"lang": language.value, "domain_code": domain_code, "full": full},
         total=None,
     )
     return Result(data=answer.payload.data, meta=meta)

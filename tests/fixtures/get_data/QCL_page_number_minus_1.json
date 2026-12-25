@@ -1,0 +1,41 @@
+{
+  "recorded_at": "2026-12-25T07:08:31.208347Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/en/data/QCL?area=231&element=2510&item=15&year=2015%2C2016%2C2017%2C2018%2C2019%2C2020%2C2021&page_size=2&page_number=-1&show_codes=true&show_unit=true&show_flags=true&show_notes=true&output_type=objects"
+  },
+  "response": {
+    "body": "Incorrect syntax near '-'.",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "text/plain"
+      ],
+      [
+        "date",
+        "Fri, 25 Dec 2026 07:08:33 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "x-cache",
+        "Error from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 bc2f3ba3eac4faccaa0eab0847770130.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 500
+  }
+}

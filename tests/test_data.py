@@ -11,9 +11,11 @@ without a filter, sent through the wrapper since the task refuses it before send
 ``QCL_840_M49_15_2510_2020``, the answer to ``area_cs=M49``: no rows, and a
 ``metadata.dsd`` naming ``Area Code (M49)``; and ``QCL_231_FAO_15_FAO_2510_2020``, the
 answer to ``area_cs=FAO`` and ``item_cs=FAO``, one row whose code columns are ``Area Code
-(FAO)`` and ``Item Code (FAO)``. The answers to the two pagings that the task refuses,
-``QCL_page_number_alone`` and ``QCL_page_size_0``, were recorded on 2026-12-03. The release
-date is read from ``tests/fixtures/get_groupsanddomains/all.json`` (78 rows).
+(FAO)`` and ``Item Code (FAO)``. The answers to the pagings that the task refuses are
+``QCL_page_number_alone`` and ``QCL_page_size_0``, recorded on 2026-12-03, and
+``QCL_page_number_0`` and ``QCL_page_number_minus_1``, recorded on 2026-12-25, without
+``null_values``. The release date is read from
+``tests/fixtures/get_groupsanddomains/all.json`` (78 rows).
 
 A replay test sends the recorded query (``sent_query`` against ``recorded_query``) unless
 it says ``NOT RECORDED``, as the MCP test does, which sends two years where the fixture
@@ -39,7 +41,13 @@ import pytest
 import respx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from xippios.core import InvalidRequestError, MemoryCache, NotFoundError, UnknownCode
+from xippios.core import (
+    InvalidRequestError,
+    MemoryCache,
+    NotFoundError,
+    UnknownCode,
+    UpstreamError,
+)
 from xippios.core.mcp import ToolSet, build_server
 from xippios.core.testing import (
     Fixture,
@@ -284,12 +292,13 @@ def test_get_data_page(replay_fixture: ReplayFixture) -> None:
     [
         ({"page_number": 2}, "QCL_page_number_alone"),
         ({"page_size": 0, "page_number": 1}, "QCL_page_size_0"),
+        ({"page_size": 2, "page_number": 0}, "QCL_page_number_0"),
     ],
 )
 def test_faostat_answers_a_paging_without_a_page_with_every_row(
     paging: dict[str, int], case: str
 ) -> None:
-    """The recordings of the two pagings that ``get_data`` refuses: FAOSTAT answered each with
+    """The recordings of three pagings that ``get_data`` refuses: FAOSTAT answered each with
     every row of the query, its seven years, as if it had been sent unpaged."""
     query = recorded_query(recorded(GET_DATA, case))
     assert {name: query[name] for name in paging} == {
@@ -299,6 +308,38 @@ def test_faostat_answers_a_paging_without_a_page_with_every_row(
     assert [row.year for row in recorded_rows(case)] == [str(year) for year in range(2015, 2022)]
 
 
+@pytest.mark.anyio
+async def test_the_wrapper_raises_faostats_refusal_of_a_negative_page_number(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """The recorded HTTP 500 to ``page_number=-1``, a fault of FAOSTAT's own query, reaches
+    only a caller of the wrapper: core's client asks as often as after any 5xx, and
+    ``classify`` leaves the last answer to it."""
+    case = "QCL_page_number_minus_1"
+    query = recorded_query(recorded(GET_DATA, case))
+    route = replay_fixture(GET_DATA, case)
+    with pytest.raises(UpstreamError) as raised:
+        await api.get_data.get_data(
+            "en",
+            "QCL",
+            area="231",
+            element="2510",
+            item="15",
+            year=query["year"],
+            page_size=2,
+            page_number=-1,
+            show_codes=True,
+            show_unit=True,
+            show_flags=True,
+            show_notes=True,
+            output_type="objects",
+        )
+    assert sent_query(route) == query
+    assert raised.value.status == 500
+    assert "Incorrect syntax near" in str(raised.value.body)
+    assert route.call_count == config.retry.max_attempts
+
+
 @pytest.mark.parametrize(
     ("paging", "start"),
     [
@@ -306,14 +347,18 @@ def test_faostat_answers_a_paging_without_a_page_with_every_row(
         ({"page_size": 0, "page_number": 1}, "page_size=0 holds no row"),
         ({"page_size": 0}, "page_size=0 holds no row"),
         ({"page_size": -1, "page_number": 1}, "page_size=-1 holds no row"),
+        ({"page_size": 2, "page_number": 0}, "page_number=0 names no page"),
+        ({"page_size": 2, "page_number": -1}, "page_number=-1 names no page"),
+        ({"page_number": 0}, "page_number=0 names no page"),
     ],
 )
 def test_get_data_refuses_a_paging_without_a_page_before_sending(
     respx_mock: respx.MockRouter, paging: dict[str, Any], start: str
 ) -> None:
-    """``page_number`` without ``page_size``, and a ``page_size`` below 1, are refused, since
-    FAOSTAT answered the first and ``page_size=0`` with every row
-    (https://github.com/xippios/sdk-faostat/issues/24)."""
+    """``page_number`` without ``page_size``, and either of them below 1, are refused, since
+    FAOSTAT answered the first, ``page_size=0`` and ``page_number=0`` with every row, and
+    ``page_number=-1`` with HTTP 500 (https://github.com/xippios/sdk-faostat/issues/24,
+    https://github.com/xippios/sdk-faostat/issues/115)."""
     with pytest.raises(InvalidRequestError) as raised:
         get_data("QCL", **QCL_ARGUMENTS, **paging)
     assert str(raised.value).startswith(start), str(raised.value)
@@ -331,7 +376,7 @@ def mount_fs_elements(replay_fixture: ReplayFixture) -> None:
     """FS's structure and element list, which ``get_data`` reads before the data to check two
     element codes.
 
-    NOT RECORDED: FS's structure, recorded with ``full=true``, which the package does not
+    NOT RECORDED: FS's structure, recorded with ``full=true``, which the call does not
     send, serves the path without it, its ids the same (conventions §10, kind 3).
     """
     replay_fixture(DIMENSIONS, "FS_full")

@@ -90,9 +90,10 @@ id, the parameter FAOSTAT filters by; an id that `get_data` sends itself, such a
 `page_size`, is refused. At least one filter is needed: FAOSTAT refuses a query without
 one, and so does `get_data`, before sending, saying that nothing was sent. Without
 `page_size` every matching row comes in one answer, which `count_data` counts first; with
-`page_size` and `page_number`, one page. `page_number` without `page_size`, and a
-`page_size` below 1, are refused before sending, since FAOSTAT answers `page_number` alone
-and `page_size=0` with every row. A whole year of TM, EA or FT takes FAOSTAT longer than its gateway waits, which
+`page_size` and `page_number`, one page. `page_number` without `page_size`, and either of
+them below 1, are refused before sending, since FAOSTAT answers `page_number` alone,
+`page_size=0` and `page_number=0` with every row, and `page_number=-1` with HTTP 500. A
+whole year of TM, EA or FT takes FAOSTAT longer than its gateway waits, which
 answers HTTP 504, so name a country there. `null_values=True` adds the rows of which
 FAOSTAT holds nothing, without a unit, a value or flags. A query filters by the element
 codes of the domain's element list (2510, Production Quantity), and the rows print other
@@ -163,14 +164,17 @@ code or name, or whose group's name, contains the text. `section` asks for the l
 section of FAOSTAT's portal: `download` lists every domain and subgroup, as the list
 without it does, `browse` leaves the subgroups out, and `compare` some datasets too.
 
-`list_dimensions(domain_code, *, lang)` lists the dimensions of any of FAOSTAT's datasets
-(`get_dimensions`, `GET /{lang}/dimensions/{domain_code}`), each with its id, the name its
-data is filtered by, and its parts, each a code list of its own with its coding systems:
-QCL has `area`, `element`, `item` and `year`, PP adds `month`, and FS has `year3` in place
-of `year`. `list_codes(domain_code, dimension_id, *, search, show_lists, lang)` lists the
-codes of any of those ids as FAOSTAT serves them (`getCodeList`); `show_lists=False`
-leaves out the codes that stand for a list of others, those ending `>`. Both answers are
-kept for a day, and `lang` takes `en`, `fr` or `es`. The package ships no copy of a list,
+`list_dimensions(domain_code, *, full, lang)` lists the dimensions of any of FAOSTAT's
+datasets (`get_dimensions`, `GET /{lang}/dimensions/{domain_code}`), each with its id, the
+name its data is filtered by, and its parts, each a code list of its own with its coding
+systems: QCL has `area`, `element`, `item` and `year`, PP adds `month`, and FS has `year3`
+in place of `year`. `full=True` about doubles the answer: it adds to each dimension and
+each part its `parameter`, the name in FAOSTAT's procedure (`List1Codes`), which filters
+nothing, and to each part its `options`, the settings of the portal's form.
+`list_codes(domain_code, dimension_id, *, search, show_lists, lang)` lists the codes of any
+of those ids as FAOSTAT serves them (`getCodeList`); `show_lists=False` leaves out the
+codes that stand for a list of others, those ending `>`. Both answers are kept for a day,
+and `lang` takes `en`, `fr` or `es`. The package ships no copy of a list,
 so a look-up needs the account and, once a day, a request (ADR-0001). FAOSTAT answers an
 unknown dataset, an unknown dimension and a dimension that the dataset lacks alike, with
 HTTP 500 and no body, which raises `NotFoundError`; the task then reads the list of domains
@@ -327,7 +331,7 @@ exactly tasks.__all__, and tasks_write.__all__ where the package has write tasks
 | `get_data` with a `year` list, or FS's `year3` codes from `getCodeList`, after `get_dimensions`; the codes checked as `get_data` checks them; the release date from `get_groupsanddomains` | `get_series(domain_code, area, item, element, filters, since, until, lang)`, one domain's series over a year range | `faostat_get_series` | alpha |
 | `get_data` with `no_records=true`, a parameter the OpenAPI document names under `post_datasize`, after `get_dimensions`; the codes checked as `get_data` checks them; the release date from `get_groupsanddomains` | `count_data(domain_code, area, item, element, year, filters, null_values)`, the number of rows a query has, before they are fetched | `faostat_count_data` | alpha |
 | `get_groupsanddomains` (`GET /{lang}/groupsanddomains`) | `list_domains(search, section, lang)`, the domains and subgroups with their groups and release dates | `faostat_list_domains` | alpha |
-| `get_dimensions` (`GET /{lang}/dimensions/{domain_code}`) | `list_dimensions(domain_code, lang)`, a dataset's dimensions and their parts | `faostat_list_dimensions` | alpha |
+| `get_dimensions` (`GET /{lang}/dimensions/{domain_code}`) | `list_dimensions(domain_code, full, lang)`, a dataset's dimensions and their parts | `faostat_list_dimensions` | alpha |
 | `getCodeList` (`GET /{lang}/codes/{dimension_id}/{domain_code}`), any dataset's dimension or part | `list_codes(domain_code, dimension_id, search, show_lists, lang)`, the codes of one dimension | `faostat_list_codes` | alpha |
 | `get_definitions_types` (`GET /{lang}/definitions/types`), or with `domain_code` `get_definitions_domain` (`GET /{lang}/definitions/domain/{domain_code}`), an unknown dataset told by `get_groupsanddomains` | `list_definition_types(domain_code, lang)`, the types of definitions, of all data or of one dataset | `faostat_list_definition_types` | alpha |
 | `get_definitions_by_type` (`GET /{lang}/definitions/types/{type}`), or with `domain_code` `get_definitions_domain_by_type` (`GET /{lang}/definitions/domain/{domain_code}/{type}`), an unknown type told by the list of types | `list_definitions(type, domain_code, search, lang)`, what the codes, groups, flags, units and terms of one type stand for | `faostat_list_definitions` | alpha |
@@ -387,11 +391,10 @@ the `output_type` of `get_definitions_domain_by_type`, for which the document gi
 value nor a description (https://github.com/xippios/sdk-faostat/issues/134); `List1Codes` to
 `List9Codes` on `get_data`, since FAOSTAT ignores them where another filter stands beside
 them and refuses a query by them alone, and `filters` sends each dimension under its id instead
-(https://github.com/xippios/sdk-faostat/issues/22); and three of `get_dimensions`'s,
-which https://github.com/xippios/sdk-faostat/issues/114 holds: `full`, since it adds only
-the names of FAOSTAT's procedure (`List1Codes` and on), which the data query ignores as
-filters, and the portal's form options; `report_code`, which serves the report tables left
-out above; and the query's `domain_code`, which repeats the path's.
+(https://github.com/xippios/sdk-faostat/issues/22); and two of `get_dimensions`'s,
+`report_code`, since it asks for the structure of a report table, whose operations are
+outside the scope above, and the query's `domain_code`, since it repeats the path's
+(https://github.com/xippios/sdk-faostat/issues/129).
 
 ## Upstream terms and attribution
 

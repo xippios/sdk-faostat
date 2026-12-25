@@ -98,6 +98,7 @@ async def get_data(
             (``Item Code (FAO)`` recorded).
         page_size: ``page_size``, rows per page, e.g. ``2``; not in the document.
         page_number: ``page_number``, the page, from 1, e.g. ``2``; not in the document.
+            FAOSTAT answers ``0`` with every row, and the task refuses one below 1.
         show_codes: ``show_codes``; not in the document.
         show_unit: ``show_unit``; not in the document.
         show_flags: ``show_flags``; not in the document.
@@ -114,6 +115,8 @@ async def get_data(
     Raises:
         InvalidRequestError: No filter was sent (upstream's HTTP 500).
         NotFoundError: No such domain (upstream's HTTP 500).
+        UpstreamError: FAOSTAT failed, as it does with HTTP 500 on ``page_number=-1``, after
+            the client's tries.
     """
     sent = {
         "area": area,

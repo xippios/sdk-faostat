@@ -22,8 +22,9 @@ United States of America (area 231) in 2020, cut to its first five rows with
 replay tests' slice: wheat production in the United States of America, 2015 to 2021, QCL's
 ``area`` 231, ``item`` 15 and ``element`` 2510, which reads QCL's structure first, from
 the cache that the count filled, one request. ``list_domains`` has one, no request.
-``list_dimensions`` has one, FS's structure, and ``list_codes`` one, FS's ``year3`` codes,
-which the client's cache keeps for a day from the first test, no request each. The other
+``list_dimensions`` has two, FS's structure, and QCL's with ``full``, one request, since the
+cache holds the one without it, and ``list_codes`` one, FS's ``year3`` codes. FS's two
+answers are kept for a day from the first test, no request each. The other
 look-ups of the release dates, ``get_series``'s among them, and ``list_domains`` answer
 from the client's cache, which lives for the run, and each ``get_data`` test's check that
 every column the answer prints is named or kept in ``columns`` reads its data request from
@@ -42,8 +43,8 @@ either test if a request goes through the account's login.
 The package ships no code list (ADR-0001), so no list is compared with upstream's each night
 and core's comparison is not imported (sdk-core ADR-0055). Core's testing plugin prints the
 run's requests as ``requests sent by the live run: <n>``, the count that ``live.yml``'s log
-holds: the 23 requests above and the account's login, which the first test's first request
-sends, 24 when every test runs and no request is tried again. The tests assert shape and
+holds: the 24 requests above and the account's login, which the first test's first request
+sends, 25 when every test runs and no request is tried again. The tests assert shape and
 release metadata, never values, which FAOSTAT revises.
 A test that checks an answer's time reads the answer's reads back from the client's
 cache, which sends nothing while the run lasts less than the cache keeps an answer, and
@@ -253,6 +254,20 @@ async def test_list_dimensions() -> None:
     assert all(dimension.subdimensions for dimension in result.data)
     assert result.meta.endpoint == "get_dimensions"
     assert result.meta.vintage is None
+
+
+async def test_list_dimensions_with_full() -> None:
+    """QCL's structure with what ``full`` adds, one request: a name for each dimension, and
+    the form options of each part."""
+    result = await tasks.list_dimensions_async("QCL", full=True)
+    assert result.data
+    assert all(dimension.parameter for dimension in result.data)
+    parts = [part for dimension in result.data for part in dimension.subdimensions]
+    assert parts
+    assert all(part.parameter for part in parts)
+    assert all(part.options is not None and part.options.select_type for part in parts)
+    assert result.meta.endpoint == "get_dimensions"
+    assert result.meta.request["full"] is True
 
 
 async def test_list_codes() -> None:

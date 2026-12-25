@@ -11,8 +11,8 @@ its ``payload`` beside ``retrieved_at``, never a pair of its own (conventions §
 later that day without the account, whole (107,107 bytes, a JSON object the recorder does
 not cut); its body was the snapshot's ``docs/upstream/bulk/datasets_E.json`` byte for byte
 then.
-``tests/fixtures/get_dimensions/QCL.json`` is ``get_dimensions``'s answer for QCL, recorded
-on 2026-12-03 without a parameter.
+``tests/fixtures/get_dimensions/QCL.json`` is ``get_dimensions``'s answer for QCL without a
+parameter, and ``QCL_full.json`` its answer to ``full=true``, both recorded on 2026-12-03.
 ``tests/fixtures/get_updates/`` holds two answers of ``get_updates``, recorded on 2026-12-25
 without a query: ``QCL_500.json``, the HTTP 500 without a body to the history of QCL, and
 ``XXX_unknown_domain.json``, the empty list to that of a dataset FAOSTAT does not have.
@@ -147,6 +147,17 @@ async def test_get_dimensions(replay_fixture: ReplayFixture) -> None:
     printed = json.loads(body)["data"]
     assert [dimension.model_dump() for dimension in answer.payload.data] == printed
     assert_time_between(answer.retrieved_at, before, after)
+
+
+async def test_get_dimensions_sends_full_when_given(replay_fixture: ReplayFixture) -> None:
+    """Every key that FAOSTAT adds is read, and dumps back under FAOSTAT's own name."""
+    route = replay_fixture("get_dimensions", "QCL_full")
+    answer = await api.get_dimensions.get_dimensions("en", "QCL", full=True)
+    assert route.call_count == 1
+    assert sent_query(route) == {"full": "true"}
+    body = load_fixture(FIXTURES / "get_dimensions" / "QCL_full.json").response.body
+    printed = json.loads(body)["data"]
+    assert [dimension.dump_upstream() for dimension in answer.payload.data] == printed
 
 
 def test_dimensions_path_quotes_the_domain() -> None:
