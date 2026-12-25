@@ -103,15 +103,18 @@ Its ``meta`` is ``get_data``'s, the domain's release date in ``meta.vintage`` an
 ``no_records`` in ``meta.request``, and a call sends at most twelve requests, as
 ``get_data``'s does.
 
-Every task takes the domain by FAOSTAT's name for it, ``domain_code``, positional,
+Every task of one dataset takes it by FAOSTAT's name for it, ``domain_code``, positional,
 ``list_codes`` the dimension after it by ``getCodeList``'s ``dimension_id``, and
-``download_dataset`` the catalogue's ``dataset_code``; every other argument is keyword-only
-(conventions §2). The tasks that send ``domain_code`` in a path, ``get_data``,
-``get_series``, ``count_data``, ``list_dimensions``, ``list_codes`` and
+``download_dataset`` the catalogue's ``dataset_code``; ``list_definitions`` takes the
+definitions' ``type`` so, and every other argument is keyword-only, the ``domain_code`` that
+narrows the definitions among them (conventions §2; sdk-core ADR-0061, decision 5). The
+tasks that send ``domain_code`` in a path, ``get_data``, ``get_series``, ``count_data``,
+``list_dimensions``, ``list_codes``, ``list_definition_types``, ``list_definitions`` and
 ``list_bulk_downloads``, refuse an empty text, ``.`` and ``..`` before any request, since
 the request would ask for another path than the operation's
-(https://github.com/xippios/sdk-faostat/issues/108). Every refusal before a request says
-that nothing was sent (conventions §5).
+(https://github.com/xippios/sdk-faostat/issues/108), and ``list_definitions`` refuses such a
+``type`` likewise. Every refusal before a request says that nothing was sent (conventions
+§5).
 
 ``list_domains`` answers from ``get_groupsanddomains``, every domain and subgroup with its
 group and release dates, in the language given, filtered by ``search`` in Python
@@ -132,6 +135,24 @@ dataset's structure in English, both through the cache, to tell which it refused
 or a dimension that they lack is ``NotFoundError`` naming the closest and the task that
 lists them, and where both name it, the error is ``classify``'s, raised as it came
 (conventions §5). ``meta.vintage`` is ``None``, as neither answer carries a release.
+
+``list_definitions`` answers what the codes, the groups, the units, the flags and the terms
+of FAOSTAT stand for, one type at a time, and ``list_definition_types`` the types, each of all
+of FAOSTAT's data, or of one dataset with ``domain_code``
+(https://github.com/xippios/sdk-faostat/issues/134). Each covers two operations that differ by
+the dataset in their paths: ``get_definitions_types`` and ``get_definitions_domain``, and
+``get_definitions_by_type`` and ``get_definitions_domain_by_type``; ``meta.endpoint`` names the
+one sent. A dataset's list of types is its own: QCL's names types that the list of all data
+lacks. FAOSTAT answers a type that the list lacks with HTTP 500 and no body, which
+``_client.classify`` maps to ``NotFoundError`` without a second try, and the list of types of
+an unknown dataset with an empty list (``docs/upstream/OBSERVED.md``). After such an answer to
+a type's definitions, or an empty list, ``list_definitions`` reads the list of types, and with
+``domain_code``, where that is empty, the list of domains, each through the cache, to name what
+was refused: the type with the closest, or the dataset. A right call sends one request alone. A
+dataset or a type that the list names keeps its empty list (sdk-core ADR-0061, decision 6), and
+an empty HTTP 500 to such a type stays ``classify``'s error. ``search`` filters in Python over
+every column that a row prints, since each type prints others. ``meta.vintage`` is ``None``,
+as no answer carries a release.
 
 The package ships no code list: ``list_codes`` reads the codes of every dataset live, in
 place of the copies of five datasets' area, element and item lists that it carried up to
@@ -184,6 +205,7 @@ from typing import Any, Final, NamedTuple
 
 import httpx
 from xippios.core import (
+    Answer,
     Downloaded,
     InvalidRequestError,
     NotFoundError,
@@ -207,6 +229,9 @@ from xippios.faostat.models import (
     CodeItem,
     DataRecord,
     DataResponse,
+    Definition,
+    DefinitionType,
+    DefinitionTypesResponse,
     Dimension,
     Domain,
     Lang,
@@ -225,6 +250,8 @@ __all__ = [
     "list_bulk_datasets",
     "list_bulk_downloads",
     "list_codes",
+    "list_definition_types",
+    "list_definitions",
     "list_dimensions",
     "list_domains",
 ]
@@ -273,6 +300,15 @@ MCP_CAPS: Mapping[str, ResultCap] = {
         ),
     ),
     "list_dimensions": ResultCap(paged=True),
+    "list_definition_types": ResultCap(paged=True),
+    "list_definitions": ResultCap(
+        max_rows=1000,
+        paged=True,
+        note=(
+            "pass search, a part of any column's text (231, wheat, tonnes), or domain_code for "
+            "one dataset's definitions, to see the rest"
+        ),
+    ),
     "list_bulk_datasets": ResultCap(
         max_rows=100,
         paged=True,
@@ -299,7 +335,10 @@ whole up to the byte bound: QCL's item list as recorded
 (``tests/fixtures/get_code_list/item_QCL.json``) holds 338 codes of 76 to 202 bytes each
 as compact JSON, 32,872 bytes together, and comes whole. A list past the bound is cut with
 the note naming ``search``; ``list_dimensions`` keeps the family's, a dataset having a
-handful of dimensions.
+handful of dimensions, and so does ``list_definition_types``, whose recorded lists name 13
+types and 10. ``list_definitions`` takes ``list_codes``'s cap for the same reason: QCL's 244
+areas come whole, and its note names ``domain_code`` too, since a type of all data can hold
+thousands of rows (``docs/upstream/OBSERVED.md``).
 
 ``list_bulk_datasets`` takes a cap of its own, 100 rows and 160 KiB (163,840 bytes), so
 the whole catalogue, which an agent needs to choose a dataset, comes uncut (sdk-core
@@ -308,10 +347,11 @@ dataset 399 to 4,104 bytes, its description the most of it, where the family's 6
 would cut it at 39 rows. The note names ``search`` for a catalogue grown past the bound.
 ``list_bulk_downloads`` keeps the family's, a dataset having a handful of files.
 
-Five caps are paged, ``ResultCap(paged=True)``, so their tools take ``offset`` and a cut
+Seven caps are paged, ``ResultCap(paged=True)``, so their tools take ``offset`` and a cut
 answer's note names the offset to continue with: the next page runs the task again and
-sends nothing new, since ``list_domains``, ``list_bulk_datasets`` and
-``list_bulk_downloads`` read answers that the client's cache keeps for five minutes, and
+sends nothing new, since ``list_domains``, ``list_definition_types``, ``list_definitions``,
+``list_bulk_datasets`` and ``list_bulk_downloads`` read answers that the client's cache keeps
+for five minutes, and
 ``list_codes`` and ``list_dimensions`` answers that it keeps for a day, each far under its
 bound of 8 MiB (sdk-core ADR-0047, as amended). ``get_data`` takes none: it pages by
 FAOSTAT's own ``page_size`` and ``page_number``, which its note names
@@ -323,8 +363,9 @@ send its request again (conventions §8; https://github.com/xippios/sdk-faostat/
 
 LANG: Final = Lang.EN.value
 """The language the tasks without ``lang`` ask for, and the one that ``get_data`` reads the
-release date in, ``list_codes`` and ``get_series`` a dataset's structure and ``get_series``
-its ``year3`` list: ``en`` of the OpenAPI document's ``lang``, ``en``, ``fr`` and ``es``."""
+release date in, ``list_codes`` and ``get_series`` a dataset's structure, ``get_series``
+its ``year3`` list and ``list_definitions`` the types after a refusal: ``en`` of the OpenAPI
+document's ``lang``, ``en``, ``fr`` and ``es``."""
 
 OUTPUT_OPTIONS: Mapping[str, bool | str] = {
     "show_codes": True,
@@ -1422,9 +1463,11 @@ list_domains = sync(list_domains_async)
 
 
 EMPTY_500: Final = "with HTTP 500 and no body"
-"""FAOSTAT's answer to an unknown dataset or dimension, as a refusal names it."""
+"""FAOSTAT's answer to an unknown dataset or dimension and to a type of definitions that its
+list lacks, as a refusal names it."""
 EMPTY_LIST: Final = "with an empty list"
-"""FAOSTAT's answer to the bulk files of an unknown dataset, as a refusal names it."""
+"""FAOSTAT's answer to the bulk files and to the types of definitions of an unknown dataset,
+as a refusal names it."""
 API_PATH: Final = httpx.URL(BASE_URL).path
 """The base URL's path, ``/api/v1``, which a refusal names before a wrapper's path."""
 LISTED: Final = 20
@@ -1667,6 +1710,196 @@ async def list_codes_async(
 
 
 list_codes = sync(list_codes_async)
+
+
+async def _definition_types(
+    language: Lang, domain_code: str | None
+) -> tuple[Answer[DefinitionTypesResponse], str, str]:
+    """The types of definitions, a dataset's own with ``domain_code``.
+
+    Returns:
+        The answer, the operation sent and its path.
+    """
+    if domain_code is None:
+        everywhere = api.get_definitions_types
+        path = everywhere.definitions_types_path(language.value)
+        return await everywhere.get_definitions_types(language.value), everywhere.ENDPOINT, path
+    own = api.get_definitions_domain
+    path = own.definitions_domain_path(language.value, domain_code)
+    return await own.get_definitions_domain(language.value, domain_code), own.ENDPOINT, path
+
+
+async def list_definition_types_async(
+    *, domain_code: str | None = None, lang: Lang = Lang.EN
+) -> Result[list[DefinitionType]]:
+    """List the types of definitions FAOSTAT has, the values list_definitions takes as type.
+
+    One request, kept for five minutes. Without domain_code, get_definitions_types: the types
+    of all data (area, element, flag, item, unit and others). With it, get_definitions_domain:
+    the types of that dataset, whose list can name more, QCL's glossary, year and itemfactor.
+    A type explains codes and filters no data: list_dimensions lists the dimensions. FAOSTAT
+    answers an unknown dataset with an empty list; the list of domains is then read, and a
+    dataset it lacks raises NotFoundError naming the closest. A call sends the types and,
+    after an empty list, the list of domains, each tried up to four times, eight requests at
+    most, a login where the process holds no token, and a login and the request again where
+    FAOSTAT refuses with 401 or 403.
+
+    Args:
+        domain_code: A dataset's code, as ``list_domains`` lists it, e.g. ``"QCL"`` (Crops
+            and livestock products), for that dataset's types; ``None`` for those of all
+            data. An empty text, ``"."`` or ``".."`` is refused before sending.
+        lang: Language of the labels: ``"en"`` (the default), ``"fr"`` or ``"es"``.
+    """
+    if domain_code is not None:
+        _check_dataset(domain_code)
+    language = _member(Lang, lang, "lang")
+    answer, endpoint, path = await _definition_types(language, domain_code)
+    if domain_code is not None and not answer.payload.data:
+        refused = await _no_dataset(domain_code, _sent(path), EMPTY_LIST)
+        if refused is not None:
+            raise refused
+    meta = ResultMeta(
+        source=SOURCE,
+        endpoint=endpoint,
+        retrieved_at=answer.retrieved_at,
+        published_at=None,
+        vintage=None,
+        request={"lang": language.value, "domain_code": domain_code},
+        total=None,
+    )
+    return Result(data=answer.payload.data, meta=meta)
+
+
+list_definition_types = sync(list_definition_types_async)
+
+
+async def _refused_definitions(
+    type: str, domain_code: str | None, asked: str, answered: str
+) -> NotFoundError | None:
+    """The type or the dataset that FAOSTAT refused, as its list of types tells.
+
+    Read in English through the client's cache after FAOSTAT answered ``asked``, a request
+    named by ``_sent``, as ``answered`` says, with an empty HTTP 500 or an empty list. The
+    list of a dataset that FAOSTAT does not have is empty, so the list of domains then says
+    whether it is unknown. ``None`` where the list names the type, or where it is empty for a
+    dataset that the list of domains has: neither says more than the answer did.
+    """
+    answer, _, _ = await _definition_types(Lang.EN, domain_code)
+    types = {row.code: row.label for row in answer.payload.data}
+    if domain_code is not None and not types:
+        return await _no_dataset(domain_code, asked, answered)
+    if type in types or not types:
+        return None
+    near = closest(type, {code: code for code in types}) or closest(type, types)
+    hint = f" Did you mean {', '.join(code for code, _ in near)}?" if near else ""
+    if domain_code is None:
+        refused = f"FAOSTAT has no definitions of the type {type!r}: it answered"
+        read = "its list of types"
+        lists = (
+            "list_definition_types lists them, and with domain_code a dataset's own, which can "
+            "name others"
+        )
+    else:
+        refused = f"{domain_code} has no definitions of the type {type!r}: FAOSTAT answered"
+        read = "the dataset's list of types"
+        lists = f'list_definition_types(domain_code="{domain_code}") lists them'
+    return NotFoundError(
+        f"{refused} {asked} {answered}, and {read}, read next, names {_listed(list(types))}."
+        f"{hint} {lists} (over MCP, the tool {tool_name(SOURCE, 'list_definition_types')}).",
+        source=SOURCE,
+    )
+
+
+def _texts(row: Definition) -> list[str]:
+    """The text of every column that a definition prints, for ``search``."""
+    printed = row.model_dump(exclude={"columns"})
+    return [str(value) for value in [*printed.values(), *row.columns.values()]]
+
+
+async def list_definitions_async(
+    type: str,
+    *,
+    domain_code: str | None = None,
+    search: str | None = None,
+    lang: Lang = Lang.EN,
+) -> Result[list[Definition]]:
+    """List what FAOSTAT's codes, units, flags or terms mean, the definitions of one type.
+
+    One request, kept for five minutes, filtered by search. A row holds its type's columns
+    alone: an item's description with its CPC and HS codes, a country group's members, an
+    abbreviation's or a unit's meaning. domain_code narrows a type to one dataset
+    (get_definitions_domain_by_type, else get_definitions_by_type). list_codes lists the codes
+    a query filters by instead, bare: an element's definition has the code the rows print
+    (5510), not the filter's (2510). An unknown type raises NotFoundError: FAOSTAT answers it
+    with HTTP 500, and the list of types (list_definition_types) and, for a dataset without
+    one, the list of domains are then read to name the closest. A call sends those three at
+    most, each tried up to four times, twelve requests at most, a login where the process
+    holds no token, and a login and the request again where FAOSTAT refuses with 401 or 403.
+
+    Args:
+        type: The type's code, as ``list_definition_types`` lists it, e.g. ``"item"``,
+            ``"areagroup"`` (the countries of each group), ``"flag"`` or ``"unit"``. An empty
+            text, ``"."`` or ``".."`` is refused before sending.
+        domain_code: A dataset's code, as ``list_domains`` lists it, e.g. ``"QCL"`` (Crops
+            and livestock products), for the definitions of that dataset, of a type that
+            ``list_definition_types`` lists with the same ``domain_code``; ``None`` for those
+            of all data. An empty text, ``"."`` or ``".."`` is refused before sending.
+        search: Text to look for, ignoring case, in every column of a row, e.g. ``"wheat"``,
+            ``"231"`` or ``"tonnes"``; ``None`` lists every row.
+        lang: Language of the texts: ``"en"`` (the default), ``"fr"`` or ``"es"``; a text
+            whose header FAOSTAT translates stands in ``columns`` under that header.
+    """
+    if type in NO_SEGMENT:
+        raise InvalidRequestError(
+            f"type={type!r} names no type of definition: give the code of one, as "
+            "list_definition_types lists them (over MCP, the tool "
+            f"{tool_name(SOURCE, 'list_definition_types')}), e.g. 'item' or 'unit'. "
+            f"{NOTHING_SENT}",
+            source=SOURCE,
+        )
+    if domain_code is not None:
+        _check_dataset(domain_code)
+    language = _member(Lang, lang, "lang")
+    if domain_code is None:
+        everywhere = api.get_definitions_by_type
+        endpoint = everywhere.ENDPOINT
+        path = everywhere.definitions_by_type_path(language.value, type)
+        definitions = everywhere.get_definitions_by_type(language.value, type)
+    else:
+        own = api.get_definitions_domain_by_type
+        endpoint = own.ENDPOINT
+        path = own.definitions_domain_by_type_path(language.value, domain_code, type)
+        definitions = own.get_definitions_domain_by_type(language.value, domain_code, type)
+    try:
+        answer = await definitions
+    except NotFoundError as error:
+        refused = await _refused_definitions(type, domain_code, _sent(path), EMPTY_500)
+        if refused is None:
+            raise
+        raise refused from error
+    if not answer.payload.data:
+        refused = await _refused_definitions(type, domain_code, _sent(path), EMPTY_LIST)
+        if refused is not None:
+            raise refused
+    found = [row for row in answer.payload.data if matches(search, *_texts(row))]
+    meta = ResultMeta(
+        source=SOURCE,
+        endpoint=endpoint,
+        retrieved_at=answer.retrieved_at,
+        published_at=None,
+        vintage=None,
+        request={
+            "lang": language.value,
+            "domain_code": domain_code,
+            "type": type,
+            "search": search,
+        },
+        total=None,
+    )
+    return Result(data=found, meta=meta)
+
+
+list_definitions = sync(list_definitions_async)
 
 
 async def list_bulk_datasets_async(*, search: str | None = None) -> Result[list[BulkDataset]]:

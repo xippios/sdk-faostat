@@ -49,9 +49,12 @@ one filter.`` to ``InvalidRequestError`` and ``Index: 0, Size: 0``, an unknown d
 lists (``getCodeList``) answer an unknown dataset, an unknown dimension and a dimension
 that the dataset lacks alike, with HTTP 500 and no body, which ``classify`` maps to
 ``NotFoundError`` too, so core's client does not ask again; ``tasks.list_dimensions`` and
-``tasks.list_codes`` then read which it was. Everything else falls through to core's status
-mapping: the 401 ``Missing Authorization Header`` and the 403 ``Authentication Failed``
-(recorded under ``tests/fixtures/get_data/``) are ``AuthError`` there.
+``tasks.list_codes`` then read which it was. The definitions of a type
+(``get_definitions_by_type`` and ``get_definitions_domain_by_type``) answer a type that their
+list lacks in the same way, mapped so too, and ``tasks.list_definitions`` then reads that
+list. Everything else falls through to core's status mapping: the 401 ``Missing
+Authorization Header`` and the 403 ``Authentication Failed`` (recorded under
+``tests/fixtures/get_data/``) are ``AuthError`` there.
 
 Answers of HTTP 200 are cached in core's ``MemoryCache`` (``CACHE_LIFETIMES``): the
 structures and the code lists, ``/{lang}/dimensions/`` and ``/{lang}/codes/``, for a day,
@@ -131,6 +134,12 @@ _STRUCTURE_PATH = re.compile(
 )
 """``get_dimensions``'s and ``getCodeList``'s paths, ``/{lang}/dimensions/{domain_code}`` and
 ``/{lang}/codes/{dimension_id}/{domain_code}`` under ``BASE_URL``."""
+_DEFINITIONS_PATH = re.compile(
+    re.escape(httpx.URL(BASE_URL).path) + r"/[^/]+/definitions/(?:types/[^/]+|domain/[^/]+/[^/]+)/?"
+)
+"""``get_definitions_by_type``'s and ``get_definitions_domain_by_type``'s paths,
+``/{lang}/definitions/types/{type}`` and ``/{lang}/definitions/domain/{domain_code}/{type}``
+under ``BASE_URL``, and neither list of types."""
 CACHE_LIFETIMES: dict[str, float | None] = {
     "/": 300.0,
     **{
@@ -307,6 +316,11 @@ def classify(response: httpx.Response) -> XippiosError | None:
     dimension and a dimension that the dataset lacks with HTTP 500 and no body: that is
     ``NotFoundError``, naming the request and the tasks, and their tools, that list the
     datasets and their dimensions, and core's client does not ask again (conventions §6).
+    ``GET /{lang}/definitions/types/{type}`` and ``GET
+    /{lang}/definitions/domain/{domain_code}/{type}`` answer a type that their list of types
+    lacks likewise: that is ``NotFoundError`` too, naming the request and the task, and its
+    tool, that lists the types. The two lists were not seen to answer so, and an empty 500 of
+    theirs falls through.
 
     Everything else falls through, and core's mapping applies: the 401 and 403 of a
     request without a valid token are ``AuthError``, another 500 ``UpstreamError``. So is
@@ -332,6 +346,14 @@ def classify(response: httpx.Response) -> XippiosError | None:
             "dataset lacks alike; list_domains names the datasets and list_dimensions their "
             f"dimensions (over MCP, the tools {tool_name(SOURCE, 'list_domains')} and "
             f"{tool_name(SOURCE, 'list_dimensions')})",
+            source=SOURCE,
+        )
+    if _DEFINITIONS_PATH.fullmatch(request.url.path) and not response.content.strip():
+        return NotFoundError(
+            f"FAOSTAT answered {request_description(response)} with HTTP 500 and no body, as "
+            "it answers a type of definition that its list of types lacks; "
+            "list_definition_types names the types, with domain_code a dataset's own (over "
+            f"MCP, the tool {tool_name(SOURCE, 'list_definition_types')})",
             source=SOURCE,
         )
     match = _DATA_PATH.fullmatch(request.url.path)

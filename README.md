@@ -30,6 +30,8 @@ from xippios.faostat import (
     get_data,
     get_series,
     list_codes,
+    list_definition_types,
+    list_definitions,
     list_dimensions,
     list_domains,
 )
@@ -66,6 +68,11 @@ list_codes("FS", "year3").data[0]  # code "20253", "2025 / 2024-2026": one per m
 list_codes(
     "FS", "year"
 )  # NotFoundError: FS has no dimension 'year' ... Did you mean year3, years3?
+
+[row.code for row in list_definition_types(domain_code="QCL").data]  # area, areagroup, ...
+made = list_definitions("element", domain_code="QCL", search="5510").data[0]
+made.element, made.unit, made.description  # ("Production", "t", "Amount produced in the year")
+list_definitions("abbreviation", search="AAAID").data[0].definition  # "Arab Authority for ..."
 ```
 
 `get_data(domain_code, *, area, item, element, year, filters, area_cs, item_cs,
@@ -166,6 +173,28 @@ HTTP 500 and no body, which raises `NotFoundError`; the task then reads the list
 and the dataset's structure, and names the closest dataset or dimension where they lack what
 was asked.
 
+`list_definitions(type, *, domain_code, search, lang)` says what FAOSTAT's codes stand for,
+one type of definitions at a time: an item's description with its CPC and HS codes, an
+element's with its unit, a flag's, a unit's or an abbreviation's meaning, and the members of
+each group of countries, items, donors or purposes. `list_definition_types(*, domain_code,
+lang)` lists the types. Without `domain_code` both answer for all of FAOSTAT's data
+(`get_definitions_by_type`, `GET /{lang}/definitions/types/{type}`, and
+`get_definitions_types`, `GET /{lang}/definitions/types`), with it for one dataset
+(`get_definitions_domain_by_type`, `GET /{lang}/definitions/domain/{domain_code}/{type}`, and
+`get_definitions_domain`, `GET /{lang}/definitions/domain/{domain_code}`). A dataset's types
+are its own: QCL's `glossary`, `year` and `itemfactor` stand in its list alone, and `purpose`
+in that of all data alone. `list_codes` differs in that it lists the codes that a query
+filters by, with a label: an element's definition holds the code that the rows print (5510),
+not the filter's (2510). Each type prints columns of its own, so a `Definition` has `None` in
+every field that its type does not print, the tool and the route leave those fields out, and a
+column that no field names stays under FAOSTAT's header in `columns`. The definitions were
+recorded in English alone: should FAOSTAT translate their headers in French or Spanish, as it
+does the data rows', the texts stand in `columns` under the translated headers. `search` looks
+through every column of a row, and both answers are kept for five minutes. FAOSTAT answers a
+type that its list lacks with HTTP 500 and no body, and the types of an unknown dataset with
+an empty list; the task then reads the list of types, and for a dataset without one the list of
+domains, and raises `NotFoundError` naming the closest.
+
 ### Bulk downloads
 
 ```python
@@ -256,11 +285,11 @@ list that is encrypted or compressed by a method that Python's `zipfile` does no
 Tools are read-only and named `faostat_<verb>_<noun>`. Results are capped, at 200 rows or
 64 KB unless a tool has a cap of its own, with a note on how to see the rest, after the
 client fetched the whole answer. The tools whose next page sends nothing new,
-`faostat_list_codes`, `faostat_list_dimensions`, `faostat_list_domains`,
-`faostat_list_bulk_datasets` and `faostat_list_bulk_downloads`, take `offset`, which the
-note names; `faostat_get_data` pages by FAOSTAT's `page_size` and `page_number`, and
-`faostat_get_series` is narrowed by its years and codes. `--http` serves streamable HTTP
-instead of stdio.
+`faostat_list_codes`, `faostat_list_definition_types`, `faostat_list_definitions`,
+`faostat_list_dimensions`, `faostat_list_domains`, `faostat_list_bulk_datasets` and
+`faostat_list_bulk_downloads`, take `offset`, which the note names; `faostat_get_data` pages
+by FAOSTAT's `page_size` and `page_number`, and `faostat_get_series` is narrowed by its years
+and codes. `--http` serves streamable HTTP instead of stdio.
 
 ## Status
 
@@ -278,6 +307,8 @@ exactly tasks.__all__, and tasks_write.__all__ where the package has write tasks
 | `get_groupsanddomains` (`GET /{lang}/groupsanddomains`) | `list_domains(search, section, lang)`, the domains and subgroups with their groups and release dates | `faostat_list_domains` | alpha |
 | `get_dimensions` (`GET /{lang}/dimensions/{domain_code}`) | `list_dimensions(domain_code, lang)`, a dataset's dimensions and their parts | `faostat_list_dimensions` | alpha |
 | `getCodeList` (`GET /{lang}/codes/{dimension_id}/{domain_code}`), any dataset's dimension or part | `list_codes(domain_code, dimension_id, search, show_lists, lang)`, the codes of one dimension | `faostat_list_codes` | alpha |
+| `get_definitions_types` (`GET /{lang}/definitions/types`), or with `domain_code` `get_definitions_domain` (`GET /{lang}/definitions/domain/{domain_code}`), an unknown dataset told by `get_groupsanddomains` | `list_definition_types(domain_code, lang)`, the types of definitions, of all data or of one dataset | `faostat_list_definition_types` | alpha |
+| `get_definitions_by_type` (`GET /{lang}/definitions/types/{type}`), or with `domain_code` `get_definitions_domain_by_type` (`GET /{lang}/definitions/domain/{domain_code}/{type}`), an unknown type told by the list of types | `list_definitions(type, domain_code, search, lang)`, what the codes, groups, flags, units and terms of one type stand for | `faostat_list_definitions` | alpha |
 | `production/datasets_E.json` on `bulks-faostat.fao.org`, the bulk downloads' catalogue | `list_bulk_datasets(search)`, the datasets FAOSTAT publishes as files, with sizes and last updates | `faostat_list_bulk_datasets` | alpha |
 | `get_bulkdownloads` (`GET /{lang}/bulkdownloads/{domain_code}/`), an unknown dataset told by `get_groupsanddomains` | `list_bulk_downloads(domain_code, lang)`, every ZIP of one dataset, its area groups' and regions' among them, with sizes and creation times | `faostat_list_bulk_downloads` | alpha |
 | The catalogue's `FileLocation`, a dataset's ZIP on `bulks-faostat.fao.org` | `download_dataset(dataset_code, dest)`, a dataset's ZIP on disk, its normalized CSV read by `parse_bulk_csv` and its code lists by `parse_bulk_codes` | none: a bulk task, Python only, which the adapters skip | alpha |
@@ -295,11 +326,11 @@ lists and its releases, sixteen of them: the login, `auth_login`; `get_data`, wi
 `get_groups`; `get_bulkdownloads`, beside the bulk catalogue and its ZIPs; the history of
 updates, `get_updates`; the four definitions, `get_definitions_domain`,
 `get_definitions_domain_by_type`, `get_definitions_types` and `get_definitions_by_type`;
-and `get_metadata`. Seven of them are wrapped today: the login, the data, the groups and
-domains, the code list, the structure, `get_dimensions`, and a dataset's bulk files,
-`get_bulkdownloads`, as the status table above names them, and the history of updates,
-`get_updates`, over which no task stands. Three more are not wrapped, since each repeats
-what a wrapped one answers, as `docs/upstream/OBSERVED.md` compares them
+and `get_metadata`. Eleven of them are wrapped today: the login, the data, the groups and
+domains, the code list, the structure, `get_dimensions`, the four definitions, and a
+dataset's bulk files, `get_bulkdownloads`, as the status table above names them, and the
+history of updates, `get_updates`, over which no task stands. Three more are not wrapped,
+since each repeats what a wrapped one answers, as `docs/upstream/OBSERVED.md` compares them
 (https://github.com/xippios/sdk-faostat/issues/43): `get_codes` the codes of
 `getCodeList`, which `list_codes` lists; `get_groups` each group's code and name, which
 stand on every row of `get_groupsanddomains`; and `get_domains` the domains of one group
@@ -319,15 +350,18 @@ since they serve FAOSTAT's portal: its search, its suggestions, its list of docu
 printable metadata and its ping. One documented parameter of the wrapped operations waits:
 the value `csv` of `get_data`'s `output_type`
 (https://github.com/xippios/sdk-faostat/issues/41). These are left out: `datasource` on
-`get_data`, `get_groupsanddomains`, `get_dimensions`, `get_updates` and
-`get_bulkdownloads`, since it has one value, the `PRODUCTION` that every answer's
-`metadata` names (https://github.com/xippios/sdk-faostat/issues/72); the query's
+`get_data`, `get_groupsanddomains`, `get_dimensions`, `get_updates`,
+`get_bulkdownloads` and the four definitions, since it has one value, the `PRODUCTION` that
+every answer's `metadata` names (https://github.com/xippios/sdk-faostat/issues/72); the query's
 `domain_code` on `get_updates`, since it repeats the path's and FAOSTAT refused the history
 with it too (https://github.com/xippios/sdk-faostat/issues/132), and on
 `get_bulkdownloads`, which answers without it
-(https://github.com/xippios/sdk-faostat/issues/133); `List1Codes` to `List9Codes` on
-`get_data`, since FAOSTAT ignores them where another filter stands beside them and refuses
-a query by them alone, and `filters` sends each dimension under its id instead
+(https://github.com/xippios/sdk-faostat/issues/133); on the definitions the query's
+`domain_code` and `type`, since they repeat the path's and FAOSTAT answers without them, and
+the `output_type` of `get_definitions_domain_by_type`, for which the document gives neither a
+value nor a description (https://github.com/xippios/sdk-faostat/issues/134); `List1Codes` to
+`List9Codes` on `get_data`, since FAOSTAT ignores them where another filter stands beside
+them and refuses a query by them alone, and `filters` sends each dimension under its id instead
 (https://github.com/xippios/sdk-faostat/issues/22); and three of `get_dimensions`'s,
 which https://github.com/xippios/sdk-faostat/issues/114 holds: `full`, since it adds only
 the names of FAOSTAT's procedure (`List1Codes` and on), which the data query ignores as
