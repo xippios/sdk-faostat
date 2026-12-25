@@ -200,6 +200,7 @@ from xippios.faostat.models import (
     Lang,
     Section,
 )
+from xippios.faostat.parse.bulk_csv import MEMBER_SUFFIX
 
 NOTHING_SENT: Final = "Nothing was sent."
 """The sentence of every refusal before a request, after its first (conventions §5)."""
@@ -1648,11 +1649,6 @@ async def list_codes_async(
 list_codes = sync(list_codes_async)
 
 
-NORMALIZED_TABLE: Final = "All_Data_(Normalized).csv"
-"""The file kind ``download_dataset`` names in ``meta.endpoint``: the normalized table, as
-upstream names its member, ``<Name>_E_All_Data_(Normalized).csv``."""
-
-
 async def list_bulk_datasets_async(*, search: str | None = None) -> Result[list[BulkDataset]]:
     """List FAOSTAT's bulk downloads, one ZIP per dataset, with its size, rows and last update.
 
@@ -1751,7 +1747,7 @@ async def download_dataset_async(
     downloaded = await client.download(dataset.file_location, target, auth=None)
     meta = ResultMeta(
         source=SOURCE,
-        endpoint=NORMALIZED_TABLE,
+        endpoint=MEMBER_SUFFIX.removeprefix("_"),
         retrieved_at=min(answer.retrieved_at, downloaded.retrieved_at),
         published_at=released,
         published_at_naive=released.tzinfo is None,

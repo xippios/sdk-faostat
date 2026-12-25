@@ -66,7 +66,8 @@ FILE_KIND = "bulk-csv"
 
 MEMBER_SUFFIX = "_All_Data_(Normalized).csv"
 """How the normalized table's member name ends, e.g.
-``Inputs_LandUse_E_All_Data_(Normalized).csv``."""
+``Inputs_LandUse_E_All_Data_(Normalized).csv``. ``tasks.download_dataset`` names the file kind
+by it in ``meta.endpoint``, without the underscore that joins it to the dataset's name."""
 
 
 def _refuse(name: str, reason: str) -> ValidationError:
