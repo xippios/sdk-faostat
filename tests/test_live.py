@@ -32,20 +32,21 @@ the cache as well. ``list_bulk_downloads`` has one, QCL's files, one request wit
 account. ``list_definition_types`` has two, the types of all data and QCL's, and
 ``list_definitions`` three, the flags of all data in English and in French and QCL's units, one
 request each, so that each of the four operations of the definitions is sent for a small
-answer, one of them in French too, whose headers are translated. ``get_metadata`` has one,
-QCL's metadata, one request. The two tasks over the bulk host have one each, without the
-account: ``list_bulk_datasets``'s fetches the catalogue, one request, and
-``download_dataset``'s downloads MDDW's ZIP, the smallest dataset's, to a temporary file and
-reads its table with ``parse_bulk_csv`` and its code lists with ``parse_bulk_codes``, the live
-parser test of the file kinds ``bulk-csv`` and ``bulk-codes``, which one ZIP holds (sdk-core
-ADR-0020, decision 6), one request, its look-up in the catalogue a cache hit, and a guard fails
-either test if a request goes through the account's login.
+answer, one of them in French too, whose headers are translated and whose codes are held to
+the English answer's, a cache hit. ``get_metadata`` has one, QCL's metadata, one request. The
+two tasks over the bulk host have one each, without the account: ``list_bulk_datasets``'s
+fetches the catalogue, one request, and ``download_dataset``'s downloads MDDW's ZIP, the
+smallest dataset's, to a temporary file and reads its table with ``parse_bulk_csv`` and its code
+lists with ``parse_bulk_codes``, the live parser test of the file kinds ``bulk-csv`` and
+``bulk-codes``, which one ZIP holds (sdk-core ADR-0020, decision 6), one request, its look-up in
+the catalogue a cache hit, and a guard fails either test if a request goes through the account's
+login.
 
 The package ships no code list (ADR-0001), so no list is compared with upstream's each night
 and core's comparison is not imported (sdk-core ADR-0055). Core's testing plugin prints the
 run's requests as ``requests sent by the live run: <n>``, the count that ``live.yml``'s log
-holds: the 24 requests above and the account's login, which the first test's first request
-sends, 25 when every test runs and no request is tried again. The tests assert shape and
+holds: the 25 requests above and the account's login, which the first test's first request
+sends, 26 when every test runs and no request is tried again. The tests assert shape and
 release metadata, never values, which FAOSTAT revises.
 A test that checks an answer's time reads the answer's reads back from the client's
 cache, which sends nothing while the run lasts less than the cache keeps an answer, and
@@ -349,7 +350,8 @@ async def test_list_definition_types(domain: str | None, endpoint: str) -> None:
 )
 async def test_list_definitions(type_: str, domain: str | None, lang: Lang, endpoint: str) -> None:
     """A small type, one request: every column that it prints has its field, in French too,
-    whose headers are translated."""
+    whose headers are translated. The French codes are the English ones, which the cache holds
+    from the case before, so columns that changed places are noticed."""
     result = await tasks.list_definitions_async(type_, domain_code=domain, lang=lang)
     rows = result.data
     assert rows
@@ -360,6 +362,9 @@ async def test_list_definitions(type_: str, domain: str | None, lang: Lang, endp
     assert result.meta.endpoint == endpoint
     assert result.meta.request["lang"] == lang.value
     assert result.meta.vintage is None
+    if lang != Lang.EN:
+        english = await tasks.list_definitions_async(type_, domain_code=domain)
+        assert {row.flag for row in rows} == {row.flag for row in english.data}
 
 
 async def test_get_metadata() -> None:

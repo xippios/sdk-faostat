@@ -436,22 +436,27 @@ def one_column_fewer(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [{"Description": row["Description"]} for row in rows]
 
 
+def description_first(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [{"Description": row["Description"], **row} for row in rows]
+
+
 def one_row_of_other_columns(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [*rows[:-1], {"Description": "son texte", "Autre colonne": "un autre"}]
 
 
 @pytest.mark.parametrize(
     "changed",
-    [one_column_more, one_column_fewer, one_row_of_other_columns],
+    [one_column_more, one_column_fewer, description_first, one_row_of_other_columns],
     ids=lambda f: f.__name__,
 )
 def test_a_translated_answer_of_other_columns_stays_in_columns_whole(
     respx_mock: respx.MockRouter, changed: Callable[[list[dict[str, Any]]], list[dict[str, Any]]]
 ) -> None:
     """NOT RECORDED: the recorded French units, their columns changed in memory to a form that
-    FAOSTAT was not seen to send (conventions §10, kind 4). A place then says nothing, so no
-    field is guessed: each column stays under the header that FAOSTAT printed, ``Description``
-    too, whose French header is the English one, and ``search`` finds it there."""
+    FAOSTAT was not seen to send (conventions §10, kind 4). ``Description``, whose French header
+    is the English one, shows by its place that the order changed. A place then says nothing, so
+    no field is guessed: each column stays under the header that FAOSTAT printed,
+    ``Description`` too, and ``search`` finds it there."""
     body = json.loads(recorded(BY_TYPE, "unit_fr").response.body)
     rows = changed(body["data"])
     respx_mock.get(f"{BASE_URL}/fr/definitions/types/unit").mock(
