@@ -4,6 +4,63 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/) (pre-1.0: breaking changes bump the minor).
 
+## [0.5.0] - 2026-12-25
+
+### Added
+
+- `list_dimensions` takes `full`, FAOSTAT's own parameter. `True` adds each dimension's and
+  each part's `parameter` (`List1Codes`) and each part's `options`, the settings of the
+  portal's form, and about doubles the answer. `False`, FAOSTAT's default, answers the
+  dimensions as before. (https://github.com/xippios/sdk-faostat/issues/114)
+- `get_metadata(domain_code, *, lang)` answers what FAOSTAT says of one dataset as a whole: its
+  coverage, concepts, units, sources, methods, revisions and licence, entry by entry under
+  FAOSTAT's own names. An unknown dataset raises `NotFoundError`, which names the closest.
+  (https://github.com/xippios/sdk-faostat/issues/42)
+- `list_definitions(type, *, domain_code, search, lang)` says what FAOSTAT's codes, groups,
+  flags, units and terms stand for, one type of definitions at a time, and
+  `list_definition_types(*, domain_code, lang)` lists the types, each for all of FAOSTAT's
+  data or, with `domain_code`, for one dataset. A definition holds the columns that its type
+  prints, under the same fields in English, French and Spanish, and an unknown type or dataset
+  raises `NotFoundError`, which names the closest.
+  (https://github.com/xippios/sdk-faostat/issues/42,
+  https://github.com/xippios/sdk-faostat/issues/147)
+- `list_bulk_downloads(domain_code, *, lang)` lists every bulk ZIP of one dataset, those of
+  its area groups and of each region among them, each with its content, type, size, URL and
+  creation time. `list_bulk_datasets` lists every dataset with its normalized ZIP alone. An
+  unknown dataset raises `NotFoundError`, which names the closest.
+  (https://github.com/xippios/sdk-faostat/issues/43)
+- The endpoint wrapper `api.get_updates` asks FAOSTAT for a dataset's history of updates.
+  FAOSTAT refuses it with HTTP 500 for the datasets asked, which raises `UpstreamError`, and
+  answers an unknown dataset with an empty list, so no task and no tool stands over it yet.
+  (https://github.com/xippios/sdk-faostat/issues/132)
+
+### Changed
+
+- The package's tests stand in one file per family of tasks and share one login fixture, and
+  the task module names the bulk table by its parser's constant, no longer by a second one.
+  Nothing changes for a caller. (https://github.com/xippios/sdk-faostat/issues/45)
+
+### Breaking
+
+- `list_dimensions`, `list_codes`, `get_data`, `get_series` and `count_data` raise
+  `UpstreamError` for an empty HTTP 500 to a dataset or a dimension that FAOSTAT's own lists
+  name, where `NotFoundError` came, so an `except NotFoundError` around them no longer catches
+  it, and their routes answer HTTP 502 where they answered 404. A `domain_code` with a slash,
+  in these tasks and in the wrappers `api.get_dimensions`, `api.get_code_list` and
+  `api.get_data`, or a `dimension_id` with one, in `list_codes` and `api.get_code_list`, is
+  refused at FAOSTAT's first HTTP 500 as one without a slash is, with `NotFoundError`, or with
+  `InvalidRequestError` for an `api.get_data` without a filter, where `UpstreamError` came
+  after four tries, so an `except UpstreamError` around them no longer catches it, and the
+  tasks' routes answer HTTP 404 where they answered 502. An HTTP 404 to the structure or to a
+  code list is raised as such, no longer reported as an HTTP 500 where the lists lack what was
+  asked. (https://github.com/xippios/sdk-faostat/issues/144,
+  https://github.com/xippios/sdk-core/issues/658)
+- `get_data` refuses a `page_number` below 1 before sending, as it refuses a `page_size`
+  below 1. FAOSTAT answered `page_number=0` with every row of the query, as if unpaged, and
+  `-1` with HTTP 500. Count pages from 1, or leave `page_number` and `page_size` out for
+  every row. (https://github.com/xippios/sdk-faostat/issues/115,
+  https://github.com/xippios/sdk-core/issues/657)
+
 ## [0.4.0] - 2026-12-04
 
 ### Added
