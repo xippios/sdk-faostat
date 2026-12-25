@@ -94,9 +94,9 @@ tests/
                    Section against the OpenAPI document
   test_codes.py    the check of a call's codes, years, dimensions and coding systems in
                    any dataset: each refusal before the data and after an answer without
-                   rows, a structure that FAOSTAT refuses, a code that only the live list
-                   holds, the four systems, the names of an answer without rows and the
-                   bound of twelve requests
+                   rows, a structure that FAOSTAT refuses, a dataset with a slash, a code
+                   that only the live list holds, the four systems, the names of an answer
+                   without rows and the bound of twelve requests
   test_count.py    count_data on the recorded small and large counts, the structure read
                    first, a count of none checked as an answer without rows, and its
                    refusals before the count

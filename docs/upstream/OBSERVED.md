@@ -203,8 +203,11 @@ The structure and the code lists say less: HTTP 500 with an empty body, and the 
 unknown dataset (`dimensions/XXX`, `codes/area/XXX`), an unknown dimension (`codes/xxx/QCL`)
 and a dimension that the dataset lacks (`codes/item/MDDW`, `codes/year/FS`). The answer does
 not tell which of the three it was. Neither the structure nor a code list was seen to refuse
-so a dataset or a dimension that FAOSTAT's own lists name, as the update history does below,
-and no code of the list of domains and no id of a recorded structure holds a slash.
+so a dataset or a dimension that FAOSTAT's own lists name, as the update history does below.
+
+No dataset's code with a slash, which a path carries as `%2F`, was asked of the data endpoint,
+the structure or the code lists, nor a dimension's id with one. No code of the list of domains
+and no id of a recorded structure holds a slash.
 
 Probe: 2026-10-29, `get_data`; samples `tests/fixtures/get_data/no_filter_500.json` and
 `tests/fixtures/get_data/XXX_unknown_domain_500.json`; and 2026-12-03, `get_dimensions` and

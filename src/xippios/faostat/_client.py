@@ -126,16 +126,17 @@ UNKNOWN_DOMAIN = "Index: 0, Size: 0"
 _DATA_PATH = re.compile(
     re.escape(httpx.URL(BASE_URL).path) + r"/(?P<lang>[^/]+)/data/(?P<domain_code>[^/]+)/?"
 )
-"""``get_data``'s path, ``/{lang}/data/{domain_code}`` under ``BASE_URL``."""
+"""``get_data``'s path, ``/{lang}/data/{domain_code}`` under ``BASE_URL``. Matched on the path
+as sent, in which a slash of a code is ``%2F``: in the decoded one ``Q/CL`` would be two
+segments."""
 _LOGIN_URL_PATH = httpx.URL(BASE_URL).path + LOGIN_PATH
 """``auth_login``'s path as sent, ``/api/v1/auth/login``."""
 _STRUCTURE_PATH = re.compile(
     re.escape(httpx.URL(BASE_URL).path) + r"/[^/]+/(?:dimensions/[^/]+|codes/[^/]+/[^/]+)/?"
 )
 """``get_dimensions``'s and ``getCodeList``'s paths, ``/{lang}/dimensions/{domain_code}`` and
-``/{lang}/codes/{dimension_id}/{domain_code}`` under ``BASE_URL``. Matched on the path as sent,
-in which a slash of a code or an id is ``%2F``: in the decoded one ``a/b`` would be two
-segments."""
+``/{lang}/codes/{dimension_id}/{domain_code}`` under ``BASE_URL``. Matched on the path as sent
+too, for a code or an id with a slash."""
 _DEFINITIONS_PATH = re.compile(
     re.escape(httpx.URL(BASE_URL).path) + r"/[^/]+/definitions/(?:types/[^/]+|domain/[^/]+/[^/]+)/?"
 )
@@ -360,7 +361,7 @@ def classify(response: httpx.Response) -> XippiosError | None:
             f"MCP, the tool {tool_name(SOURCE, 'list_definition_types')})",
             source=SOURCE,
         )
-    match = _DATA_PATH.fullmatch(request.url.path)
+    match = _DATA_PATH.fullmatch(path_sent)
     if match is None:
         return None
     body = response.text.strip()
