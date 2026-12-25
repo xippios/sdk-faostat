@@ -1,0 +1,45 @@
+{
+  "recorded_at": "2026-12-25T07:09:23.168272Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/en/definitions/types/purposegroup"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 36,\"datasource\": \"PRODUCTION\",\"output_type\": \"OBJECTS\"},\"data\": [{\"Purpose Group Code\":\"311\",\"Purpose Group\":\"Agriculture\",\"Purpose Code\":\"31164\",\"Purpose\":\"Agrarian reform\"},{\"Purpose Group Code\":\"311\",\"Purpose Group\":\"Agriculture\",\"Purpose Code\":\"31165\",\"Purpose\":\"Agricultural alternative development\"},{\"Purpose Group Code\":\"311\",\"Purpose Group\":\"Agriculture\",\"Purpose Code\":\"31194\",\"Purpose\":\"Agricultural co-operatives\"},{\"Purpose Group Code\":\"311\",\"Purpose Group\":\"Agriculture\",\"Purpose Code\":\"31120\",\"Purpose\":\"Agricultural development\"},{\"Purpose Group Code\":\"311\",\"Purpose Group\":\"Agriculture\",\"Purpose Code\":\"31181\",\"Purpose\":\"Agricultural education/training\"},{\"Purpose Group Code\":\"311\",\"Purpose Group\":\"Agriculture\",\"Purpose Code\":\"31166\",\"Purpose\":\"Agricultural extension\"},{\"Purpose Group Code\":\"311\",\"Purpose Group\":\"Agriculture\",\"Purpose Code\":\"31193\",\"Purpose\":\"Agricultural financial services\"},{\"Purpose Group Code\":\"311\",\"Purpose Group\":\"Agriculture\",\"Purpose Code\":\"31150\",\"Purpose\":\"Agricultural inputs\"},{\"Purpose Group Code\":\"311\",\"Purpose Group\":\"Agriculture\",\"Purpose Code\":\"31130\",\"Purpose\":\"Agricultural land resources\"},{\"Purpose Group Code\":\"311\",\"Purpose Group\":\"Agriculture\",\"Purpose Code\":\"31110\",\"Purpose\":\"Agricultural policy and administrative management\"},{\"Purpose Group Code\":\"311\",\"Purpose Group\":\"Agriculture\",\"Purpose Code\":\"31182\",\"Purpose\":\"Agricultural research\"},{\"Purpose Group Code\":\"311\",\"Purpose Group\":\"Agriculture\",\"Purpose Code\":\"31191\",\"Purpose\":\"Agricultural services\"},{\"Purpose Group Code\":\"311\",\"Purpose Group\":\"Agriculture\",\"Purpose Code\":\"31140\",\"Purpose\":\"Agricultural water resources\"},{\"Purpose Group Code\":\"311\",\"Purpose Group\":\"Agriculture\",\"Purpose Code\":\"31100\",\"Purpose\":\"Agriculture, unspecified\"},{\"Purpose Group Code\":\"311\",\"Purpose Group\":\"Agriculture\",\"Purpose Code\":\"31161\",\"Purpose\":\"Food crop production\"},{\"Purpose Group Code\":\"311\",\"Purpose Group\":\"Agriculture\",\"Purpose Code\":\"31162\",\"Purpose\":\"Industrial crops/export crops\"},{\"Purpose Group Code\":\"311\",\"Purpose Group\":\"Agriculture\",\"Purpose Code\":\"31163\",\"Purpose\":\"Livestock\"},{\"Purpose Group Code\":\"311\",\"Purpose Group\":\"Agriculture\",\"Purpose Code\":\"31195\",\"Purpose\":\"Livestock/veterinary services\"},{\"Purpose Group Code\":\"311\",\"Purpose Group\":\"Agriculture\",\"Purpose Code\":\"31192\",\"Purpose\":\"Plant and post-harvest protection and pest control\"},{\"Purpose Group Code\":\"310\",\"Purpose Group\":\"Agriculture, forestry, fishing\",\"Purpose Code\":\"311\",\"Purpose\":\"Agriculture\"},{\"Purpose Group Code\":\"310\",\"Purpose Group\":\"Agriculture, forestry, fishing\",\"Purpose Code\":\"31000\",\"Purpose\":\"Agriculture, forestry and fishing, unspecified\"},{\"Purpose Group Code\":\"310\",\"Purpose Group\":\"Agriculture, forestry, fishing\",\"Purpose Code\":\"313\",\"Purpose\":\"Fishing\"},{\"Purpose Group Code\":\"310\",\"Purpose Group\":\"Agriculture, forestry, fishing\",\"Purpose Code\":\"312\",\"Purpose\":\"Forestry\"},{\"Purpose Group Code\":\"314\",\"Purpose Group\":\"Agro-industry\",\"Purpose Code\":\"32161\",\"Purpose\":\"Agro-industries\"},{\"Purpose Group Code\":\"314\",\"Purpose Group\":\"Agro-industry\",\"Purpose Code\":\"32140\",\"Purpose\":\"Cottage industries and handicraft\"},{\"Purpose Group Code\":\"314\",\"Purpose Group\":\"Agro-industry\",\"Purpose Code\":\"32267\",\"Purpose\":\"Fertilizer minerals\"},{\"Purpose Group Code\":\"314\",\"Purpose Group\":\"Agro-industry\",\"Purpose Code\":\"32165\",\"Purpose\":\"Fertilizer plants\"},{\"Purpose Group Code\":\"314\",\"Purpose Group\":\"Agro-industry\",\"Purpose Code\":\"32162\",\"Purpose\":\"Forest industries\"},{\"Purpose Group Code\":\"314\",\"Purpose Group\":\"Agro-industry\",\"Purpose Code\":\"32173\",\"Purpose\":\"Modern biofuels manufacturing\"},{\"Purpose Group Code\":\"314\",\"Purpose Group\":\"Agro-industry\",\"Purpose Code\":\"32163\",\"Purpose\":\"Textiles, leather and substitutes\"},{\"Purpose Group Code\":\"313\",\"Purpose Group\":\"Fishing\",\"Purpose Code\":\"31320\",\"Purpose\":\"Fishery development\"},{\"Purpose Group Code\":\"313\",\"Purpose Group\":\"Fishing\",\"Purpose Code\":\"31381\",\"Purpose\":\"Fishery education/training\"},{\"Purpose Group Code\":\"313\",\"Purpose Group\":\"Fishing\",\"Purpose Code\":\"31382\",\"Purpose\":\"Fishery research\"},{\"Purpose Group Code\":\"313\",\"Purpose Group\":\"Fishing\",\"Purpose Code\":\"31391\",\"Purpose\":\"Fishery services\"},{\"Purpose Group Code\":\"313\",\"Purpose Group\":\"Fishing\",\"Purpose Code\":\"31310\",\"Purpose\":\"Fishing policy and administrative management\"},{\"Purpose Group Code\":\"313\",\"Purpose Group\":\"Fishing\",\"Purpose Code\":\"31300\",\"Purpose\":\"Fishing, unspecified\"},{\"Purpose Group Code\":\"312\",\"Purpose Group\":\"Forestry\",\"Purpose Code\":\"31220\",\"Purpose\":\"Forestry development\"},{\"Purpose Group Code\":\"312\",\"Purpose Group\":\"Forestry\",\"Purpose Code\":\"31281\",\"Purpose\":\"Forestry education/training\"},{\"Purpose Group Code\":\"312\",\"Purpose Group\":\"Forestry\",\"Purpose Code\":\"31210\",\"Purpose\":\"Forestry policy and administrative management\"},{\"Purpose Group Code\":\"312\",\"Purpose Group\":\"Forestry\",\"Purpose Code\":\"31282\",\"Purpose\":\"Forestry research\"},{\"Purpose Group Code\":\"312\",\"Purpose Group\":\"Forestry\",\"Purpose Code\":\"31291\",\"Purpose\":\"Forestry services\"},{\"Purpose Group Code\":\"312\",\"Purpose Group\":\"Forestry\",\"Purpose Code\":\"31200\",\"Purpose\":\"Forestry, unspecified\"},{\"Purpose Group Code\":\"312\",\"Purpose Group\":\"Forestry\",\"Purpose Code\":\"31261\",\"Purpose\":\"Fuelwood/charcoal\"},{\"Purpose Group Code\":\"410\",\"Purpose Group\":\"General Environment Protection\",\"Purpose Code\":\"41030\",\"Purpose\":\"Bio-diversity\"},{\"Purpose Group Code\":\"410\",\"Purpose Group\":\"General Environment Protection\",\"Purpose Code\":\"41020\",\"Purpose\":\"Biosphere protection\"},{\"Purpose Group Code\":\"410\",\"Purpose Group\":\"General Environment Protection\",\"Purpose Code\":\"41081\",\"Purpose\":\"Environmental education/ training\"},{\"Purpose Group Code\":\"410\",\"Purpose Group\":\"General Environment Protection\",\"Purpose Code\":\"41010\",\"Purpose\":\"Environmental policy and administrative management\"},{\"Purpose Group Code\":\"410\",\"Purpose Group\":\"General Environment Protection\",\"Purpose Code\":\"41082\",\"Purpose\":\"Environmental research\"},{\"Purpose Group Code\":\"410\",\"Purpose Group\":\"General Environment Protection\",\"Purpose Code\":\"41000\",\"Purpose\":\"General Environmental Protection, unspecified\"},{\"Purpose Group Code\":\"410\",\"Purpose Group\":\"General Environment Protection\",\"Purpose Code\":\"41040\",\"Purpose\":\"Site preservation\"},{\"Purpose Group Code\":\"307\",\"Purpose Group\":\"Rural Development\",\"Purpose Code\":\"43040\",\"Purpose\":\"Rural development\"}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Fri, 25 Dec 2026 07:09:24 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Miss from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 bc2f3ba3eac4faccaa0eab0847770130.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 200
+  }
+}

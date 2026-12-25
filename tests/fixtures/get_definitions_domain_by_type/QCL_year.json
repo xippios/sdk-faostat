@@ -1,0 +1,45 @@
+{
+  "recorded_at": "2026-12-25T07:17:51.313306Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/en/definitions/domain/QCL/year"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 24,\"datasource\": \"PRODUCTION\",\"output_type\": \"OBJECTS\"},\"data\": [{\"Year Code\":\"1961\",\"Year\":\"1961\"},{\"Year Code\":\"1962\",\"Year\":\"1962\"},{\"Year Code\":\"1963\",\"Year\":\"1963\"},{\"Year Code\":\"1964\",\"Year\":\"1964\"},{\"Year Code\":\"1965\",\"Year\":\"1965\"},{\"Year Code\":\"1966\",\"Year\":\"1966\"},{\"Year Code\":\"1967\",\"Year\":\"1967\"},{\"Year Code\":\"1968\",\"Year\":\"1968\"},{\"Year Code\":\"1969\",\"Year\":\"1969\"},{\"Year Code\":\"1970\",\"Year\":\"1970\"},{\"Year Code\":\"1971\",\"Year\":\"1971\"},{\"Year Code\":\"1972\",\"Year\":\"1972\"},{\"Year Code\":\"1973\",\"Year\":\"1973\"},{\"Year Code\":\"1974\",\"Year\":\"1974\"},{\"Year Code\":\"1975\",\"Year\":\"1975\"},{\"Year Code\":\"1976\",\"Year\":\"1976\"},{\"Year Code\":\"1977\",\"Year\":\"1977\"},{\"Year Code\":\"1978\",\"Year\":\"1978\"},{\"Year Code\":\"1979\",\"Year\":\"1979\"},{\"Year Code\":\"1980\",\"Year\":\"1980\"},{\"Year Code\":\"1981\",\"Year\":\"1981\"},{\"Year Code\":\"1982\",\"Year\":\"1982\"},{\"Year Code\":\"1983\",\"Year\":\"1983\"},{\"Year Code\":\"1984\",\"Year\":\"1984\"},{\"Year Code\":\"1985\",\"Year\":\"1985\"},{\"Year Code\":\"1986\",\"Year\":\"1986\"},{\"Year Code\":\"1987\",\"Year\":\"1987\"},{\"Year Code\":\"1988\",\"Year\":\"1988\"},{\"Year Code\":\"1989\",\"Year\":\"1989\"},{\"Year Code\":\"1990\",\"Year\":\"1990\"},{\"Year Code\":\"1991\",\"Year\":\"1991\"},{\"Year Code\":\"1992\",\"Year\":\"1992\"},{\"Year Code\":\"1993\",\"Year\":\"1993\"},{\"Year Code\":\"1994\",\"Year\":\"1994\"},{\"Year Code\":\"1995\",\"Year\":\"1995\"},{\"Year Code\":\"1996\",\"Year\":\"1996\"},{\"Year Code\":\"1997\",\"Year\":\"1997\"},{\"Year Code\":\"1998\",\"Year\":\"1998\"},{\"Year Code\":\"1999\",\"Year\":\"1999\"},{\"Year Code\":\"2000\",\"Year\":\"2000\"},{\"Year Code\":\"2001\",\"Year\":\"2001\"},{\"Year Code\":\"2002\",\"Year\":\"2002\"},{\"Year Code\":\"2003\",\"Year\":\"2003\"},{\"Year Code\":\"2004\",\"Year\":\"2004\"},{\"Year Code\":\"2005\",\"Year\":\"2005\"},{\"Year Code\":\"2006\",\"Year\":\"2006\"},{\"Year Code\":\"2007\",\"Year\":\"2007\"},{\"Year Code\":\"2008\",\"Year\":\"2008\"},{\"Year Code\":\"2009\",\"Year\":\"2009\"},{\"Year Code\":\"2010\",\"Year\":\"2010\"},{\"Year Code\":\"2011\",\"Year\":\"2011\"},{\"Year Code\":\"2012\",\"Year\":\"2012\"},{\"Year Code\":\"2013\",\"Year\":\"2013\"},{\"Year Code\":\"2014\",\"Year\":\"2014\"},{\"Year Code\":\"2015\",\"Year\":\"2015\"},{\"Year Code\":\"2016\",\"Year\":\"2016\"},{\"Year Code\":\"2017\",\"Year\":\"2017\"},{\"Year Code\":\"2018\",\"Year\":\"2018\"},{\"Year Code\":\"2019\",\"Year\":\"2019\"},{\"Year Code\":\"2020\",\"Year\":\"2020\"},{\"Year Code\":\"2021\",\"Year\":\"2021\"},{\"Year Code\":\"2022\",\"Year\":\"2022\"},{\"Year Code\":\"2023\",\"Year\":\"2023\"},{\"Year Code\":\"2024\",\"Year\":\"2024\"}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Fri, 25 Dec 2026 07:17:53 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Miss from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 01d3cc5703fb0b9d265874e47d770b2e.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 200
+  }
+}

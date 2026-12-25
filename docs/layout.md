@@ -19,12 +19,16 @@ src/xippios/faostat/
   _client.py       also LoginAuth, the account's login on core's RenewingBearerAuth with
                    USERNAME_ENV and PASSWORD_ENV, the refusals classify maps,
                    CREDENTIAL_REFUSALS, FILTER_REFUSAL, UNKNOWN_DOMAIN and the empty
-                   HTTP 500 of the structure and the code lists, and CACHE_LIFETIMES,
-                   a day for those two and five minutes for the rest
+                   HTTP 500 of the structure, the code lists and the definitions of a type,
+                   refused_empty, which tells the error of such a 500 from core's of a 404,
+                   and CACHE_LIFETIMES, a day for the structure and the code lists and five
+                   minutes for the rest
   api/             one module per operation of the OpenAPI document, named after its
                    operationId in snake case: auth_login, get_bulkdownloads, get_code_list
                    (getCodeList), get_data, which also holds get_data_no_records, the same
-                   request with no_records=true, get_dimensions, get_groupsanddomains and
+                   request with no_records=true, the four definitions,
+                   get_definitions_types, get_definitions_by_type, get_definitions_domain and
+                   get_definitions_domain_by_type, get_dimensions, get_groupsanddomains and
                    get_updates, which no task calls; and datasets_e, the bulk downloads'
                    catalogue on bulks-faostat.fao.org, named from its path
   parse/bulk_csv.py  parse_bulk_csv, a bulk ZIP's normalized table read row by row, a
@@ -39,7 +43,10 @@ src/xippios/faostat/
                    or FS's year3 codes, after the dataset's structure and its year3 list,
                    list_dimensions and list_codes, any dataset's structure and codes,
                    which read the list of domains and the structure after an empty
-                   HTTP 500, list_bulk_datasets and download_dataset over the bulk
+                   HTTP 500, list_definition_types and list_definitions, each over two
+                   operations, all data's and, with domain_code, one dataset's, which read
+                   the list of types and the list of domains after an empty HTTP 500 or an
+                   empty list, list_bulk_datasets and download_dataset over the bulk
                    catalogue, and list_bulk_downloads, the bulk files of one dataset, which
                    reads the list of domains after an empty list
 tests/
@@ -48,15 +55,18 @@ tests/
                    test_client.py mounts its logins itself
   fixtures/        recorded exchanges, one directory per wrapper or task: auth_login,
                    datasets_e, download_dataset, get_bulkdownloads, get_code_list,
-                   get_data, get_dimensions, get_groupsanddomains and get_updates
+                   get_data, get_definitions_by_type, get_definitions_domain,
+                   get_definitions_domain_by_type, get_definitions_types, get_dimensions,
+                   get_groupsanddomains and get_updates
   fixtures/files/bulk-csv/  MDDW's whole ZIP, RL's table cut to 20 rows, and TCLI's cut
                    likewise beside its four code lists, the samples of the table
   fixtures/files/bulk-codes/  copies of MDDW's and TCLI's ZIPs, byte for byte, the
                    samples of the code lists, since one ZIP holds both file kinds
   test_api.py      the endpoint wrappers on their recordings: get_code_list,
                    get_dimensions, get_updates, its rows against the OpenAPI document,
-                   get_bulkdownloads and datasets_e; and that the operations that repeat a
-                   wrapped one have no wrapper and are named where they are left out
+                   get_bulkdownloads, the four definitions and datasets_e; and that the
+                   operations that repeat a wrapped one have no wrapper and are named where
+                   they are left out
   test_client.py   the login and classify on the recorded exchanges
   test_parse.py    parse_bulk_csv and parse_bulk_codes, each on the samples of its file
                    kind under tests/fixtures/files/, the copies against their originals,
@@ -93,6 +103,10 @@ tests/
   test_structure.py  list_dimensions and list_codes on their recordings and as tools,
                    each path after an empty HTTP 500 with the requests it sends, and Lang
                    against the OpenAPI document
+  test_definitions.py  list_definition_types and list_definitions on their recordings: the
+                   columns of each type, a dataset's own types, search and lang, each
+                   refusal with the requests it sends, the tools, a cut answer continued
+                   from the cache and the route
   test_refresh_upstream.py   the snapshot script's declaration and hooks, offline: its
                    pages, the keyed samples, the attribution and vocabulary, the fields
                    of the document's info, the terms page's converter, the pages' notes,

@@ -1,0 +1,45 @@
+{
+  "recorded_at": "2026-12-25T07:08:05.152387Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/en/definitions/types"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 12,\"datasource\": \"PRODUCTION\",\"output_type\": \"OBJECTS\"},\"data\": [{\"code\":\"abbreviation\",\"label\":\"Abbreviations\"},{\"code\":\"areagroup\",\"label\":\"Country Group\"},{\"code\":\"area\",\"label\":\"Country/Region\"},{\"code\":\"donor\",\"label\":\"Donor\"},{\"code\":\"donorgroup\",\"label\":\"Donor Group\"},{\"code\":\"element\",\"label\":\"Element\"},{\"code\":\"flag\",\"label\":\"Flags\"},{\"code\":\"indicator\",\"label\":\"Indicator\"},{\"code\":\"item\",\"label\":\"Item\"},{\"code\":\"itemgroup\",\"label\":\"Item Group\"},{\"code\":\"purpose\",\"label\":\"Purpose\"},{\"code\":\"purposegroup\",\"label\":\"Purpose Group\"},{\"code\":\"unit\",\"label\":\"Units\"}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Fri, 25 Dec 2026 07:08:05 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Miss from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 bc2f3ba3eac4faccaa0eab0847770130.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 200
+  }
+}

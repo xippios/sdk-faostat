@@ -9,7 +9,9 @@ both scrubbed, HTTP 400 ``NotAuthorizedException``, recorded on 2026-12-03;
 ``get_data/unauthorized_401``, a data query without a bearer, HTTP 401 ``Missing
 Authorization Header``; ``get_data/forbidden_403``, the same with ``Bearer invalid``,
 HTTP 403 ``Authentication Failed``; ``get_data/no_filter_500`` and
-``get_data/XXX_unknown_domain_500``, the two refusals ``classify`` maps.
+``get_data/XXX_unknown_domain_500``, two refusals ``classify`` maps. The others that it maps
+each have an empty body: those of the structure and the code lists (``EMPTY_500S``) and those
+of the definitions of a type (``TYPE_500S``).
 
 In every test the account's variables hold core's placeholder, which core's plugin sets for
 each secret variable of ``_client.ENV_VARS``, the replayed login answers it with the scrubbed token
@@ -61,6 +63,9 @@ from xippios.faostat._client import (
     classify,
     config,
 )
+from xippios.faostat.api.get_definitions_by_type import definitions_by_type_path
+from xippios.faostat.api.get_definitions_domain import definitions_domain_path
+from xippios.faostat.api.get_definitions_domain_by_type import definitions_domain_by_type_path
 
 FIXTURES = Path(__file__).parent / "fixtures"
 QCL = "QCL_231_2510_15_2015_2021"
@@ -529,6 +534,67 @@ def test_classify_maps_an_empty_500_of_the_structure_or_a_code_list(
     )
 
 
+TYPE_500S = [
+    ("get_definitions_by_type", "xxx_unknown_type_500"),
+    ("get_definitions_domain_by_type", "QCL_purpose_lacking_type_500"),
+]
+"""The definitions' refusals of a type that no list names and of one that the dataset's list
+lacks, each HTTP 500 with an empty body, recorded on 2026-12-25."""
+
+
+@pytest.mark.parametrize(("endpoint", "case"), TYPE_500S, ids=[case for _, case in TYPE_500S])
+def test_classify_maps_an_empty_500_of_the_definitions_of_a_type(endpoint: str, case: str) -> None:
+    """Not found, naming the task that lists the types and its tool."""
+    fixture = recorded(endpoint, case)
+    assert fixture.response.status == 500
+    assert not fixture.response.content, "no body"
+    error = classify(response_from_fixture(fixture))
+    assert isinstance(error, NotFoundError)
+    path = httpx.URL(fixture.request.url).path
+    assert str(error) == (
+        f"FAOSTAT answered GET {path} with HTTP 500 and no body, as it answers a type of "
+        "definition that its list of types lacks; list_definition_types names the types, with "
+        "domain_code a dataset's own (over MCP, the tool faostat_list_definition_types)"
+    )
+
+
+def refused_type_at(path: str) -> httpx.Response:
+    """NOT RECORDED: the recorded empty HTTP 500 of an unknown type, its request replaced in
+    memory by one for ``path``, which FAOSTAT was not asked for or not seen to refuse
+    (conventions §10, kind 4)."""
+    refused = response_from_fixture(recorded("get_definitions_by_type", "xxx_unknown_type_500"))
+    return httpx.Response(
+        500, headers=refused.headers, request=httpx.Request("GET", f"{BASE_URL}{path}")
+    )
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/en/definitions/types",
+        "/en/definitions/domain/QCL",
+        definitions_domain_path("en", "Q/CL"),
+    ],
+)
+def test_classify_leaves_an_empty_500_of_a_list_of_types_to_core(path: str) -> None:
+    """A dataset's code with a slash, sent as ``%2F``, is one segment and no dataset and type."""
+    assert classify(refused_type_at(path)) is None
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        definitions_by_type_path("en", "Country/Region"),
+        definitions_domain_by_type_path("en", "QCL", "Country/Region"),
+    ],
+)
+def test_classify_reads_a_type_with_a_slash_as_the_one_segment_sent(path: str) -> None:
+    """``Country/Region``, the label of ``area``, is sent as ``Country%2FRegion``: mapped, so
+    core's client does not send it four times."""
+    assert path.endswith("/Country%2FRegion")
+    assert isinstance(classify(refused_type_at(path)), NotFoundError)
+
+
 def test_classify_leaves_a_500_with_a_body_at_a_code_list_to_core() -> None:
     """NOT RECORDED: the recorded empty HTTP 500 of a code list, a body put in it in memory,
     a form FAOSTAT was not seen to send there (conventions §10, kind 4)."""
@@ -576,6 +642,10 @@ def test_the_recorded_401_and_403_are_core_auth_error(case: str, status: int) ->
         ("get_updates", "XXX_unknown_domain"),
         ("get_bulkdownloads", "QCL"),
         ("get_bulkdownloads", "XXX_unknown_domain"),
+        ("get_definitions_types", "all"),
+        ("get_definitions_domain", "XXX_unknown_domain"),
+        ("get_definitions_by_type", "unit"),
+        ("get_definitions_domain_by_type", "QCL_year"),
     ],
 )
 def test_classify_lets_every_other_answer_through(endpoint: str, case: str) -> None:

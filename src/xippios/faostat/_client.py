@@ -49,9 +49,12 @@ one filter.`` to ``InvalidRequestError`` and ``Index: 0, Size: 0``, an unknown d
 lists (``getCodeList``) answer an unknown dataset, an unknown dimension and a dimension
 that the dataset lacks alike, with HTTP 500 and no body, which ``classify`` maps to
 ``NotFoundError`` too, so core's client does not ask again; ``tasks.list_dimensions`` and
-``tasks.list_codes`` then read which it was. Everything else falls through to core's status
-mapping: the 401 ``Missing Authorization Header`` and the 403 ``Authentication Failed``
-(recorded under ``tests/fixtures/get_data/``) are ``AuthError`` there.
+``tasks.list_codes`` then read which it was. The definitions of a type
+(``get_definitions_by_type`` and ``get_definitions_domain_by_type``) answer a type that their
+list lacks in the same way, mapped so too, and ``tasks.list_definitions`` then reads that
+list. Everything else falls through to core's status mapping: the 401 ``Missing
+Authorization Header`` and the 403 ``Authentication Failed`` (recorded under
+``tests/fixtures/get_data/``) are ``AuthError`` there.
 
 Answers of HTTP 200 are cached in core's ``MemoryCache`` (``CACHE_LIFETIMES``): the
 structures and the code lists, ``/{lang}/dimensions/`` and ``/{lang}/codes/``, for a day,
@@ -131,6 +134,13 @@ _STRUCTURE_PATH = re.compile(
 )
 """``get_dimensions``'s and ``getCodeList``'s paths, ``/{lang}/dimensions/{domain_code}`` and
 ``/{lang}/codes/{dimension_id}/{domain_code}`` under ``BASE_URL``."""
+_DEFINITIONS_PATH = re.compile(
+    re.escape(httpx.URL(BASE_URL).path) + r"/[^/]+/definitions/(?:types/[^/]+|domain/[^/]+/[^/]+)/?"
+)
+"""``get_definitions_by_type``'s and ``get_definitions_domain_by_type``'s paths,
+``/{lang}/definitions/types/{type}`` and ``/{lang}/definitions/domain/{domain_code}/{type}``
+under ``BASE_URL``, and neither list of types. Matched on the path as sent, in which a slash
+of a type is ``%2F``: in the decoded one ``Country/Region`` would be two segments."""
 CACHE_LIFETIMES: dict[str, float | None] = {
     "/": 300.0,
     **{
@@ -307,6 +317,11 @@ def classify(response: httpx.Response) -> XippiosError | None:
     dimension and a dimension that the dataset lacks with HTTP 500 and no body: that is
     ``NotFoundError``, naming the request and the tasks, and their tools, that list the
     datasets and their dimensions, and core's client does not ask again (conventions §6).
+    ``GET /{lang}/definitions/types/{type}`` and ``GET
+    /{lang}/definitions/domain/{domain_code}/{type}`` answer a type that their list of types
+    lacks likewise: that is ``NotFoundError`` too, naming the request and the task, and its
+    tool, that lists the types. The two lists were not seen to answer so, and an empty 500 of
+    theirs falls through.
 
     Everything else falls through, and core's mapping applies: the 401 and 403 of a
     request without a valid token are ``AuthError``, another 500 ``UpstreamError``. So is
@@ -334,6 +349,15 @@ def classify(response: httpx.Response) -> XippiosError | None:
             f"{tool_name(SOURCE, 'list_dimensions')})",
             source=SOURCE,
         )
+    path_sent = request.url.raw_path.partition(b"?")[0].decode("ascii")
+    if _DEFINITIONS_PATH.fullmatch(path_sent) and not response.content.strip():
+        return NotFoundError(
+            f"FAOSTAT answered {request_description(response)} with HTTP 500 and no body, as "
+            "it answers a type of definition that its list of types lacks; "
+            "list_definition_types names the types, with domain_code a dataset's own (over "
+            f"MCP, the tool {tool_name(SOURCE, 'list_definition_types')})",
+            source=SOURCE,
+        )
     match = _DATA_PATH.fullmatch(request.url.path)
     if match is None:
         return None
@@ -353,6 +377,16 @@ def classify(response: httpx.Response) -> XippiosError | None:
             source=SOURCE,
         )
     return None
+
+
+def refused_empty(error: NotFoundError) -> bool:
+    """Whether ``error`` is ``classify``'s of an empty HTTP 500, not core's of an HTTP 404.
+
+    Core raises ``NotFoundError`` for a 404 too, and begins its message with the status, where
+    ``classify`` begins with ``FAOSTAT answered``. The message tells them apart, not a class
+    of ``classify``'s own, whose name would stand in the tool's and the route's errors.
+    """
+    return error.message.startswith("FAOSTAT answered ")
 
 
 config = ClientConfig(
@@ -391,4 +425,5 @@ __all__ = [
     "classify",
     "client",
     "config",
+    "refused_empty",
 ]

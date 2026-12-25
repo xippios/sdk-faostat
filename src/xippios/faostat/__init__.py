@@ -12,6 +12,8 @@ from xippios.faostat.tasks import (
     list_bulk_datasets,
     list_bulk_downloads,
     list_codes,
+    list_definition_types,
+    list_definitions,
     list_dimensions,
     list_domains,
 )
@@ -25,6 +27,8 @@ __all__ = [
     "list_bulk_datasets",
     "list_bulk_downloads",
     "list_codes",
+    "list_definition_types",
+    "list_definitions",
     "list_dimensions",
     "list_domains",
 ]

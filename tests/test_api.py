@@ -21,17 +21,27 @@ names that the OpenAPI document gives it.
 ``tests/fixtures/get_bulkdownloads/`` holds two answers of ``get_bulkdownloads``, recorded on
 2026-12-25 without a query: ``QCL.json``, the eight files of QCL, and
 ``XXX_unknown_domain.json``, the empty list of a dataset FAOSTAT does not have.
+The answers of the four operations of the definitions stand under a folder each, recorded on
+2026-12-25 without a query: ``tests/fixtures/get_definitions_types/all.json``,
+``tests/fixtures/get_definitions_by_type/`` with ``unit.json`` and the HTTP 500 without a body
+to a type that FAOSTAT does not have, ``xxx_unknown_type_500.json``,
+``tests/fixtures/get_definitions_domain/`` with ``QCL.json`` and the empty list of an unknown
+dataset, ``XXX_unknown_domain.json``, and ``tests/fixtures/get_definitions_domain_by_type/``
+with ``QCL_glossary.json`` and the HTTP 500 to a type that QCL lacks,
+``QCL_purpose_lacking_type_500.json``. ``tests/test_definitions.py`` reads the others.
 """
 
 import json
 import re
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 import respx
-from xippios.core import Answer, UpstreamError
+from xippios.core import Answer, NotFoundError, UpstreamError
 from xippios.core.testing import (
     ReplayFixture,
     assert_time_between,
@@ -41,7 +51,7 @@ from xippios.core.testing import (
 )
 
 from xippios.faostat import api
-from xippios.faostat._client import SOURCE, config
+from xippios.faostat._client import BASE_URL, SOURCE, config
 from xippios.faostat.models import (
     BulkDataset,
     BulkDownload,
@@ -49,6 +59,8 @@ from xippios.faostat.models import (
     CodeItem,
     CodeResponse,
     DatasetsCatalogue,
+    DefinitionsResponse,
+    DefinitionTypesResponse,
     Dimension,
     DimensionsResponse,
     GroupsAndDomainsResponse,
@@ -256,6 +268,89 @@ def test_bulkdownloads_path_quotes_the_domain_and_keeps_the_closing_slash() -> N
     path = api.get_bulkdownloads.bulkdownloads_path
     assert path("en", "QCL") == "/en/bulkdownloads/QCL/"
     assert path("fr", "Q/L") == "/fr/bulkdownloads/Q%2FL/"
+
+
+DEFINITIONS: dict[str, tuple[Callable[[], Awaitable[Answer[Any]]], str, str]] = {
+    "get_definitions_types": (
+        lambda: api.get_definitions_types.get_definitions_types("en"),
+        "all",
+        "/en/definitions/types",
+    ),
+    "get_definitions_by_type": (
+        lambda: api.get_definitions_by_type.get_definitions_by_type("en", "unit"),
+        "unit",
+        "/en/definitions/types/unit",
+    ),
+    "get_definitions_domain": (
+        lambda: api.get_definitions_domain.get_definitions_domain("en", "QCL"),
+        "QCL",
+        "/en/definitions/domain/QCL",
+    ),
+    "get_definitions_domain_by_type": (
+        lambda: api.get_definitions_domain_by_type.get_definitions_domain_by_type(
+            "en", "QCL", "glossary"
+        ),
+        "QCL_glossary",
+        "/en/definitions/domain/QCL/glossary",
+    ),
+}
+"""A call of each wrapper of the definitions, by its operation, its recording and its path."""
+
+
+@pytest.mark.parametrize("operation", list(DEFINITIONS))
+async def test_the_wrappers_of_the_definitions(
+    replay_fixture: ReplayFixture, operation: str
+) -> None:
+    """Each sends its operation's path alone, and hands on every row that FAOSTAT answered."""
+    call, case, path = DEFINITIONS[operation]
+    assert f"operationId: {operation}\n" in OPENAPI.read_text(encoding="utf-8")
+    assert operation == getattr(api, operation).ENDPOINT
+    route = replay_fixture(operation, case)
+    before = datetime.now(UTC)
+    answer = await call()
+    after = datetime.now(UTC)
+    assert sent_urls(route) == [f"{BASE_URL}{path}"], "without the document's query parameters"
+    assert isinstance(answer, Answer)
+    model = DefinitionsResponse if operation.endswith("by_type") else DefinitionTypesResponse
+    body = load_fixture(FIXTURES / operation / f"{case}.json").response.body
+    assert answer.payload == model.model_validate_json(body)
+    assert len(answer.payload.data) == len(json.loads(body)["data"]) > 0
+    assert_time_between(answer.retrieved_at, before, after)
+
+
+async def test_a_type_that_faostat_lacks_costs_the_wrappers_one_request(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """The empty HTTP 500 is not found, so core's client does not ask again."""
+    everywhere = replay_fixture("get_definitions_by_type", "xxx_unknown_type_500")
+    dataset = replay_fixture("get_definitions_domain_by_type", "QCL_purpose_lacking_type_500")
+    with pytest.raises(NotFoundError):
+        await api.get_definitions_by_type.get_definitions_by_type("en", "xxx")
+    with pytest.raises(NotFoundError):
+        await api.get_definitions_domain_by_type.get_definitions_domain_by_type(
+            "en", "QCL", "purpose"
+        )
+    assert (everywhere.call_count, dataset.call_count) == (1, 1)
+
+
+async def test_get_definitions_domain_answers_an_unknown_dataset_with_the_empty_list(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """The list as FAOSTAT prints it: the refusal is the task's."""
+    route = replay_fixture("get_definitions_domain", "XXX_unknown_domain")
+    answer = await api.get_definitions_domain.get_definitions_domain("en", "XXX")
+    assert route.call_count == 1
+    assert answer.payload.data == []
+
+
+def test_the_paths_of_the_definitions_quote_their_segments() -> None:
+    assert api.get_definitions_types.definitions_types_path("fr") == "/fr/definitions/types"
+    by_type = api.get_definitions_by_type.definitions_by_type_path
+    assert by_type("en", "a/b") == "/en/definitions/types/a%2Fb"
+    domain = api.get_definitions_domain.definitions_domain_path
+    assert domain("en", "Q/L") == "/en/definitions/domain/Q%2FL"
+    domain_by_type = api.get_definitions_domain_by_type.definitions_domain_by_type_path
+    assert domain_by_type("en", "Q/L", "a/b") == "/en/definitions/domain/Q%2FL/a%2Fb"
 
 
 @pytest.mark.parametrize(

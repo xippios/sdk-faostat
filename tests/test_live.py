@@ -28,7 +28,10 @@ look-ups of the release dates, ``get_series``'s among them, and ``list_domains``
 from the client's cache, which lives for the run, and each ``get_data`` test's check that
 every column the answer prints is named or kept in ``columns`` reads its data request from
 the cache as well. ``list_bulk_downloads`` has one, QCL's files, one request with the
-account. The two tasks over the bulk host have one each, without the account:
+account. ``list_definition_types`` has two, the types of all data and QCL's, and
+``list_definitions`` two, the flags of all data and QCL's units, one request each, so that each
+of the four operations of the definitions is sent once, for a small answer. The two tasks
+over the bulk host have one each, without the account:
 ``list_bulk_datasets``'s fetches the catalogue, one request, and ``download_dataset``'s
 downloads MDDW's ZIP, the smallest dataset's, to a temporary file and reads its table with
 ``parse_bulk_csv`` and its code lists with ``parse_bulk_codes``, the live parser test of the
@@ -39,8 +42,8 @@ a request goes through the account's login.
 The package ships no code list (ADR-0001), so no list is compared with upstream's each night
 and core's comparison is not imported (sdk-core ADR-0055). Core's testing plugin prints the
 run's requests as ``requests sent by the live run: <n>``, the count that ``live.yml``'s log
-holds: the 18 requests above and the account's login, which the first test's first request
-sends, 19 when every test runs and no request is tried again. The tests assert shape and
+holds: the 22 requests above and the account's login, which the first test's first request
+sends, 23 when every test runs and no request is tried again. The tests assert shape and
 release metadata, never values, which FAOSTAT revises.
 A test that checks an answer's time reads the answer's reads back from the client's
 cache, which sends nothing while the run lasts less than the cache keeps an answer, and
@@ -69,6 +72,8 @@ from xippios.faostat.models import (
     BulkRecord,
     CodeItem,
     DataRecord,
+    Definition,
+    DefinitionType,
     Dimension,
     Domain,
     Lang,
@@ -296,6 +301,45 @@ async def test_list_bulk_downloads() -> None:
     assert result.meta.vintage is None
     answer = await api.get_bulkdownloads.get_bulkdownloads("en", "QCL")  # a cache hit
     assert_dated_by_its_reads(result.meta.retrieved_at, answer.retrieved_at)
+
+
+@pytest.mark.parametrize(
+    ("domain", "endpoint"),
+    [(None, "get_definitions_types"), ("QCL", "get_definitions_domain")],
+    ids=["all", "QCL"],
+)
+async def test_list_definition_types(domain: str | None, endpoint: str) -> None:
+    """The types, one request: of all data, or QCL's own, each with what it stands under."""
+    result = await tasks.list_definition_types_async(domain_code=domain)
+    types = result.data
+    assert types
+    assert all(isinstance(row, DefinitionType) and row.code and row.label for row in types)
+    assert {"flag", "unit"} <= {row.code for row in types}, "the types that the next tests read"
+    assert all((row.id is None) == (domain is None) for row in types)
+    assert all(row.columns == {} for row in types), "no column without a field"
+    assert result.meta.endpoint == endpoint
+    assert result.meta.vintage is None
+
+
+@pytest.mark.parametrize(
+    ("type_", "domain", "endpoint"),
+    [
+        ("flag", None, "get_definitions_by_type"),
+        ("unit", "QCL", "get_definitions_domain_by_type"),
+    ],
+    ids=["flag", "QCL_unit"],
+)
+async def test_list_definitions(type_: str, domain: str | None, endpoint: str) -> None:
+    """A small type, one request: every column that it prints has its field."""
+    result = await tasks.list_definitions_async(type_, domain_code=domain)
+    rows = result.data
+    assert rows
+    assert all(isinstance(row, Definition) for row in rows)
+    printed = {"flag": {"flag", "flags"}, "unit": {"unit_name", "description"}}[type_]
+    assert all(row.model_fields_set == {*printed, "columns"} for row in rows)
+    assert all(row.columns == {} for row in rows), "no column without a field"
+    assert result.meta.endpoint == endpoint
+    assert result.meta.vintage is None
 
 
 @pytest.fixture

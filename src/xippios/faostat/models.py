@@ -22,6 +22,12 @@ document's schemas of the same names (``tests/fixtures/get_dimensions/QCL.json``
 ``UpdatesResponse`` with ``HistoryUpdate`` is ``get_updates``'s, whose rows the document
 describes under no schema name of their own and no recorded answer holds
 (``tests/fixtures/get_updates/XXX_unknown_domain.json``, an empty list);
+``DefinitionTypesResponse`` with ``DefinitionType`` is the answer of
+``get_definitions_types`` and ``get_definitions_domain``, and ``DefinitionsResponse`` with
+``Definition`` that of ``get_definitions_by_type`` and ``get_definitions_domain_by_type``, four
+operations whose answers the document describes as bare objects, so their fields are those
+that the recorded answers print (``tests/fixtures/get_definitions_domain/QCL.json``,
+``tests/fixtures/get_definitions_by_type/unit.json``);
 ``BulkDownloadsResponse`` with ``BulkDownload`` is ``get_bulkdownloads``'s, whose recorded
 rows hold other keys than the document's (``tests/fixtures/get_bulkdownloads/QCL.json``).
 ``Lang`` is the document's ``lang`` and ``Section`` its ``section``. Each field is upstream's
@@ -43,7 +49,14 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Any
 
-from pydantic import Field, SecretStr, computed_field, model_validator
+from pydantic import (
+    Field,
+    SecretStr,
+    SerializerFunctionWrapHandler,
+    computed_field,
+    model_serializer,
+    model_validator,
+)
 from xippios.core import NamedBy, UpstreamModel, parse_decimal
 
 __all__ = [
@@ -61,6 +74,10 @@ __all__ = [
     "DataResponse",
     "Datasets",
     "DatasetsCatalogue",
+    "Definition",
+    "DefinitionType",
+    "DefinitionTypesResponse",
+    "DefinitionsResponse",
     "Dimension",
     "DimensionsResponse",
     "Domain",
@@ -80,11 +97,11 @@ __all__ = [
 class _KeepsColumns(UpstreamModel):
     """A model that keeps every column no field of its own names in its ``columns``.
 
-    ``DataRecord``, ``CodeItem``, ``HistoryUpdate``, ``BulkRecord`` and ``BulkCode`` share
-    it: each declares ``columns`` itself, last, and the validator below fills it with the
-    keys that no field and no ``validation_alias`` names, under upstream's names, as sent and
-    in the record's order (sdk-core ADR-0028: nothing dropped), so a named column is never
-    there too.
+    ``DataRecord``, ``CodeItem``, ``DefinitionType``, ``Definition``, ``HistoryUpdate``,
+    ``BulkRecord`` and ``BulkCode`` share it: each declares ``columns`` itself, last, and the
+    validator below fills it with the keys that no field and no ``validation_alias`` names,
+    under upstream's names, as sent and in the record's order (sdk-core ADR-0028: nothing
+    dropped), so a named column is never there too.
     """
 
     @model_validator(mode="before")
@@ -666,6 +683,195 @@ class DimensionsResponse(UpstreamModel):
 
     metadata: Metadata
     data: list[Dimension]
+
+
+class DefinitionType(_KeepsColumns):
+    """One type of definitions, as ``get_definitions_types`` and ``get_definitions_domain`` list it.
+
+    The types of all of FAOSTAT's data print ``code`` and ``label`` alone, and a dataset's
+    own ``id`` and ``subdimension_id`` too. The document describes no field of either.
+
+    Attributes:
+        code: The type's code, which ``list_definitions`` takes, e.g. ``"area"``,
+            ``"itemgroup"`` or ``"unit"``.
+        label: Its name in the language asked for, e.g. ``"Country/Region"``.
+        id: What the type belongs to, as printed, ``"item"`` for ``itemfactor`` say, most often
+            the dataset's dimension; ``None`` in the list of all data.
+        subdimension_id: As printed, the same text as ``id`` in the recorded list; ``None``
+            likewise.
+        columns: Every key that the row prints and no field names, under upstream's name, as
+            sent; ``{}`` in the recorded lists.
+    """
+
+    code: str
+    label: str
+    id: str | None = None
+    subdimension_id: str | None = None
+    columns: Mapping[str, Any] = Field(default_factory=dict)
+
+
+class DefinitionTypesResponse(UpstreamModel):
+    """The answer of ``get_definitions_types`` and of ``get_definitions_domain``: the types.
+
+    Attributes:
+        metadata: Processing time, datasource and output type.
+        data: The types in upstream's order, none for a dataset that FAOSTAT does not have.
+    """
+
+    metadata: Metadata
+    data: list[DefinitionType]
+
+
+class Definition(_KeepsColumns):
+    """One definition: what a code, a group's member, a flag or a unit of FAOSTAT stands for.
+
+    A row of ``get_definitions_by_type`` or ``get_definitions_domain_by_type``. Each type
+    prints columns of its own, ``Unit Name`` and ``Description`` for ``unit`` say, which
+    ``docs/upstream/OBSERVED.md`` notes type by type, so every field may be absent: it is
+    ``None`` in Python where the row does not print it, and left out of the served JSON, so a
+    row names the columns of its own type alone. A column that FAOSTAT prints without a text
+    is ``""``. Every column that no field names stays in ``columns`` under upstream's
+    header, so nothing is dropped or renamed (sdk-core ADR-0028). The headers are those of the
+    English answers, the only ones recorded: a header that FAOSTAT translates in another
+    language, as it does a data row's, leaves its text in ``columns``.
+
+    The codes of a country, a donor and their groups are named by the text beside them
+    (``NamedBy``, conventions §4); the M49 and the ISO codes stand beside a country in one
+    type and beside a donor in another, so they carry no mark.
+
+    Attributes:
+        domain_code: The dataset's code, e.g. ``"QCL"``, which the definitions of all data
+            print for the types ``element``, ``indicator``, ``item`` and ``itemgroup``, and a
+            dataset's own definitions do not.
+        domain: The dataset's name, e.g. ``"Bioenergy"``, printed beside its code.
+        abbreviation: An abbreviation, e.g. ``"AAAID"``.
+        definition: What the abbreviation stands for.
+        country_group_code: A group of countries' FAO code, e.g. ``"5100"``.
+        country_group: The group's name, e.g. ``"Africa"``.
+        group_m49_code: The group's M49 code, e.g. ``"002"``, ``""`` where it has none.
+        country_code: An area's FAO code, e.g. ``"231"``, the one that ``area`` filters by.
+        country: The area's name, e.g. ``"United States of America"``.
+        donor_group_code: A group of donors' code, e.g. ``"702"``.
+        donor_group: The group's name, e.g. ``"All Donors"``.
+        donor_code: A donor's code, e.g. ``"1001"``.
+        donor: The donor's name, e.g. ``"Adaptation Fund"``.
+        m49_code: The M49 code of the country or the donor in the row, e.g. ``"004"``.
+        iso2_code: Its two-letter ISO code, e.g. ``"AF"``; ``"F1001"``, no ISO code, for the
+            donor Adaptation Fund.
+        iso3_code: Its three-letter ISO code, e.g. ``"AFG"``, likewise.
+        start_year: The first year printed for an area, e.g. ``"1992"``, else ``""``.
+        end_year: The last year printed for an area, e.g. ``"1999"``, else ``""``.
+        element_code: An element's code as the data rows print it, e.g. ``"5510"``, not the code
+            that ``element`` filters by, ``"2510"``, which ``list_codes`` lists.
+        element: The element's name, e.g. ``"Production"``.
+        unit: The element's unit, e.g. ``"ha"``.
+        indicator_code: An indicator's code, e.g. ``"8006"``.
+        indicator: The indicator's name.
+        item_group_code: A group of items' code, e.g. ``"QC"``.
+        item_group: The group's name, e.g. ``"Crops, primary"``.
+        item_code: An item's FAO code, e.g. ``"15"``, the one that ``item`` filters by.
+        item: The item's name, e.g. ``"Wheat"``.
+        factor: The factor printed beside the item in its group, e.g. ``Decimal("0.35")``,
+            the one column that FAOSTAT prints as a number.
+        cpc_code: The item's code in the Central Product Classification, e.g. ``"01929.07"``.
+        hs_code: Its codes in the Harmonized System, a text of one or several, e.g.
+            ``"470321, 470329"``, or ``""``.
+        hs07_code: Its codes in the Harmonized System of 2007, likewise.
+        hs12_code: Its codes in the Harmonized System of 2012, likewise.
+        purpose_group_code: A group of purposes' code, e.g. ``"311"``.
+        purpose_group: The group's name, e.g. ``"Agriculture"``.
+        purpose_code: A purpose's code, e.g. ``"31164"``.
+        purpose: The purpose's name, e.g. ``"Agrarian reform"``.
+        flag: A flag, e.g. ``"A"``.
+        flags: The flag's meaning, e.g. ``"Official figure"``.
+        unit_name: A unit as the rows print it, e.g. ``"An"``, its meaning in ``description``.
+        glossary_code: A term's code, e.g. ``"99090"``.
+        glossary: The term, e.g. ``"Area sown"``, its meaning in ``description``.
+        year_code: A year's code, e.g. ``"1961"``.
+        year: The year, e.g. ``"1961"``.
+        description: What the element, the indicator, the item, the purpose, the term or the unit
+            means, or ``""`` where FAOSTAT prints none.
+        columns: Every column that the row prints and no field names, under upstream's
+            header, as sent; ``{}`` in the recorded answers, whose columns are all named.
+    """
+
+    domain_code: str | None = Field(default=None, validation_alias="Domain Code")
+    domain: str | None = Field(default=None, validation_alias="Domain")
+    abbreviation: str | None = Field(default=None, validation_alias="Abbreviation")
+    definition: str | None = Field(default=None, validation_alias="Definition")
+    country_group_code: Annotated[str | None, NamedBy("country_group")] = Field(
+        default=None, validation_alias="Country Group Code"
+    )
+    country_group: str | None = Field(default=None, validation_alias="Country Group")
+    group_m49_code: str | None = Field(default=None, validation_alias="Group M49 Code")
+    country_code: Annotated[str | None, NamedBy("country")] = Field(
+        default=None, validation_alias="Country Code"
+    )
+    country: str | None = Field(default=None, validation_alias="Country")
+    donor_group_code: Annotated[str | None, NamedBy("donor_group")] = Field(
+        default=None, validation_alias="Donor Group Code"
+    )
+    donor_group: str | None = Field(default=None, validation_alias="Donor Group")
+    donor_code: Annotated[str | None, NamedBy("donor")] = Field(
+        default=None, validation_alias="Donor Code"
+    )
+    donor: str | None = Field(default=None, validation_alias="Donor")
+    m49_code: str | None = Field(default=None, validation_alias="M49 Code")
+    iso2_code: str | None = Field(default=None, validation_alias="ISO2 Code")
+    iso3_code: str | None = Field(default=None, validation_alias="ISO3 Code")
+    start_year: str | None = Field(default=None, validation_alias="Start Year")
+    end_year: str | None = Field(default=None, validation_alias="End Year")
+    element_code: str | None = Field(default=None, validation_alias="Element Code")
+    element: str | None = Field(default=None, validation_alias="Element")
+    unit: str | None = Field(default=None, validation_alias="Unit")
+    indicator_code: str | None = Field(default=None, validation_alias="Indicator Code")
+    indicator: str | None = Field(default=None, validation_alias="Indicator")
+    item_group_code: str | None = Field(default=None, validation_alias="Item Group Code")
+    item_group: str | None = Field(default=None, validation_alias="Item Group")
+    item_code: str | None = Field(default=None, validation_alias="Item Code")
+    item: str | None = Field(default=None, validation_alias="Item")
+    factor: Decimal | None = Field(default=None, validation_alias="Factor")
+    cpc_code: str | None = Field(default=None, validation_alias="CPC Code")
+    hs_code: str | None = Field(default=None, validation_alias="HS Code")
+    hs07_code: str | None = Field(default=None, validation_alias="HS07 Code")
+    hs12_code: str | None = Field(default=None, validation_alias="HS12 Code")
+    purpose_group_code: str | None = Field(default=None, validation_alias="Purpose Group Code")
+    purpose_group: str | None = Field(default=None, validation_alias="Purpose Group")
+    purpose_code: str | None = Field(default=None, validation_alias="Purpose Code")
+    purpose: str | None = Field(default=None, validation_alias="Purpose")
+    flag: str | None = Field(default=None, validation_alias="Flag")
+    flags: str | None = Field(default=None, validation_alias="Flags")
+    unit_name: str | None = Field(default=None, validation_alias="Unit Name")
+    glossary_code: str | None = Field(default=None, validation_alias="Glossary Code")
+    glossary: str | None = Field(default=None, validation_alias="Glossary")
+    year_code: str | None = Field(default=None, validation_alias="Year Code")
+    year: str | None = Field(default=None, validation_alias="Year")
+    description: str | None = Field(default=None, validation_alias="Description")
+    columns: Mapping[str, Any] = Field(default_factory=dict)
+
+    # No return annotation, on purpose: pydantic then reads the schema of a dump from the
+    # fields, each an optional property, where ``-> Any`` would make it a dump of any shape.
+    @model_serializer(mode="wrap")
+    def _printed_columns(self, handler: SerializerFunctionWrapHandler):  # type: ignore[no-untyped-def]  # noqa: ANN202
+        """The dump, each field left out whose column the row does not print."""
+        dumped = handler(self)
+        if isinstance(dumped, dict):
+            for name in type(self).model_fields:
+                if name not in self.model_fields_set:
+                    dumped.pop(name, None)
+        return dumped
+
+
+class DefinitionsResponse(UpstreamModel):
+    """The answer of ``get_definitions_by_type`` and of ``get_definitions_domain_by_type``.
+
+    Attributes:
+        metadata: Processing time, datasource and output type.
+        data: The type's definitions in upstream's order.
+    """
+
+    metadata: Metadata
+    data: list[Definition]
 
 
 class HistoryUpdate(_KeepsColumns):

@@ -1,0 +1,45 @@
+{
+  "recorded_at": "2026-12-25T07:08:25.181174Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/fr/definitions/types"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 12,\"datasource\": \"PRODUCTION\",\"output_type\": \"OBJECTS\"},\"data\": [{\"code\":\"abbreviation\",\"label\":\"Abr\u00e9viations\"},{\"code\":\"donor\",\"label\":\"Donateur\"},{\"code\":\"element\",\"label\":\"\u00c9l\u00e9ment\"},{\"code\":\"donorgroup\",\"label\":\"Groupe de donateurs\"},{\"code\":\"areagroup\",\"label\":\"Groupe de pays\"},{\"code\":\"itemgroup\",\"label\":\"Groupe de produits\"},{\"code\":\"purposegroup\",\"label\":\"Groupe d\\u0027Objectifs\"},{\"code\":\"indicator\",\"label\":\"Indicateur\"},{\"code\":\"purpose\",\"label\":\"Objectif\"},{\"code\":\"area\",\"label\":\"Pays/R\u00e9gion\"},{\"code\":\"item\",\"label\":\"Produit\"},{\"code\":\"flag\",\"label\":\"Symboles\"},{\"code\":\"unit\",\"label\":\"Unit\u00e9s\"}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Fri, 25 Dec 2026 07:08:27 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Miss from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 bc2f3ba3eac4faccaa0eab0847770130.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 200
+  }
+}

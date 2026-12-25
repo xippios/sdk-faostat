@@ -561,7 +561,7 @@ def openapi_lang() -> tuple[str, list[str]]:
 
 
 def test_lang_holds_the_values_of_the_openapi_document() -> None:
-    """``Lang``, written by hand, holds the ``lang`` schema's values in its order, and both
+    """``Lang``, written by hand, holds the ``lang`` schema's values in its order, and the
     tasks that take it take its default (sdk-core ADR-0061, decision 12)."""
     default, values = openapi_lang()
     assert [member.value for member in Lang] == values
@@ -569,6 +569,8 @@ def test_lang_holds_the_values_of_the_openapi_document() -> None:
         tasks.get_data,
         tasks.get_series,
         tasks.list_codes,
+        tasks.list_definition_types,
+        tasks.list_definitions,
         tasks.list_dimensions,
         tasks.list_domains,
     ):
@@ -629,9 +631,9 @@ def test_full_adds_parameter_and_options_alone() -> None:
 def test_the_scope_cites_the_issue_of_get_dimensions_three_parameters() -> None:
     """A documented parameter that a caller cannot set stands while the README's Scope names it
     with its public issue (conventions §2, sdk-core ADR-0060 decision 8): ``datasource``,
-    ``get_updates``'s and ``get_bulkdownloads``'s ``domain_code`` in the query,
-    ``List1Codes`` to ``List9Codes`` and ``get_dimensions``'s three, ``full``,
-    ``report_code`` and ``domain_code``, which
+    ``get_updates``'s and ``get_bulkdownloads``'s ``domain_code`` in the query, the query
+    parameters of the definitions, ``List1Codes`` to ``List9Codes`` and
+    ``get_dimensions``'s three, ``full``, ``report_code`` and ``domain_code``, which
     https://github.com/xippios/sdk-faostat/issues/114 holds."""
     text = README.read_text(encoding="utf-8")
     scope = " ".join(text.split("\n## Scope\n", 1)[1].split("\n## ", 1)[0].split())
@@ -640,8 +642,9 @@ def test_the_scope_cites_the_issue_of_get_dimensions_three_parameters() -> None:
     assert groups, "the three stand last of what the Scope leaves out"
     assert all(f"`{name}`" in three for name in ("full", "report_code", "domain_code"))
     assert ISSUE.findall(three) == ["114"]
-    assert ISSUE.findall(" ".join(groups)) == ["72", "132", "133", "22"], (
-        "datasource, get_updates's and get_bulkdownloads's domain_code, then List1Codes"
+    assert ISSUE.findall(" ".join(groups)) == ["72", "132", "133", "134", "22"], (
+        "datasource, get_updates's and get_bulkdownloads's domain_code, the definitions' "
+        "domain_code, type and output_type, then List1Codes"
     )
 
 

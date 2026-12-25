@@ -200,6 +200,23 @@ Probe: 2026-10-29, `get_data`; samples `tests/fixtures/get_data/no_filter_500.js
 `tests/fixtures/get_code_list/item_MDDW_lacking_dimension_500.json` and
 `tests/fixtures/get_code_list/year_FS_lacking_dimension_500.json`.
 
+### A type of definitions that the list lacks is refused, and an unknown dataset is not
+
+`definitions/types/xxx`, a type that `definitions/types` does not list, answered HTTP 500 with
+an empty body. So did `definitions/domain/QCL/<type>` for each of the six types that
+`definitions/types` lists and `definitions/domain/QCL` does not: `abbreviation`, `donor`,
+`donorgroup`, `indicator`, `purpose` and `purposegroup`. The list of types of an unknown
+dataset, `definitions/domain/XXX`, answered HTTP 200 with an empty `data`. No type of an
+unknown dataset was asked, nor `glossary`, `itemfactor` or `year`, which QCL's list names, of
+all data, nor a type with a slash, which a path carries as `%2F`.
+
+Probe: 2026-12-25, `get_definitions_by_type`, one request, `get_definitions_domain_by_type`,
+six, and `get_definitions_domain`, one; samples
+`tests/fixtures/get_definitions_by_type/xxx_unknown_type_500.json`,
+`tests/fixtures/get_definitions_domain_by_type/QCL_purpose_lacking_type_500.json` and
+`tests/fixtures/get_definitions_domain/XXX_unknown_domain.json`. The other five answers were
+read and are not in the repository.
+
 ### The update history of a dataset is refused
 
 `updates/QCL/` answered HTTP 500 with an empty body, in `en` and in `fr`. So did
@@ -433,6 +450,77 @@ group with a subgroup was asked, nor `whitelist` or `blacklist`.
 
 Probe: 2026-12-25, `get_domains`, two requests, whose answers were read and are not in the
 repository; `groupsanddomains`'s in `tests/fixtures/get_groupsanddomains/all.json`.
+
+### Each type of definitions prints columns of its own
+
+`definitions/types` answered 13 types, each with a `code` and a `label`, and
+`definitions/types/<type>` answered each of them. Within one answer every row has the same
+columns, each a text, `""` where there is none, but `Factor`, a JSON number:
+
+- `abbreviation`, 100 rows: `Abbreviation`, `Definition`.
+- `area`, 374: `Country Code`, `Country`, `M49 Code`, `ISO2 Code`, `ISO3 Code`, `Start Year`,
+  `End Year`.
+- `areagroup`, 2,551, one for each member of a group: `Country Group Code`, `Country Group`,
+  `Group M49 Code`, `Country Code`, `Country`, `M49 Code`, `ISO2 Code`, `ISO3 Code`.
+- `donor`, 192: `Donor Code`, `Donor`, `M49 Code`, `ISO2 Code`, `ISO3 Code`.
+- `donorgroup`, 376: `Donor Group Code`, `Donor Group` and the five of `donor`.
+- `element`, 510 in 66 datasets: `Domain Code`, `Domain`, `Element Code`, `Element`, `Unit`,
+  `Description`.
+- `flag`, 14: `Flag`, `Flags`.
+- `indicator`, 290 in 11 datasets: `Domain Code`, `Domain`, `Indicator Code`, `Indicator`,
+  `Description`.
+- `item`, 4,741 in 56 datasets: `Domain Code`, `Domain`, `Item Code`, `Item`, `Description`,
+  `CPC Code`, `HS Code`, `HS07 Code`, `HS12 Code`.
+- `itemgroup`, 9,612 in 35 datasets: `Domain Code`, `Domain`, `Item Group Code`, `Item Group`,
+  `Item Code`, `Item`, `Factor`, `CPC Code`, `HS Code`, `HS07 Code`, `HS12 Code`.
+- `purpose`, 56: `Purpose Code`, `Purpose`, `Description`.
+- `purposegroup`, 51: `Purpose Group Code`, `Purpose Group`, `Purpose Code`, `Purpose`.
+- `unit`, 65: `Unit Name`, `Description`.
+
+The document describes the four answers of the definitions as bare objects. The largest were
+`itemgroup`'s with 2,542,748 bytes and `item`'s with 1,837,618, and `definitions/types` held
+610. In French the list names the same 13 codes with translated labels, in the order of those
+labels. No type's definitions were asked in French or Spanish, so whether their headers are
+translated, as a data row's are, is open. No request carried a query.
+
+Probe: 2026-12-25, `get_definitions_types`, two requests, and `get_definitions_by_type`,
+thirteen; samples `tests/fixtures/get_definitions_types/all.json` and `all_fr.json` there, and
+under `tests/fixtures/get_definitions_by_type/` those of `abbreviation`, `donor`, `flag`,
+`purpose`, `purposegroup` and `unit`. The other seven answers were read and are not in the
+repository.
+
+### A dataset's types of definitions are its own
+
+`definitions/domain/QCL` answered ten types, each with an `id` and a `subdimension_id`, the
+same text twice, beside its `code` and `label`. Seven stand in `definitions/types` too:
+`area`, `areagroup`, `element`, `item`, `itemgroup`, `flag` and `unit`. Three do not:
+`itemfactor`, `year` and `glossary`.
+
+`definitions/domain/QCL/<type>` answered each of the ten. The seven print the columns that
+they print for all data, without `Domain Code` and `Domain`. `itemfactor` prints `Item Group
+Code`, `Item Group`, `Item Code`, `Item`, `Element Code`, `Element` and `Factor` (49 rows),
+`year` prints `Year Code` and `Year` (64), and `glossary` `Glossary Code`, `Glossary` and
+`Description` (21). The largest was `areagroup`'s with 167,908 bytes.
+
+QCL's rows of `element` (19), `item` (302) and `itemgroup` (746) are those that the
+definitions of all data print for the dataset QCL, and its rows of `area` (244), `flag` (5)
+and `unit` (11) stand among theirs. Of its 905 rows of `areagroup`, 898 do. The other seven
+are five members of the group 5815 and two of the group 5817, which the answer for all data
+does not name in those groups.
+
+The definitions of `element` hold the codes that the rows print, `5510` for one, and none of
+the codes that `codes/element/QCL` lists (`2510`). The codes of `area` and `item` are the
+filter's, but not all of them: the definitions hold 244 of the 278 codes that `codes/area/QCL`
+listed on 2026-10-29, and 302 of the 333 of `codes/item/QCL`. Each of the 34 and the 31 that
+they lack ends in `>` and stands for a list of others (`5000>` World > (List)).
+
+Probe: 2026-12-25, `get_definitions_domain`, one request, and
+`get_definitions_domain_by_type`, ten; samples
+`tests/fixtures/get_definitions_domain/QCL.json` and, under
+`tests/fixtures/get_definitions_domain_by_type/`, `QCL_area.json`, `QCL_element.json`,
+`QCL_glossary.json`, `QCL_itemfactor.json` and `QCL_year.json`. The other five answers were
+read and are not in the repository. The code lists beside them are
+`tests/fixtures/get_code_list/area_QCL.json`, `item_QCL.json` and `element_QCL.json` there.
 
 ## Access
 
