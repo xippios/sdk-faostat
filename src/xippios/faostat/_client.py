@@ -49,10 +49,10 @@ one filter.`` to ``InvalidRequestError`` and ``Index: 0, Size: 0``, an unknown d
 lists (``getCodeList``) answer an unknown dataset, an unknown dimension and a dimension
 that the dataset lacks alike, with HTTP 500 and no body, which ``classify`` maps to
 ``NotFoundError`` too, so core's client does not ask again; ``tasks.list_dimensions`` and
-``tasks.list_codes`` then read which it was. The definitions of a type
-(``get_definitions_by_type`` and ``get_definitions_domain_by_type``) answer a type that their
-list lacks in the same way, mapped so too, and ``tasks.list_definitions`` then reads that
-list. Everything else falls through to core's status mapping: the 401 ``Missing
+``tasks.list_codes`` then read which it was, or that it was none of the three. The definitions
+of a type (``get_definitions_by_type`` and ``get_definitions_domain_by_type``) answer a type
+that their list lacks in the same way, mapped so too, and ``tasks.list_definitions`` then reads
+that list. Everything else falls through to core's status mapping: the 401 ``Missing
 Authorization Header`` and the 403 ``Authentication Failed`` (recorded under
 ``tests/fixtures/get_data/``) are ``AuthError`` there.
 
@@ -133,14 +133,16 @@ _STRUCTURE_PATH = re.compile(
     re.escape(httpx.URL(BASE_URL).path) + r"/[^/]+/(?:dimensions/[^/]+|codes/[^/]+/[^/]+)/?"
 )
 """``get_dimensions``'s and ``getCodeList``'s paths, ``/{lang}/dimensions/{domain_code}`` and
-``/{lang}/codes/{dimension_id}/{domain_code}`` under ``BASE_URL``."""
+``/{lang}/codes/{dimension_id}/{domain_code}`` under ``BASE_URL``. Matched on the path as sent,
+in which a slash of a code or an id is ``%2F``: in the decoded one ``a/b`` would be two
+segments."""
 _DEFINITIONS_PATH = re.compile(
     re.escape(httpx.URL(BASE_URL).path) + r"/[^/]+/definitions/(?:types/[^/]+|domain/[^/]+/[^/]+)/?"
 )
 """``get_definitions_by_type``'s and ``get_definitions_domain_by_type``'s paths,
 ``/{lang}/definitions/types/{type}`` and ``/{lang}/definitions/domain/{domain_code}/{type}``
-under ``BASE_URL``, and neither list of types. Matched on the path as sent, in which a slash
-of a type is ``%2F``: in the decoded one ``Country/Region`` would be two segments."""
+under ``BASE_URL``, and neither list of types. Matched on the path as sent too, for a type with
+a slash, ``Country/Region`` say."""
 CACHE_LIFETIMES: dict[str, float | None] = {
     "/": 300.0,
     **{
@@ -340,7 +342,8 @@ def classify(response: httpx.Response) -> XippiosError | None:
         return _login_refused(response)
     if response.status_code != 500:
         return None
-    if _STRUCTURE_PATH.fullmatch(request.url.path) and not response.content.strip():
+    path_sent = request.url.raw_path.partition(b"?")[0].decode("ascii")
+    if _STRUCTURE_PATH.fullmatch(path_sent) and not response.content.strip():
         return NotFoundError(
             f"FAOSTAT answered {request_description(response)} with HTTP 500 and no body, as "
             "it answers an unknown dataset, an unknown dimension and a dimension that the "
@@ -349,7 +352,6 @@ def classify(response: httpx.Response) -> XippiosError | None:
             f"{tool_name(SOURCE, 'list_dimensions')})",
             source=SOURCE,
         )
-    path_sent = request.url.raw_path.partition(b"?")[0].decode("ascii")
     if _DEFINITIONS_PATH.fullmatch(path_sent) and not response.content.strip():
         return NotFoundError(
             f"FAOSTAT answered {request_description(response)} with HTTP 500 and no body, as "

@@ -137,10 +137,16 @@ and no body, which ``_client.classify`` maps to ``NotFoundError`` without a seco
 one place that maps it (conventions §6), since each answer recorded so is such a refusal.
 The task then reads the
 list of domains, whose datasets are its rows but the subgroups, and, for a code list, the
-dataset's structure in English, both through the cache, to tell which it refused: a dataset
-or a dimension that they lack is ``NotFoundError`` naming the closest and the task that
-lists them, and where both name it, the error is ``classify``'s, raised as it came
-(conventions §5). ``meta.vintage`` is ``None``, as neither answer carries a release.
+dataset's structure in English, both through the cache, to tell which it refused. A dataset
+or a dimension that they lack, one with a slash among them, which is sent quoted as one
+segment, is ``NotFoundError`` naming the closest and the task that lists them. One that they
+name is right, so the empty HTTP 500 is ``UpstreamError``, a failure of FAOSTAT's, whose text
+says that the list names it, as ``list_definitions`` raises it for a type
+(https://github.com/xippios/sdk-faostat/issues/144); FAOSTAT was not seen to refuse so what
+its lists name. A structure refused after its dataset's code list is judged so too, and its
+``UpstreamError`` raised, since no dimension can be told without it. An HTTP 404, which
+FAOSTAT was not seen to answer there, is core's ``NotFoundError``, raised as it came, with no
+list read. ``meta.vintage`` is ``None``, as neither answer carries a release.
 
 ``list_definitions`` answers what the codes, the groups, the units, the flags and the terms
 of FAOSTAT stand for, one type at a time, and ``list_definition_types`` the types, each of all
@@ -1571,28 +1577,52 @@ async def _no_dataset(
     )
 
 
+def _refused_though_listed(asked: str, lacking: str, listed: str, right: str) -> UpstreamError:
+    """``UpstreamError`` for an empty HTTP 500 to what FAOSTAT's own lists name.
+
+    FAOSTAT answers so what it lacks, but what its list names is right, and the failure
+    FAOSTAT's. The message is worded for ``classify``'s refusal alone, which core's client does
+    not try again, though it can have tried another 5xx before it.
+
+    Args:
+        asked: The request, as ``_sent`` names it.
+        lacking: What FAOSTAT answers with an empty HTTP 500, ``a type that it lacks`` say.
+        listed: What the lists read after the answer name, as a clause.
+        right: What is right by them, with its verb, ``the type is`` say.
+    """
+    return UpstreamError(
+        f"500 from {asked}: FAOSTAT answered with no body, as it answers {lacking}, but "
+        f"{listed}, so {right} right and the failure is FAOSTAT's. This HTTP 500 was not tried "
+        "again; ask again later.",
+        status=500,
+        body="",
+        source=SOURCE,
+    )
+
+
 async def list_dimensions_async(
     domain_code: str, *, full: bool = False, lang: Lang = Lang.EN
 ) -> Result[list[Dimension]]:
     """List a FAOSTAT dataset's dimensions, the names its data is filtered by, and their parts.
 
     One request to get_dimensions, kept for a day. Each dimension's id is the name to
-    filter the dataset's data by and the dimension_id list_codes takes: QCL's area,
-    element, item and year, PP's month, FS's year3 in place of year. Its parts are code
-    lists of their own, which list_codes takes too, each with its coding systems. full=True
-    about doubles the answer: it adds parameter, FAOSTAT's internal name (List1Codes), which
-    filters nothing, and options, the settings of the portal's form. FAOSTAT answers an
-    unknown dataset with HTTP 500 and no body, which raises NotFoundError, naming the closest
-    of the list of domains, read next. A call sends the structure and, after that answer, the
-    list of domains, each tried up to four times, eight requests at most, a login where the
-    process holds no token, and a login and the request again where FAOSTAT refuses with 401
-    or 403.
+    filter the data by and the dimension_id list_codes takes: QCL's area, element, item and
+    year, PP's month, FS's year3 in place of year. Its parts are code lists of their own,
+    which list_codes takes too, each with its coding systems. full=True about doubles the
+    answer: it adds parameter, FAOSTAT's internal name (List1Codes), which filters nothing,
+    and options, the portal's form settings. FAOSTAT answers an unknown dataset with HTTP
+    500 and no body; the list of domains is then read: a dataset it lacks raises
+    NotFoundError naming the closest, one it names UpstreamError, FAOSTAT's failure. A call
+    sends the structure and, after that answer, the list, each tried up to four times, eight
+    requests at most, a login where the process holds no token, and a login and the request
+    again where FAOSTAT refuses with 401 or 403.
 
     Args:
         domain_code: The dataset's code, as ``list_domains`` lists it, e.g. ``"QCL"``
             (Crops and livestock products), ``"PP"`` (Producer Prices), ``"MDDW"``
             (Minimum Dietary Diversity for Women) or ``"FS"`` (Suite of Food Security
-            Indicators). An empty text, ``"."`` or ``".."`` is refused before sending.
+            Indicators). One with a slash is asked for once, as one code, and raises
+            ``NotFoundError``. An empty text, ``"."`` or ``".."`` is refused before sending.
         full: ``True`` adds to each dimension and each part its ``parameter``, the
             ``List1Codes`` that FAOSTAT ignores as a filter, and to each part its
             ``options``, how the portal's form shows it. ``False``, FAOSTAT's default,
@@ -1606,11 +1636,15 @@ async def list_dimensions_async(
             language.value, domain_code, full=True if full else None
         )
     except NotFoundError as error:
-        asked = _sent(api.get_dimensions.dimensions_path(language.value, domain_code))
-        refused = await _no_dataset(domain_code, asked)
-        if refused is None:
+        if not refused_empty(error):
             raise
-        raise refused from error
+        asked = _sent(api.get_dimensions.dimensions_path(language.value, domain_code))
+        unknown = await _no_dataset(domain_code, asked)
+        if unknown is not None:
+            raise unknown from error
+        raise _refused_though_listed(
+            asked, "a dataset that it lacks", _dataset_listed(domain_code), "the dataset is"
+        ) from error
     meta = ResultMeta(
         source=SOURCE,
         endpoint=api.get_dimensions.ENDPOINT,
@@ -1648,30 +1682,36 @@ def _no_dimension(
 
 async def _refused_code_list(
     domain_code: str, dimension_id: str, lang: Lang
-) -> NotFoundError | None:
-    """The dataset or the dimension that FAOSTAT's empty HTTP 500 to a code list refused.
+) -> NotFoundError | UpstreamError:
+    """What FAOSTAT's empty HTTP 500 to a code list means, as its own lists tell.
 
     The list of domains first, then the dataset's structure in English, both through the
     client's cache: a dataset that the list lacks, or a dimension that the structure names
-    neither as a dimension nor as a part, is ``NotFoundError`` naming the closest. ``None``
-    where both name it, or where the structure is refused alike: neither read then says more
-    than ``classify``'s ``NotFoundError`` for the code list, which the task raises as it came.
+    neither as a dimension nor as a part, is ``NotFoundError`` naming the closest. Where both
+    name what was asked for, it is ``UpstreamError``, a failure of FAOSTAT's.
+
+    Raises:
+        UpstreamError: FAOSTAT refused the structure too, as ``list_dimensions`` raises it for
+            a dataset that the list of domains names.
+        NotFoundError: The structure answered an HTTP 404, core's error, as it came.
     """
     asked = _sent(api.get_code_list.code_list_path(lang.value, dimension_id, domain_code))
-    refused = await _no_dataset(domain_code, asked)
-    if refused is not None:
-        return refused
-    try:
-        structure = await api.get_dimensions.get_dimensions(LANG, domain_code)
-    except NotFoundError:
-        return None
-    dimensions = structure.payload.data
+    unknown = await _no_dataset(domain_code, asked)
+    if unknown is not None:
+        return unknown
+    dimensions = (await list_dimensions_async(domain_code)).data
     known = {dimension.id for dimension in dimensions} | {
         part.id for dimension in dimensions for part in dimension.subdimensions
     }
-    if dimension_id in known:
-        return None
-    return _no_dimension(domain_code, dimension_id, asked, dimensions)
+    if dimension_id not in known:
+        return _no_dimension(domain_code, dimension_id, asked, dimensions)
+    return _refused_though_listed(
+        asked,
+        "a dataset that it lacks or a dimension that the dataset lacks",
+        f"{_dataset_listed(domain_code)}, and the structure of {domain_code} names "
+        f"{dimension_id!r}",
+        "both are",
+    )
 
 
 async def list_codes_async(
@@ -1689,22 +1729,24 @@ async def list_codes_async(
     codes are one per middle year ("20013", 2001 / 2000-2002), not those the rows print.
     A code ending ">" lists others (5000> World > (List)); show_lists=False leaves those
     out. FAOSTAT answers an unknown dataset, an unknown dimension and one the dataset
-    lacks alike, with HTTP 500 and no body, which raises NotFoundError; the list of domains
-    and the dataset's structure are then read, and a dataset or dimension they lack is
-    named with the closest. A call sends the code list
-    and, after that answer, those two, each tried up to four times, twelve requests at most,
-    a login where the process holds no token, and a login and the request again where
-    FAOSTAT refuses with 401 or 403.
+    lacks alike, with HTTP 500 and no body; the list of domains and the dataset's structure
+    are then read: a dataset or dimension they lack raises NotFoundError naming the closest,
+    one they name UpstreamError, FAOSTAT's failure. A call sends the code list and, after
+    that answer, those two, each tried up to four times, twelve requests at most, a login
+    where the process holds no token, and a login and the request again where FAOSTAT
+    refuses with 401 or 403.
 
     Args:
         domain_code: The dataset's code, as ``list_domains`` lists it, e.g. ``"QCL"``
             (Crops and livestock products), ``"MDDW"`` (Minimum Dietary Diversity for
-            Women) or ``"FS"`` (Suite of Food Security Indicators). An empty text,
+            Women) or ``"FS"`` (Suite of Food Security Indicators). One with a slash is
+            asked for once, as one code, and raises ``NotFoundError``. An empty text,
             ``"."`` or ``".."`` is refused before sending.
         dimension_id: A dimension's id or a part's, as ``list_dimensions`` lists them,
             e.g. ``"area"``, ``"countries"``, ``"year"``, ``"month"`` in PP,
-            ``"survey"`` in MDDW or ``"year3"`` in FS; an empty text, ``"."`` or ``".."``
-            is refused before sending.
+            ``"survey"`` in MDDW or ``"year3"`` in FS. One with a slash is asked for once,
+            as one id, and raises ``NotFoundError``. An empty text, ``"."`` or ``".."`` is
+            refused before sending.
         search: Text to look for in the code or the label, ignoring case, e.g.
             ``"united"``, ``"231"`` or ``"2001"``; ``None`` lists every code.
         show_lists: ``True``, upstream's default, lists the codes that stand for a list of
@@ -1727,10 +1769,9 @@ async def list_codes_async(
             language.value, dimension_id, domain_code, show_lists=None if show_lists else False
         )
     except NotFoundError as error:
-        refused = await _refused_code_list(domain_code, dimension_id, language)
-        if refused is None:
+        if not refused_empty(error):
             raise
-        raise refused from error
+        raise await _refused_code_list(domain_code, dimension_id, language) from error
     found = [code for code in answer.payload.data if matches(search, code.code, code.label)]
     meta = ResultMeta(
         source=SOURCE,
@@ -1833,13 +1874,8 @@ async def _refused_definitions(
         return await _no_dataset(domain_code, asked, answered)
     read = "its list of types" if domain_code is None else "the dataset's list of types"
     if type in types and answered == EMPTY_500:
-        return UpstreamError(
-            f"500 from {asked}: FAOSTAT answered with no body, as it answers a type that it "
-            f"lacks, but {read}, read next, names {type!r}, so the type is right and the "
-            "failure is FAOSTAT's. This HTTP 500 was not tried again; ask again later.",
-            status=500,
-            body="",
-            source=SOURCE,
+        return _refused_though_listed(
+            asked, "a type that it lacks", f"{read}, read next, names {type!r}", "the type is"
         )
     if type in types or not types:
         return None
