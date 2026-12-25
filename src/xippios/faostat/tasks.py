@@ -172,8 +172,8 @@ describes them, so ``models.definitions_in`` reads a row by the places of its co
 the type's English answer, and a row has the same fields in each language. An answer with other
 columns than those, or with a header that reads the same in both languages at another place, or
 of a type that was not recorded, stays in ``columns`` whole, under FAOSTAT's headers. The keys
-of the list of types are the same in every language. ``meta.vintage`` is ``None``, as no answer
-carries a release.
+of the list of types are the same in French as in English. ``meta.vintage`` is ``None``, as no
+answer carries a release.
 
 ``get_metadata`` answers what FAOSTAT says of one dataset as a whole, from ``get_metadata``
 (``api.get_metadata``), in the language given and cached for five minutes: the numbered

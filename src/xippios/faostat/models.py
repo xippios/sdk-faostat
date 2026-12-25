@@ -1063,9 +1063,10 @@ def definitions_in(lang: str, headers: Sequence[str]) -> type[DefinitionsRespons
     An English row is read by its headers, which are the fields' own. In another language
     FAOSTAT translates the headers and keeps the order of the columns. The answer has no
     ``metadata.dsd``, by which ``DataResponse`` reads a translated data row, and the words of a
-    header do not tell its column: a French one was seen in Spanish and with another column's
-    meaning (``docs/upstream/OBSERVED.md``). So a row is read by its columns' places. Another
-    order is noticed where a header that reads the same in both languages shows it.
+    header do not tell its column: ``area``'s year columns print one header in the wrong language
+    and with the other's meaning (``docs/upstream/OBSERVED.md``). So a row is read by its
+    columns' places. Another order is noticed where a header that reads the same in both
+    languages shows it, as ``Description`` can in French and no recorded header in Spanish.
 
     Args:
         lang: The language asked for, e.g. ``"fr"``.

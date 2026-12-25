@@ -565,35 +565,38 @@ read and are not in the repository. The code lists beside them are
 
 ### The language translates the definitions' headers and keeps their places
 
-`fr/definitions/types/<type>` answered each of the 13 types, and `fr/definitions/domain/QCL/<type>`
-`flag`, `glossary`, `itemfactor` and `year`. Each answer has the columns of the English one, in
-the same number and order, under French headers: `Symbole` and `Symboles` for `Flag` and `Flags`,
-`Code Produit` and `Produit` for `Item Code` and `Item`, `Coefficient` for `Factor`. `Description`
-alone reads the same in both. In Spanish, `es/definitions/types/flag` printed `Símbolo` and
-`Símbolos`. The codes, the flags, the factors and the years of each column are those of the
-English column at its place. The answers' `metadata` holds no `dsd`, so nothing in them describes
-a column but its header.
+`fr/definitions/types/<type>` and `es/definitions/types/<type>` answered each of the 13 types,
+`fr/definitions/domain/QCL/<type>` each of QCL's ten, and `es/definitions/domain/QCL/<type>`
+`glossary`, `itemfactor` and `year`. Each answer has the columns of the English one, in the same
+number and order, under translated headers: `Symbole` and `Símbolo` for `Flag`, `Code Produit`
+and `Código del producto` for `Item Code`, `Coefficient` and `Coeficiente` for `Factor`. The
+French `Description` alone reads as in English, and no Spanish header does. The codes, the
+flags, the factors and the years of each column are those of the English column at its place.
+The answers' `metadata` holds no `dsd`, so nothing in them describes a column but its header.
 
-A header's words do not tell its column. The seventh header of the French `area` is Spanish,
-`Año de inicio`, "start year", and its column holds what English prints under `End Year`, beside
-`Année de début` for `Start Year`.
+A header's words do not tell its column. `area` prints a year's header in the wrong language and
+with the wrong meaning in both. Its places keep the English order, the start years sixth and the
+end years seventh:
 
-The number of rows differs by language in one type: `unit` holds 68 in French and 65 in English.
-Its names are translated, such as `tonnes` for `t`, as are the abbreviations. Every other answer
-has as many rows as its English one.
+| English | French | Spanish |
+| --- | --- | --- |
+| `Start Year` | `Année de début`, "start year" | `Année de fin`, French for "end year" |
+| `End Year` | `Año de inicio`, Spanish for "start year" | `Año final`, "end year" |
+
+The number of rows differs by language in one type: `unit` holds 68 in French and in Spanish and
+65 in English. Its names are translated, such as `tonnes` for `t`, as are the abbreviations.
+Every other answer has as many rows as its English one, but many stand in another order:
+`purpose` in Spanish in that of its translated names.
 
 The list of a dataset's types keeps its keys, as the list of all types does:
 `fr/definitions/domain/QCL` answered the ten types under `code`, `label`, `id` and
-`subdimension_id`, the labels alone in French. No type but `flag` was asked in Spanish, none of
-QCL's other six in French, and no other dataset in either.
+`subdimension_id`, the labels alone in French. Neither list was asked in Spanish, nor were QCL's
+other seven types, and no other dataset was asked in either language.
 
-Probe: 2026-12-25, `get_definitions_by_type`, fourteen requests,
-`get_definitions_domain_by_type`, four, and `get_definitions_domain`, one; samples
-`tests/fixtures/get_definitions_domain/QCL_fr.json`, under
-`tests/fixtures/get_definitions_by_type/` `flag_es.json` and those of `abbreviation`, `donor`,
-`flag`, `purpose`, `purposegroup` and `unit` that end in `_fr`, and under
-`tests/fixtures/get_definitions_domain_by_type/` `QCL_glossary_fr.json`,
-`QCL_itemfactor_fr.json` and `QCL_year_fr.json`. The other eight answers were read and are not in
+Probe: 2026-12-25, `get_definitions_by_type`, 26 requests, `get_definitions_domain_by_type`, 13,
+and `get_definitions_domain`, one; samples `tests/fixtures/get_definitions_domain/QCL_fr.json`,
+and the files that end in `_fr` or `_es` under `tests/fixtures/get_definitions_by_type/` and
+`tests/fixtures/get_definitions_domain_by_type/`. The other 19 answers were read and are not in
 the repository.
 
 ### A dataset's metadata is a numbered list of texts
