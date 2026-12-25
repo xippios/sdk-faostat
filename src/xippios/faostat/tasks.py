@@ -107,10 +107,11 @@ Every task takes the domain by FAOSTAT's name for it, ``domain_code``, positiona
 ``list_codes`` the dimension after it by ``getCodeList``'s ``dimension_id``, and
 ``download_dataset`` the catalogue's ``dataset_code``; every other argument is keyword-only
 (conventions §2). The tasks that send ``domain_code`` in a path, ``get_data``,
-``get_series``, ``count_data``, ``list_dimensions`` and ``list_codes``, refuse an empty
-text, ``.`` and ``..`` before any request, since the request would ask for another path
-than the operation's (https://github.com/xippios/sdk-faostat/issues/108). Every refusal
-before a request says that nothing was sent (conventions §5).
+``get_series``, ``count_data``, ``list_dimensions``, ``list_codes`` and
+``list_bulk_downloads``, refuse an empty text, ``.`` and ``..`` before any request, since
+the request would ask for another path than the operation's
+(https://github.com/xippios/sdk-faostat/issues/108). Every refusal before a request says
+that nothing was sent (conventions §5).
 
 ``list_domains`` answers from ``get_groupsanddomains``, every domain and subgroup with its
 group and release dates, in the language given, filtered by ``search`` in Python
@@ -144,6 +145,16 @@ five minutes, filtered by ``search`` over ``dataset_code`` and ``dataset_name``
 (https://github.com/xippios/sdk-faostat/pull/6); ``meta.endpoint`` is the catalogue's path
 ``production/datasets_E.json``, ``meta.vintage`` ``None``, since the catalogue carries no
 version, and ``meta.total`` ``None``.
+
+``list_bulk_downloads`` answers every bulk file of one dataset from ``get_bulkdownloads``
+(``api.get_bulkdownloads``), an operation of the API, sent with the account, in the language
+given and cached for five minutes. Of a dataset's files the catalogue names the normalized
+ZIP alone; this list adds the other ZIP of all its data, the area groups' and each region's,
+and the time that each was created, and it prints no release date, so ``meta.vintage`` is
+``None`` (https://github.com/xippios/sdk-faostat/issues/43). FAOSTAT answers an unknown
+dataset with an empty list, no error, so the task then reads the list of domains, as
+``list_dimensions`` does after its refusal, and raises ``NotFoundError`` for a dataset that
+the list lacks; one that it names keeps the empty list (sdk-core ADR-0061, decision 6).
 
 ``download_dataset`` is the bulk task, named in ``BULK_TASKS`` and so Python-only: the
 adapters skip it, and no tool or route returns a file path (sdk-core ADR-0040, decision
@@ -192,6 +203,7 @@ from xippios.faostat import api
 from xippios.faostat._client import BASE_URL, FILTER_REFUSAL, SOURCE, client
 from xippios.faostat.models import (
     BulkDataset,
+    BulkDownload,
     CodeItem,
     DataRecord,
     DataResponse,
@@ -211,6 +223,7 @@ __all__ = [
     "get_data",
     "get_series",
     "list_bulk_datasets",
+    "list_bulk_downloads",
     "list_codes",
     "list_dimensions",
     "list_domains",
@@ -268,6 +281,7 @@ MCP_CAPS: Mapping[str, ResultCap] = {
             "pass search, a part of a dataset's code or name (QCL, trade, prices), to see the rest"
         ),
     ),
+    "list_bulk_downloads": ResultCap(paged=True),
 }
 """MCP result caps of their own, by task function name (conventions §8, sdk-core ADR-0038).
 
@@ -292,14 +306,16 @@ the whole catalogue, which an agent needs to choose a dataset, comes uncut (sdk-
 ADR-0038): its recording measures 69 datasets and 107,481 bytes as compact JSON, a
 dataset 399 to 4,104 bytes, its description the most of it, where the family's 64 KB
 would cut it at 39 rows. The note names ``search`` for a catalogue grown past the bound.
+``list_bulk_downloads`` keeps the family's, a dataset having a handful of files.
 
-Four caps are paged, ``ResultCap(paged=True)``, so their tools take ``offset`` and a cut
+Five caps are paged, ``ResultCap(paged=True)``, so their tools take ``offset`` and a cut
 answer's note names the offset to continue with: the next page runs the task again and
-sends nothing new, since ``list_domains`` and ``list_bulk_datasets`` read answers that the
-client's cache keeps for five minutes, and ``list_codes`` and ``list_dimensions`` answers
-that it keeps for a day, each far under its bound of 8 MiB (sdk-core ADR-0047, as
-amended). ``get_data`` takes none: it pages by FAOSTAT's own ``page_size`` and
-``page_number``, which its note names (https://github.com/xippios/sdk-faostat/issues/32).
+sends nothing new, since ``list_domains``, ``list_bulk_datasets`` and
+``list_bulk_downloads`` read answers that the client's cache keeps for five minutes, and
+``list_codes`` and ``list_dimensions`` answers that it keeps for a day, each far under its
+bound of 8 MiB (sdk-core ADR-0047, as amended). ``get_data`` takes none: it pages by
+FAOSTAT's own ``page_size`` and ``page_number``, which its note names
+(https://github.com/xippios/sdk-faostat/issues/32).
 ``get_series`` takes none either: it takes any number of codes and years, so one answer
 has no bound of its own and can pass the cache's 8 MiB, past which a continuation would
 send its request again (conventions §8; https://github.com/xippios/sdk-faostat/issues/80).
@@ -1407,6 +1423,8 @@ list_domains = sync(list_domains_async)
 
 EMPTY_500: Final = "with HTTP 500 and no body"
 """FAOSTAT's answer to an unknown dataset or dimension, as a refusal names it."""
+EMPTY_LIST: Final = "with an empty list"
+"""FAOSTAT's answer to the bulk files of an unknown dataset, as a refusal names it."""
 API_PATH: Final = httpx.URL(BASE_URL).path
 """The base URL's path, ``/api/v1``, which a refusal names before a wrapper's path."""
 LISTED: Final = 20
@@ -1448,13 +1466,15 @@ def _dataset_listed(domain_code: str) -> str:
     return f"its list of domains, read next, lists the dataset {domain_code}"
 
 
-async def _no_dataset(domain_code: str, asked: str) -> NotFoundError | None:
+async def _no_dataset(
+    domain_code: str, asked: str, answered: str = EMPTY_500
+) -> NotFoundError | None:
     """``NotFoundError`` where FAOSTAT's list of domains has no dataset ``domain_code``.
 
-    Read after FAOSTAT answered ``asked``, a request named by ``_sent``, with an empty HTTP
-    500, through the client's cache. The datasets are the list's rows but the subgroups of
-    domains (``subgroup_flag`` ``"1"``), which no data query reads. ``None`` where the list
-    has the dataset.
+    Read after FAOSTAT answered ``asked``, a request named by ``_sent``, as ``answered``
+    says, with an empty HTTP 500 or an empty list, through the client's cache. The datasets
+    are the list's rows but the subgroups of domains (``subgroup_flag`` ``"1"``), which no
+    data query reads. ``None`` where the list has the dataset.
     """
     answer = await api.get_groupsanddomains.get_groupsanddomains(LANG)
     datasets = {
@@ -1467,7 +1487,7 @@ async def _no_dataset(domain_code: str, asked: str) -> NotFoundError | None:
     near = closest(domain_code, datasets)
     hint = f" Did you mean {', '.join(code for code, _ in near)}?" if near else ""
     return NotFoundError(
-        f"FAOSTAT has no dataset {domain_code!r}: it answered {asked} {EMPTY_500}, and its "
+        f"FAOSTAT has no dataset {domain_code!r}: it answered {asked} {answered}, and its "
         f"list of domains, read next, lists no such dataset.{hint} list_domains lists the "
         f"datasets (over MCP, the tool {tool_name(SOURCE, 'list_domains')}).",
         source=SOURCE,
@@ -1659,11 +1679,10 @@ async def list_bulk_datasets_async(*, search: str | None = None) -> Result[list[
     description, contact, last update, a time without a zone, since the catalogue prints
     none (``date_update``, ``2026-10-02T00:00:00``), the ZIP's size as printed
     (``file_size``, ``"2902KB"``), the normalized table's rows (``file_rows``) and the
-    ZIP's URL (``file_location``).
-    The files run from MDDW's, the smallest, to TM's, the detailed trade matrix, the
-    largest, and are downloaded in Python only, with ``download_dataset``; no tool returns
-    a file. ``meta.vintage`` is empty,
-    as the catalogue carries no version.
+    ZIP's URL (``file_location``). ``list_bulk_downloads`` lists one dataset's other ZIPs
+    too, by region. The files run from MDDW's, the smallest, to TM's, the detailed trade
+    matrix, the largest, and are downloaded in Python only, with ``download_dataset``; no
+    tool returns a file. ``meta.vintage`` is empty, as the catalogue carries no version.
 
     Args:
         search: Text to look for, ignoring case, in a dataset's ``dataset_code`` or
@@ -1689,6 +1708,51 @@ async def list_bulk_datasets_async(*, search: str | None = None) -> Result[list[
 
 
 list_bulk_datasets = sync(list_bulk_datasets_async)
+
+
+async def list_bulk_downloads_async(
+    domain_code: str, *, lang: Lang = Lang.EN
+) -> Result[list[BulkDownload]]:
+    """List every bulk file of one FAOSTAT dataset: all its data, its area groups, each region.
+
+    One request to get_bulkdownloads, kept for five minutes. Each row is a ZIP: its content
+    (All Data, All Data Normalized, All Area Groups or a region, Africa), type, size, URL and
+    creation time, without a zone. list_bulk_datasets lists every dataset instead, each with
+    its normalized ZIP alone and its last update, which this list lacks. No tool returns a
+    file. FAOSTAT answers an unknown dataset with an empty list; the list of domains is then
+    read, and a dataset it lacks raises NotFoundError naming the closest. A call sends the
+    files and, after an empty list, the list of domains, each tried up to four times, eight
+    requests at most, a login where the process holds no token, and a login and the request
+    again where FAOSTAT refuses with 401 or 403.
+
+    Args:
+        domain_code: The dataset's code, as ``list_domains`` lists it, e.g. ``"QCL"``
+            (Crops and livestock products) or ``"RL"`` (Land Use). An empty text, ``"."`` or
+            ``".."`` is refused before sending.
+        lang: Language the list is asked for in: ``"en"`` (the default), ``"fr"`` or
+            ``"es"``.
+    """
+    _check_dataset(domain_code)
+    language = _member(Lang, lang, "lang")
+    answer = await api.get_bulkdownloads.get_bulkdownloads(language.value, domain_code)
+    if not answer.payload.data:
+        asked = _sent(api.get_bulkdownloads.bulkdownloads_path(language.value, domain_code))
+        refused = await _no_dataset(domain_code, asked, EMPTY_LIST)
+        if refused is not None:
+            raise refused
+    meta = ResultMeta(
+        source=SOURCE,
+        endpoint=api.get_bulkdownloads.ENDPOINT,
+        retrieved_at=answer.retrieved_at,
+        published_at=None,
+        vintage=None,
+        request={"lang": language.value, "domain_code": domain_code},
+        total=None,
+    )
+    return Result(data=answer.payload.data, meta=meta)
+
+
+list_bulk_downloads = sync(list_bulk_downloads_async)
 
 
 async def download_dataset_async(

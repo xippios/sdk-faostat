@@ -21,7 +21,9 @@ and ``CodeItem`` schemas (``docs/upstream/samples/codes_element_QCL.json``);
 document's schemas of the same names (``tests/fixtures/get_dimensions/QCL.json``);
 ``UpdatesResponse`` with ``HistoryUpdate`` is ``get_updates``'s, whose rows the document
 describes under no schema name of their own and no recorded answer holds
-(``tests/fixtures/get_updates/XXX_unknown_domain.json``, an empty list).
+(``tests/fixtures/get_updates/XXX_unknown_domain.json``, an empty list);
+``BulkDownloadsResponse`` with ``BulkDownload`` is ``get_bulkdownloads``'s, whose recorded
+rows hold other keys than the document's (``tests/fixtures/get_bulkdownloads/QCL.json``).
 ``Lang`` is the document's ``lang`` and ``Section`` its ``section``. Each field is upstream's
 name snake_cased, the upstream spelling accepted with ``validation_alias``, so every output
 surface stays snake_case.
@@ -49,6 +51,8 @@ __all__ = [
     "AuthenticationResult",
     "BulkCode",
     "BulkDataset",
+    "BulkDownload",
+    "BulkDownloadsResponse",
     "BulkRecord",
     "CodeItem",
     "CodeResponse",
@@ -703,13 +707,70 @@ class UpdatesResponse(UpstreamModel):
     data: list[HistoryUpdate]
 
 
+class BulkDownload(UpstreamModel):
+    """One bulk file of a dataset, a ZIP, as ``get_bulkdownloads`` lists it.
+
+    The fields as the recorded answer prints them, in its order, upstream's PascalCase names
+    snake_cased: the document names others for a row, ``code``, ``content``, ``date``,
+    ``filename`` and ``label`` (``docs/upstream/OBSERVED.md``).
+
+    Attributes:
+        domain_code: The dataset's code, e.g. ``"QCL"``; upstream's ``DomainCode``.
+        source: The dataset's group and name as printed, e.g. ``"Production/Crops and
+            livestock products"``; upstream's ``Source``.
+        file_name: The ZIP's name, e.g. ``"Production_Crops_Livestock_E_Africa.zip"``;
+            upstream's ``FileName``.
+        file_content: What the ZIP holds, e.g. ``"All Data"``, ``"All Data Normalized"``,
+            ``"All Area Groups"`` or a region, ``"Africa"``; upstream's ``FileContent``.
+        created_date: When the file was created, a time without a zone, since FAOSTAT prints
+            none, e.g. ``datetime(2025, 12, 23, 18, 15, 5, 100000)`` for
+            ``2025-12-23 18:15:05.1``; upstream's ``CreatedDate``.
+        file_size: The ZIP's size in ``file_size_unit``, e.g. ``24550``; upstream's
+            ``FileSize``.
+        file_size_unit: The size's unit, e.g. ``"KB"``; upstream's ``FileSizeUnit``.
+        type: What the ZIP covers: ``"All"``, ``"AllNorm"`` for the normalized ZIP that the
+            catalogue names (``BulkDataset.file_location``), ``"Group"`` for the area groups
+            or ``"Region"``; upstream's ``Type``.
+        url: The ZIP's URL, e.g.
+            ``"https://bulks-faostat.fao.org/production/Production_Crops_Livestock_E_Africa.zip"``;
+            upstream's ``URL``.
+    """
+
+    domain_code: str = Field(validation_alias="DomainCode")
+    source: str = Field(validation_alias="Source")
+    file_name: str = Field(validation_alias="FileName")
+    file_content: str = Field(validation_alias="FileContent")
+    created_date: datetime = Field(validation_alias="CreatedDate")
+    file_size: int = Field(validation_alias="FileSize")
+    file_size_unit: str = Field(validation_alias="FileSizeUnit")
+    type: str = Field(validation_alias="Type")
+    url: str = Field(validation_alias="URL")
+
+
+class BulkDownloadsResponse(UpstreamModel):
+    """``get_bulkdownloads``'s answer: its metadata and a dataset's bulk files.
+
+    The document types ``metadata`` as text, and FAOSTAT answers the object that its other
+    answers carry.
+
+    Attributes:
+        metadata: Processing time, datasource and output type.
+        data: The files in upstream's order, none for a dataset that FAOSTAT does not have.
+    """
+
+    metadata: Metadata
+    data: list[BulkDownload]
+
+
 class BulkDataset(UpstreamModel):
     """One dataset of FAOSTAT's bulk downloads, as the catalogue ``datasets_E.json`` lists it.
 
-    A dataset is one ZIP file under ``https://bulks-faostat.fao.org/production/``: every
-    one a ``zip`` of ``csv`` (``docs/upstream/OBSERVED.md``), whose
-    normalized table is one member ``<Name>_E_All_Data_(Normalized).csv`` beside small
-    code lists (``docs/upstream/bulk/datasets_E.json``). ``dataset_code`` is the code the
+    The catalogue names one ZIP of each dataset, its normalized one, under
+    ``https://bulks-faostat.fao.org/production/``; ``BulkDownload`` is any of a dataset's
+    ZIPs. Every one that the catalogue names is a ``zip`` of ``csv``
+    (``docs/upstream/OBSERVED.md``), whose normalized table is one member
+    ``<Name>_E_All_Data_(Normalized).csv`` beside small code lists
+    (``docs/upstream/bulk/datasets_E.json``). ``dataset_code`` is the code the
     API takes as its domain (``"QCL"``, ``"RL"``). The fields as the catalogue prints them,
     in its order, upstream's PascalCase names snake_cased; ``date_update`` is a time without
     a zone, as the catalogue prints it, ``file_size`` text as printed and ``file_rows`` a

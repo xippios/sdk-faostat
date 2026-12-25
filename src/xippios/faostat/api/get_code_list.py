@@ -25,7 +25,10 @@ lacks alike, with HTTP 500 and no body (``docs/upstream/OBSERVED.md``), which
 ``_client.classify`` maps to ``NotFoundError``, so the client does not ask again.
 
 The document's other operation on codes, ``get_codes`` (``/{lang}/codes/{id}/{domain_code}/``),
-is not wrapped: no task sends it.
+is not wrapped, since it repeats this one: its path is this path with a closing slash, and it
+answered QCL's ``area`` with the same records in the same order (``docs/upstream/OBSERVED.md``).
+Its query parameters ``report_code``, ``whitelist`` and ``blacklist``, which this one lacks,
+stand in the document without a description.
 """
 
 from urllib.parse import quote
