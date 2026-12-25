@@ -38,11 +38,12 @@ from xippios.core.testing import (
     ReplayFixture,
     load_fixture,
     mcp_call,
+    response_from_fixture,
     sent_query,
 )
 
 from xippios.faostat import list_definition_types, list_definitions, tasks
-from xippios.faostat._client import BASE_URL, SOURCE
+from xippios.faostat._client import BASE_URL, SOURCE, classify
 from xippios.faostat.http import router
 from xippios.faostat.mcp import server
 from xippios.faostat.models import Definition, DefinitionType, Lang
@@ -464,6 +465,24 @@ def test_a_refused_type_that_the_list_names_is_a_failure_of_faostat(
         f"it lacks, but {named}, read next, names 'unit', so the type is right and the failure "
         "is FAOSTAT's. The definitions were asked for once; ask again later."
     )
+
+
+def test_a_refused_type_of_a_dataset_without_types_raises_classifys_error(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """NOT RECORDED: the recorded empty list of types of an unknown dataset, served at QCL's
+    path, for a dataset of the list of domains that has no type (conventions §10, kind 3). Its
+    empty list says no more than the refusal did, so the error is the one ``classify`` gave."""
+    definitions = replay_fixture(DOMAIN_BY_TYPE, LACKING_TYPE)
+    url = f"{BASE_URL}/en/definitions/domain/QCL"
+    types = replay_fixture(DOMAIN, "XXX_unknown_domain", url=url)
+    domains = replay_fixture(DOMAINS, "all")
+    with pytest.raises(NotFoundError) as raised:
+        list_definitions("purpose", domain_code="QCL")
+    assert (definitions.call_count, types.call_count, domains.call_count) == (1, 1, 1)
+    expected = classify(response_from_fixture(recorded(DOMAIN_BY_TYPE, LACKING_TYPE)))
+    assert isinstance(expected, NotFoundError)
+    assert str(raised.value) == str(expected)
 
 
 def test_a_listed_type_without_a_row_keeps_the_empty_list(
