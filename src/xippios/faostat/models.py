@@ -666,10 +666,10 @@ class Options(UpstreamModel):
         select_type: ``selectType``, how many codes the form takes, ``"multi"`` in every
             recorded part.
         type: How the form shows the codes, ``"list"`` or ``"tree"``.
-        visible: Whether the form shows the part, ``false`` for MDDW's ``elements`` alone
-            in the recorded structures.
-        select_default: ``selectDefault``, which the document does not name, ``false`` in
-            every recorded part.
+        visible: Whether the form shows the part, ``false`` in some, as in MDDW's
+            ``elements`` and SXS's ``geolevel``; ``docs/upstream/OBSERVED.md`` names each.
+        select_default: ``selectDefault``, which the document does not name, ``true`` in some
+            parts of AE, AF and SXS, as in AE's ``costs``, and ``false`` in the others.
     """
 
     select_type: str = Field(validation_alias="selectType")

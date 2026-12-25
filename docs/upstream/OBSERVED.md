@@ -399,13 +399,24 @@ and `selectDefault`, what the portal's form shows. The document's `Options` name
 first three and not `selectDefault`. QCL's body has 1,868 bytes with `full` and 1,005
 without.
 
-Seven structures are recorded with `full`, 33 dimensions with 49 parts. FAOSTAT numbers
-`parameter` in the order of the dimensions, `List1Codes` to `List6Codes` in EA, the
-longest, and a part has the one of its dimension. All 49 parts have `selectType` `multi`
-and `selectDefault` `false`; `type` is `tree` for five, QCL's `items` and `itemsagg` and
-EA's `donors`, `items` and `purposes`; and `visible` is `false` for one, MDDW's `elements`.
+On 2026-12-03 the structure of each of the 69 datasets was read with `full`, 314
+dimensions with 494 parts, and the counts below are of these answers, seven of which the
+repository holds, the samples below. FAOSTAT numbers `parameter` in the order of the
+dimensions, `List1Codes` to `List8Codes` in SXS, the longest, and a part has the one of
+its dimension. Each part prints the four `options`:
 
-Probe: 2026-12-03, `get_dimensions`, for QCL without `full` too; samples
+- `selectType` is `multi` in every part.
+- `type` is `tree` in 28 parts of 20 datasets, QCL's `items` and `itemsagg` among them, and
+  `list` in the others.
+- `visible` is `false` in 16 parts of ten datasets: `elements` in CP, FDIQ, MDDW, OEA, OER,
+  RLIS, SUA and SXS, `surveys` in OEA and OER, `sources` and `sourcesagg` in GN,
+  `geolevel`, `popgroup` and `activities` in SXS, and `censusyear` in WCAD.
+- `selectDefault` is `true` in nine parts of three datasets: `costs` and `institutions` in
+  AE, `degrees`, `sex` and `institutions` in AF, and `sex`, `geolevel`, `popgroup` and
+  `activities` in SXS.
+
+Probe: 2026-12-03, `get_dimensions` with `full=true` for each of the 69 datasets, and for
+QCL without it; samples
 `tests/fixtures/get_dimensions/QCL.json` and, with `full`,
 `tests/fixtures/get_dimensions/EA_full.json`, `tests/fixtures/get_dimensions/FA_full.json`,
 `tests/fixtures/get_dimensions/FS_full.json`, `tests/fixtures/get_dimensions/MDDW_full.json`,
