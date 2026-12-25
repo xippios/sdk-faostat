@@ -14,7 +14,8 @@ The fixtures were recorded through the package's client, with the FAO account's 
 ``tests/fixtures/get_code_list/`` holds the lists, QCL's ``area``, ``element`` and ``item``
 recorded on 2026-10-29, and QCL's ``year``, PP's ``month``, FS's ``area``, ``element``,
 ``item`` and ``year3`` recorded on 2026-12-03; ``tests/fixtures/get_dimensions/`` the
-structures, QCL's without a parameter and FS's, PP's, TM's and FA's with ``full=true``; and
+structures, QCL's without a parameter and FS's, PP's, TM's and FA's with ``full=true``, and an
+unknown dataset's empty HTTP 500, which one test serves at QCL's structure; and
 ``tests/fixtures/get_data/`` the data answers, among them three without rows:
 ``QCL_element_5510_empty``, the rows' element code sent as a filter,
 ``QCL_840_M49_15_2510_2020``, an M49 code sent with ``area_cs=M49``, and
@@ -31,7 +32,7 @@ from typing import Any
 import httpx
 import pytest
 import respx
-from xippios.core import InvalidRequestError, UnknownCode, closest
+from xippios.core import InvalidRequestError, UnknownCode, UpstreamError, closest
 from xippios.core.testing import (
     Fixture,
     ReplayFixture,
@@ -343,6 +344,29 @@ def test_a_dimension_the_dataset_lacks_is_refused_before_the_data(
         "faostat_list_dimensions)."
     )
     assert requests(respx_mock) == [f"/en/dimensions/{dataset}"]
+
+
+@pytest.mark.parametrize(
+    ("name", "given"),
+    [
+        ("get_data", {"item": ["15", "27"]}),
+        ("get_series", {"item": "15", "since": 2015, "until": 2021}),
+        ("count_data", {"item": "15"}),
+    ],
+)
+def test_a_refused_structure_of_a_listed_dataset_is_a_failure_of_faostat_before_the_data(
+    replay_fixture: ReplayFixture, respx_mock: respx.MockRouter, name: str, given: dict[str, Any]
+) -> None:
+    """The structure is read as ``list_dimensions`` reads it, so the call fails as that does.
+
+    NOT RECORDED: the recorded empty HTTP 500 of an unknown dataset, served at QCL's structure,
+    which FAOSTAT was not seen to refuse (conventions §10, kind 3)."""
+    replay_fixture(DIMENSIONS, "XXX_unknown_domain_500", url=f"{BASE_URL}/en/dimensions/QCL")
+    replay_fixture(DOMAINS, "all")
+    with pytest.raises(UpstreamError) as raised:
+        getattr(tasks, name)("QCL", **given)
+    assert str(raised.value).startswith("500 from GET /api/v1/en/dimensions/QCL: ")
+    assert requests(respx_mock) == ["/en/dimensions/QCL", "/en/groupsanddomains"]
 
 
 def test_a_dimension_the_dataset_lacks_is_refused_after_rows_that_ignore_it(
