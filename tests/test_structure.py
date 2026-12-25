@@ -223,23 +223,24 @@ def test_list_dimensions_refuses_an_unknown_dataset_by_the_list_of_domains(
     assert NOTHING_SENT not in message
 
 
+@pytest.mark.parametrize("lang", [Lang.EN, Lang.FR])
 def test_a_refused_structure_of_a_dataset_that_the_list_names_is_a_failure_of_faostat(
-    replay_fixture: ReplayFixture,
+    replay_fixture: ReplayFixture, lang: Lang
 ) -> None:
     """NOT RECORDED: the recorded empty HTTP 500 of an unknown dataset, served at QCL's
-    structure (conventions §10, kind 3). The list of domains names QCL, so the dataset is right
-    and the error is no ``NotFoundError``; it names the request, which is not sent again."""
-    structure = replay_fixture(
-        DIMENSIONS, "XXX_unknown_domain_500", url=f"{BASE_URL}/en/dimensions/QCL"
-    )
+    structure in each language (conventions §10, kind 3). The list of domains, read in English,
+    names QCL, so the dataset is right and the error is no ``NotFoundError``; it names the
+    request in the call's language, which is not sent again."""
+    path = f"/{lang.value}/dimensions/QCL"
+    structure = replay_fixture(DIMENSIONS, "XXX_unknown_domain_500", url=f"{BASE_URL}{path}")
     domains = replay_fixture(DOMAINS, "all")
     with pytest.raises(UpstreamError) as raised:
-        list_dimensions("QCL")
+        list_dimensions("QCL", lang=lang)
     assert (structure.call_count, domains.call_count) == (1, 1)
     assert (raised.value.status, raised.value.body) == (500, "")
     assert raised.value.source == SOURCE
     assert str(raised.value) == (
-        "500 from GET /api/v1/en/dimensions/QCL: FAOSTAT answered with no body, as it answers a "
+        f"500 from GET /api/v1{path}: FAOSTAT answered with no body, as it answers a "
         "dataset that it lacks, but its list of domains, read next, lists the dataset QCL, so "
         f"the dataset is right and the failure is FAOSTAT's. {NOT_AGAIN}"
     )
@@ -528,22 +529,25 @@ def test_list_codes_names_year3_where_fs_lacks_year(replay_fixture: ReplayFixtur
     assert "Did you mean year3, years3?" in str(raised.value)
 
 
-@pytest.mark.parametrize("dimension", ["area", "countries"])
+@pytest.mark.parametrize(
+    ("dimension", "lang"), [("area", Lang.EN), ("countries", Lang.EN), ("area", Lang.FR)]
+)
 def test_a_refused_code_list_of_a_dimension_that_the_structure_names_is_a_failure_of_faostat(
-    replay_fixture: ReplayFixture, dimension: str
+    replay_fixture: ReplayFixture, dimension: str, lang: Lang
 ) -> None:
-    """A dimension of QCL's and a part of one.
+    """A dimension of QCL's, a part of one, and the dimension asked for in French: the error
+    names the path in the call's language, though the two reads after it are in English.
 
     NOT RECORDED: the recorded empty HTTP 500 of an unknown dimension, served at one that QCL's
     structure names (conventions §10, kind 3). The list of domains names QCL and the structure
     the dimension, so both are right and the error is no ``NotFoundError``; it names the code
     list, which is not asked for again."""
-    path = f"/en/codes/{dimension}/QCL"
+    path = f"/{lang.value}/codes/{dimension}/QCL"
     codes = replay_fixture(CODES, "xxx_QCL_unknown_dimension_500", url=f"{BASE_URL}{path}")
     domains = replay_fixture(DOMAINS, "all")
     structure = replay_fixture(DIMENSIONS, "QCL")
     with pytest.raises(UpstreamError) as raised:
-        list_codes("QCL", dimension)
+        list_codes("QCL", dimension, lang=lang)
     assert (codes.call_count, domains.call_count, structure.call_count) == (1, 1, 1)
     assert (raised.value.status, raised.value.body) == (500, "")
     assert raised.value.source == SOURCE
