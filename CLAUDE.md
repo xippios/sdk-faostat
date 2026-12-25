@@ -14,12 +14,12 @@ this file.
 | --- | --- |
 | Upstream | FAOSTAT, https://www.fao.org/faostat/ |
 | API base URL | `https://faostatservices.fao.org/api/v1` |
-| Bulk host | `https://bulks-faostat.fao.org/production`, the bulk downloads' catalogue and ZIPs, sent without the account through the API's one client: 30 requests per minute, burst 1, shared with the API, a self-imposed pace, since FAO documents no limit for either host |
+| Bulk host | `https://bulks-faostat.fao.org/production`, the bulk downloads' catalogue and ZIPs, sent without the account through the API's one client: 30 requests per minute, burst 1, shared with the API, a self-imposed pace, since FAO documents no limit for either host; the list of one dataset's ZIPs is the API's, `get_bulkdownloads`, asked with the account |
 | Documentation | FAO's OpenAPI document, https://www.fao.org/faostat/en/docs/faostat_openapi.yaml (`SPEC_URL` of `scripts/refresh_upstream.py`; no page links it), kept verbatim as `docs/upstream/openapi/faostat_openapi.yaml`, and the ReDoc page that renders it, https://www.fao.org/faostat/en/docs/redoc-static.html (`/refresh-upstream`) |
 | Credentials | a FAO account: `FAOSTAT_USERNAME` (the account's e-mail) and `FAOSTAT_PASSWORD` from the environment, both in `ENV_VARS`; the package logs in at `POST /auth/login` (operation `auth_login`) through core's `RenewingBearerAuth` and sends the access token as a bearer (sdk-core ADR-0025, amendment 2026-11-18, point c); the nightly `live.yml` passes both, each from the secret of the same name |
 | Rate limit | 30 requests per minute, burst 1; a self-imposed pace: upstream documents no per-second or per-minute limit (sdk-core ADR-0033); enforced client-side in `_client.py`; FAOSTAT documents no hourly or daily quota, so no `QuotaPolicy` is installed |
 | Write tools | no, this package is read-only |
-| Files | the bulk downloads on `bulks-faostat.fao.org`, without the account: the catalogue `production/datasets_E.json` (`api.datasets_e`) and one ZIP per dataset, holding its normalized table `<Name>_E_All_Data_(Normalized).csv`, the file kind `bulk-csv` that `parse_bulk_csv` of `parse/bulk_csv.py` reads, beside small code lists, the file kind `bulk-codes` that `parse_bulk_codes` of `parse/bulk_codes.py` reads, each member opened with the standard library's `zipfile` and its rows read through core's `decode_csv`, the header alone through `csv`; the parser tests read the samples of each file kind under `tests/fixtures/files/<file_kind>/`, those under `bulk-codes/` copies of two ZIPs under `bulk-csv/`, since one ZIP holds both kinds, their provenance in its `README.md` (sdk-core ADR-0020) |
+| Files | the bulk downloads on `bulks-faostat.fao.org`, without the account: the catalogue `production/datasets_E.json` (`api.datasets_e`) and the one ZIP that it names per dataset, which `download_dataset` writes, holding its normalized table `<Name>_E_All_Data_(Normalized).csv`, the file kind `bulk-csv` that `parse_bulk_csv` of `parse/bulk_csv.py` reads, beside small code lists, the file kind `bulk-codes` that `parse_bulk_codes` of `parse/bulk_codes.py` reads, each member opened with the standard library's `zipfile` and its rows read through core's `decode_csv`, the header alone through `csv`; a dataset's other ZIPs, all its data in the other form, its area groups and each region, stand in the API's list alone (`api.get_bulkdownloads`, `list_bulk_downloads`), which names them and requests none, and no parser reads them; the parser tests read the samples of each file kind under `tests/fixtures/files/<file_kind>/`, those under `bulk-codes/` copies of two ZIPs under `bulk-csv/`, since one ZIP holds both kinds, their provenance in its `README.md` (sdk-core ADR-0020) |
 
 The snapshot listed in `docs/upstream/FETCHED.md` is the reference for names, parameters and
 semantics; a wrapper is never written from memory of the API.
@@ -81,6 +81,11 @@ catalogue and `download_dataset` its ZIPs through `_client.client` with `auth=No
 limiter over both hosts, as conventions §4 sends a file that a catalogue links on another
 origin through the client without its credentials
 (https://github.com/xippios/sdk-faostat/issues/50).
+
+The list of one dataset's ZIPs is not the bulk host's: `api.get_bulkdownloads` asks the API
+for it, with the account, and `list_bulk_downloads` returns its rows, each with the URL of a
+ZIP on the bulk host. The catalogue names one of them, the normalized one, and
+`download_dataset` takes its URL from the catalogue, so the package requests no other ZIP.
 
 ### The account's credentials
 
@@ -148,9 +153,13 @@ and `codes/countries/QCL` answer. `.copier-answers.yml` answers `has_reference_d
 
 ### What FAOSTAT does beyond its document
 
-Paging (`page_size` with `page_number`, `limit` with `offset`), `no_records`, the `show_*`
-and `null_values` options, the coding-system parameters `area_cs` and `item_cs`, the filter
-by a dimension's id, the translated headers, the two element code systems, the dimensions
-and the columns of each of the 69 datasets, the refusals (HTTP 500), the absence of
-rate-limit headers, and the bulk downloads' catalogue, files and tables are noted, each with
-its probe, in `docs/upstream/OBSERVED.md`, the one file that dates them.
+Paging (`page_size` with `page_number`, `limit` with `offset`), a `page_number` below 1,
+`no_records`, the `show_*` and `null_values` options, the coding-system parameters `area_cs`
+and `item_cs`, the filter by a dimension's id, the translated headers, the two element code
+systems, the dimensions and the columns of each of the 69 datasets, what `full` adds to the
+structure, the paths that repeat another's answer, the types of definitions, each type's
+columns, a dataset's own types and the headers' places in a translated answer, a dataset's
+metadata, the refusals (HTTP 500), that of a dataset's update history among them, the absence
+of rate-limit headers, and the bulk downloads' catalogue, files and tables, with the API's
+list of a dataset's ZIPs, are noted, each with its probe, in `docs/upstream/OBSERVED.md`, the
+one file that dates them.
