@@ -629,8 +629,9 @@ def test_full_adds_parameter_and_options_alone() -> None:
 def test_the_scope_cites_the_issue_of_get_dimensions_three_parameters() -> None:
     """A documented parameter that a caller cannot set stands while the README's Scope names it
     with its public issue (conventions §2, sdk-core ADR-0060 decision 8): ``datasource``,
-    ``List1Codes`` to ``List9Codes`` and ``get_dimensions``'s three, ``full``, ``report_code``
-    and ``domain_code``, which https://github.com/xippios/sdk-faostat/issues/114 holds."""
+    ``get_updates``'s ``domain_code`` in the query, ``List1Codes`` to ``List9Codes`` and
+    ``get_dimensions``'s three, ``full``, ``report_code`` and ``domain_code``, which
+    https://github.com/xippios/sdk-faostat/issues/114 holds."""
     text = README.read_text(encoding="utf-8")
     scope = " ".join(text.split("\n## Scope\n", 1)[1].split("\n## ", 1)[0].split())
     left_out = scope.split("These are left out: ", 1)[1]
@@ -638,7 +639,9 @@ def test_the_scope_cites_the_issue_of_get_dimensions_three_parameters() -> None:
     assert groups, "the three stand last of what the Scope leaves out"
     assert all(f"`{name}`" in three for name in ("full", "report_code", "domain_code"))
     assert ISSUE.findall(three) == ["114"]
-    assert ISSUE.findall(" ".join(groups)) == ["72", "22"], "datasource, then List1Codes"
+    assert ISSUE.findall(" ".join(groups)) == ["72", "132", "22"], (
+        "datasource, get_updates's domain_code, then List1Codes"
+    )
 
 
 def test_list_dimensions_answers_every_recorded_structure(
