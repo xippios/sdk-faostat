@@ -41,6 +41,9 @@ src/xippios/faostat/
                    HTTP 500, and list_bulk_datasets and download_dataset over the bulk
                    catalogue
 tests/
+  conftest.py      also logged_in, the recorded login mounted and the process's token
+                   forgotten around a test, which a module asks for by its pytestmark;
+                   test_client.py mounts its logins itself
   fixtures/        recorded exchanges, one directory per wrapper or task: auth_login,
                    datasets_e, download_dataset, get_code_list, get_data,
                    get_dimensions and get_groupsanddomains
@@ -54,6 +57,18 @@ tests/
   test_parse.py    parse_bulk_csv and parse_bulk_codes, each on the samples of its file
                    kind under tests/fixtures/files/, the copies against their originals,
                    and one parser per module of parse/
+  test_tasks.py    what holds for several tasks at once: the tools served and those with
+                   offset, the arguments' names and order, the refusals before a request and
+                   the tools that they name, and no trace of a packaged code list
+  test_data.py     get_data on its recordings: the rows and their columns, meta with its
+                   vintage and the older of its two reads' times, a page, the refusals, the
+                   tool and the route
+  test_series.py   get_series on QCL's recorded years: the years sent, since and until, the
+                   codes checked as get_data checks them, and the tool
+  test_domains.py  list_domains, its search, its dates and its tool
+  test_bulk.py     list_bulk_datasets and download_dataset on the recorded catalogue and
+                   MDDW's recorded ZIP, sent without the account, and that no adapter serves
+                   the download
   test_filters.py  get_data and get_series by any dimension's id in filters, null_values,
                    the rows of a French answer read by metadata.dsd, get_series on FS by
                    its year3 codes and its refusals, list_domains by section and lang, and
@@ -69,9 +84,9 @@ tests/
                    task where it sends the recorded query and through the client where it
                    does not, and the rows of get_data and get_series kept where the read of
                    the release date fails
-  test_structure.py  list_dimensions and list_codes on their recordings, each path after
-                   an empty HTTP 500 with the requests it sends, and Lang against the
-                   OpenAPI document
+  test_structure.py  list_dimensions and list_codes on their recordings and as tools,
+                   each path after an empty HTTP 500 with the requests it sends, and Lang
+                   against the OpenAPI document
   test_refresh_upstream.py   the snapshot script's declaration and hooks, offline: its
                    pages, the keyed samples, the attribution and vocabulary, the fields
                    of the document's info, the terms page's converter, the pages' notes,

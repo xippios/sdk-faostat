@@ -19,7 +19,6 @@ them.
 
 import json
 import re
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -38,7 +37,6 @@ from xippios.core.testing import (
 )
 
 from xippios.faostat import get_data, get_series, list_domains, tasks
-from xippios.faostat._client import auth
 from xippios.faostat.http import router
 from xippios.faostat.mcp import server
 from xippios.faostat.models import (
@@ -50,6 +48,8 @@ from xippios.faostat.models import (
     Lang,
     Section,
 )
+
+pytestmark = pytest.mark.usefixtures("logged_in")
 
 FIXTURES = Path(__file__).parent / "fixtures"
 OPENAPI = Path(__file__).parents[1] / "docs" / "upstream" / "openapi" / "faostat_openapi.yaml"
@@ -77,15 +77,6 @@ def printed_rows(case: str) -> list[dict[str, Any]]:
 def recorded_dimension_ids(case: str) -> list[str]:
     body = recorded(DIMENSIONS, case).response.body
     return [dimension.id for dimension in DimensionsResponse.model_validate_json(body).data]
-
-
-@pytest.fixture(autouse=True)
-def logged_in(replay_fixture: ReplayFixture) -> Iterator[None]:
-    """Every test logs in through the recorded login, the process's token forgotten around it."""
-    auth.reset()
-    replay_fixture("auth_login", "login")
-    yield
-    auth.reset()
 
 
 # get_data: filters

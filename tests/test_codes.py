@@ -24,7 +24,6 @@ Every expected code and label is read from the recordings, never pinned beside t
 """
 
 import re
-from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -42,9 +41,11 @@ from xippios.core.testing import (
 )
 
 from xippios.faostat import get_data, get_series, tasks
-from xippios.faostat._client import BASE_URL, auth, config
+from xippios.faostat._client import BASE_URL, config
 from xippios.faostat.mcp import server
 from xippios.faostat.models import CodeResponse, DataResponse
+
+pytestmark = pytest.mark.usefixtures("logged_in")
 
 FIXTURES = Path(__file__).parent / "fixtures"
 OBSERVED = Path(__file__).parents[1] / "docs" / "upstream" / "OBSERVED.md"
@@ -85,15 +86,6 @@ def full_structure(replay_fixture: ReplayFixture, dataset: str) -> respx.Route:
     kind 3).
     """
     return replay_fixture(DIMENSIONS, f"{dataset}_full")
-
-
-@pytest.fixture(autouse=True)
-def logged_in(replay_fixture: ReplayFixture) -> Iterator[None]:
-    """Every test logs in through the recorded login, the process's token forgotten around it."""
-    auth.reset()
-    replay_fixture("auth_login", "login")
-    yield
-    auth.reset()
 
 
 # A right call

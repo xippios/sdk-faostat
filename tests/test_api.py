@@ -16,7 +16,6 @@ on 2026-12-03 without a parameter.
 """
 
 import json
-from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -32,7 +31,6 @@ from xippios.core.testing import (
 )
 
 from xippios.faostat import api
-from xippios.faostat._client import auth
 from xippios.faostat.models import (
     BulkDataset,
     CodeItem,
@@ -47,21 +45,12 @@ FIXTURES = Path(__file__).parent / "fixtures"
 CODES = "get_code_list"
 CATALOGUE = "datasets_e"
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("logged_in")]
 
 
 def recorded(case: str) -> CodeResponse:
     body = load_fixture(FIXTURES / CODES / f"{case}.json").response.body
     return CodeResponse.model_validate_json(body)
-
-
-@pytest.fixture(autouse=True)
-def logged_in(replay_fixture: ReplayFixture) -> Iterator[None]:
-    """Every request logs in through the recorded login, the process's token forgotten."""
-    auth.reset()
-    replay_fixture("auth_login", "login")
-    yield
-    auth.reset()
 
 
 @pytest.mark.parametrize(

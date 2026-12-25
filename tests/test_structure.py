@@ -16,10 +16,10 @@ domains is ``tests/fixtures/get_groupsanddomains/all.json``. Every expected valu
 from the recordings, never pinned beside them.
 """
 
+import dataclasses
 import inspect
 import json
 import re
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +29,7 @@ import respx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from xippios.core import InvalidRequestError, NotFoundError, XippiosError, matches
+from xippios.core.mcp import ToolSet, build_server
 from xippios.core.testing import (
     Fixture,
     ReplayFixture,
@@ -39,7 +40,7 @@ from xippios.core.testing import (
 )
 
 from xippios.faostat import list_codes, list_dimensions, tasks
-from xippios.faostat._client import BASE_URL, auth, classify
+from xippios.faostat._client import BASE_URL, SOURCE, classify
 from xippios.faostat.http import router
 from xippios.faostat.mcp import server
 from xippios.faostat.models import (
@@ -51,6 +52,8 @@ from xippios.faostat.models import (
     Lang,
     Section,
 )
+
+pytestmark = pytest.mark.usefixtures("logged_in")
 
 FIXTURES = Path(__file__).parent / "fixtures"
 OPENAPI = Path(__file__).parents[1] / "docs" / "upstream" / "openapi" / "faostat_openapi.yaml"
@@ -103,15 +106,6 @@ def classified(url: str) -> XippiosError:
     error = classify(httpx.Response(500, request=httpx.Request("GET", url)))
     assert isinstance(error, NotFoundError), "the class that the recorded answers back"
     return error
-
-
-@pytest.fixture(autouse=True)
-def logged_in(replay_fixture: ReplayFixture) -> Iterator[None]:
-    """Every test logs in through the recorded login, the process's token forgotten around it."""
-    auth.reset()
-    replay_fixture("auth_login", "login")
-    yield
-    auth.reset()
 
 
 # list_dimensions
@@ -272,6 +266,16 @@ def test_list_codes_search_matches_code_and_label(replay_fixture: ReplayFixture)
     assert list_codes("QCL", "countries", search="231").data[0].code == "231"
     assert route.call_count == 1, "the second search reads the kept list"
     assert found.meta.request["search"] == "united"
+
+
+def test_list_codes_takes_the_dataset_and_the_dimension_first_and_positional() -> None:
+    """``getCodeList``'s two path parameters identify the list, under upstream's names."""
+    parameters = list(inspect.signature(tasks.list_codes).parameters.values())
+    assert [(p.name, p.kind) for p in parameters[:2]] == [
+        ("domain_code", inspect.Parameter.POSITIONAL_OR_KEYWORD),
+        ("dimension_id", inspect.Parameter.POSITIONAL_OR_KEYWORD),
+    ]
+    assert all(p.kind is inspect.Parameter.KEYWORD_ONLY for p in parameters[2:])
 
 
 def test_list_codes_refuses_an_unknown_lang_before_sending(respx_mock: respx.MockRouter) -> None:
@@ -477,6 +481,29 @@ async def test_list_codes_tool_end_to_end(replay_fixture: ReplayFixture) -> None
         "dimension_id": "year3",
         "show_lists": True,
     }
+
+
+@pytest.mark.anyio
+async def test_list_codes_tool_cap_note_names_search(replay_fixture: ReplayFixture) -> None:
+    """``MCP_CAPS``'s note, through a server built as ``mcp.py`` builds it, rows cut to 2."""
+    replay_fixture(CODES, "countries_QCL")
+    cap = tasks.MCP_CAPS["list_codes"]
+    assert cap.max_rows == 1000
+    assert cap.note is not None
+    assert cap.note.startswith("pass search")
+    narrow = build_server(
+        ToolSet(
+            SOURCE, [tasks.list_codes], caps={"list_codes": dataclasses.replace(cap, max_rows=2)}
+        )
+    )
+    arguments = {"domain_code": "QCL", "dimension_id": "countries"}
+    payload = await mcp_call(narrow, "faostat_list_codes", arguments)
+    total = len(json.loads(recorded(CODES, "countries_QCL").response.body)["data"])
+    assert len(payload["data"]) == 2
+    assert payload["note"] == (
+        f"showing 2 of {total} rows (cap: 2 rows or {cap.max_bytes} bytes); {cap.note}; "
+        "continue with offset=2"
+    )
 
 
 @pytest.mark.anyio
