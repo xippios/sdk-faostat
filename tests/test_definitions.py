@@ -9,18 +9,24 @@ that FAOSTAT does not have (``XXX_unknown_domain``).
 ``tests/fixtures/get_definitions_domain_by_type/`` those of five types of QCL, one file for
 each set of columns, and each of the two folders one empty HTTP 500, to a type that no list
 names (``xxx_unknown_type_500``) and to one that QCL's list lacks
-(``QCL_purpose_lacking_type_500``). The list of domains is
+(``QCL_purpose_lacking_type_500``). A case that ends in ``_fr`` is the French answer of the
+case without it, and ``flag_es`` the Spanish one of ``flag``, recorded likewise on the same
+day: QCL's own types, the definitions of the six types and QCL's of ``glossary``,
+``itemfactor`` and ``year``. The list of domains is
 ``tests/fixtures/get_groupsanddomains/all.json``. Every expected value is read from the
 recordings, never pinned beside them.
 
 The answers of the other types are too large for a fixture, so ``HEADERS`` names their
 columns by hand, as the answers printed them (``docs/upstream/OBSERVED.md``), and the rows
-built from it are inputs of their test.
+built from it are inputs of their test. ``FRENCH_AREA`` and ``FRENCH_ELEMENT`` name by hand the
+French headers of two of them, which a test puts on QCL's recorded English rows.
 """
 
 import dataclasses
 import inspect
 import json
+from collections import Counter
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -42,7 +48,7 @@ from xippios.core.testing import (
     sent_query,
 )
 
-from xippios.faostat import list_definition_types, list_definitions, tasks
+from xippios.faostat import list_definition_types, list_definitions, models, tasks
 from xippios.faostat._client import BASE_URL, SOURCE, classify
 from xippios.faostat.http import router
 from xippios.faostat.mcp import server
@@ -103,6 +109,28 @@ HEADERS = {
 """The columns of the types whose answers over all data are in no fixture, in their order.
 QCL's own answers of ``element``, ``item`` and ``itemgroup`` print them without the two of the
 domain."""
+
+TRANSLATED: list[tuple[str, str | None, str, str, Lang]] = [
+    ("abbreviation", None, BY_TYPE, "abbreviation", Lang.FR),
+    ("donor", None, BY_TYPE, "donor", Lang.FR),
+    ("flag", None, BY_TYPE, "flag", Lang.FR),
+    ("flag", None, BY_TYPE, "flag", Lang.ES),
+    ("purpose", None, BY_TYPE, "purpose", Lang.FR),
+    ("purposegroup", None, BY_TYPE, "purposegroup", Lang.FR),
+    ("unit", None, BY_TYPE, "unit", Lang.FR),
+    ("glossary", "QCL", DOMAIN_BY_TYPE, "QCL_glossary", Lang.FR),
+    ("itemfactor", "QCL", DOMAIN_BY_TYPE, "QCL_itemfactor", Lang.FR),
+    ("year", "QCL", DOMAIN_BY_TYPE, "QCL_year", Lang.FR),
+]
+"""Each recorded list of definitions in French or Spanish: its type, its dataset, its operation,
+the case of its English twin and its language."""
+
+FRENCH_AREA = "Code Pays, Pays, Code M49, Code ISO2, Code ISO3, Année de début, Año de inicio"
+"""``area``'s headers in French, in their order, as the answer for all data printed them. The
+seventh is Spanish and says "start year", and its column holds the end years
+(``docs/upstream/OBSERVED.md``)."""
+FRENCH_ELEMENT = "Code Élément, Élément, Unité, Description"
+"""``element``'s, likewise, after ``Code Domaine`` and ``Domaine``."""
 
 
 def recorded(endpoint: str, case: str) -> Fixture:
@@ -174,6 +202,23 @@ def test_list_definition_types_of_a_dataset_are_its_own(replay_fixture: ReplayFi
     assert "purpose" in everywhere - own
     assert result.meta.endpoint == "get_definitions_domain"
     assert result.meta.request == {"lang": "en", "domain_code": "QCL"}
+
+
+def test_list_definition_types_of_a_dataset_keep_their_keys_in_french(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """The labels are translated. The keys are not, as the headers of a type's definitions are,
+    nor the codes and the ids."""
+    route = replay_fixture(DOMAIN, "QCL_fr")
+    result = list_definition_types(domain_code="QCL", lang=Lang.FR)
+    assert route.call_count == 1
+    french, english = printed(DOMAIN, "QCL_fr"), printed(DOMAIN, "QCL")
+    assert [row.model_dump(exclude={"columns"}) for row in result.data] == french
+    assert all(row.columns == {} for row in result.data)
+    ids = {(row["code"], row["id"], row["subdimension_id"]) for row in english}
+    assert {(row.code, row.id, row.subdimension_id) for row in result.data} == ids
+    assert {row.label for row in result.data}.isdisjoint(row["label"] for row in english)
+    assert result.meta.request == {"lang": "fr", "domain_code": "QCL"}
 
 
 def test_list_definition_types_refuses_an_unknown_dataset_by_the_list_of_domains(
@@ -283,38 +328,196 @@ def test_list_definitions_search_reads_every_column(replay_fixture: ReplayFixtur
     )
 
 
-def test_list_definitions_sends_lang(replay_fixture: ReplayFixture) -> None:
-    """NOT RECORDED: the recorded English answers serve the French paths, and the test asserts
-    what was sent (conventions §10, kind 3)."""
-    flags = replay_fixture(BY_TYPE, "flag", url=f"{BASE_URL}/fr/definitions/types/flag")
-    years = replay_fixture(
-        DOMAIN_BY_TYPE, "QCL_year", url=f"{BASE_URL}/fr/definitions/domain/QCL/year"
-    )
-    result = list_definitions("flag", lang=Lang.FR)
-    list_definitions("year", domain_code="QCL", lang="fr")  # type: ignore[arg-type]
-    assert (flags.call_count, years.call_count) == (1, 1)
-    assert result.meta.request == {"lang": "fr", "type": "flag"}
+# The definitions in French and Spanish
 
 
-def test_list_definitions_keeps_and_searches_the_texts_under_translated_headers(
-    respx_mock: respx.MockRouter,
+@pytest.mark.parametrize(
+    ("type_", "domain", "endpoint", "twin", "lang"),
+    TRANSLATED,
+    ids=[f"{twin}_{lang.value}" for *_, twin, lang in TRANSLATED],
+)
+def test_list_definitions_fills_the_same_fields_in_each_language(
+    replay_fixture: ReplayFixture,
+    type_: str,
+    domain: str | None,
+    endpoint: str,
+    twin: str,
+    lang: Lang,
 ) -> None:
-    """NOT RECORDED: the recorded flags with their two headers in French, as FAOSTAT prints them
-    in a French data row, in a form that it was not seen to send for a type (conventions §10,
-    kind 4). No field reads them, so ``columns`` keeps each text, and ``search`` finds it."""
-    body = json.loads(recorded(BY_TYPE, "flag").response.body)
-    rows = [
-        {"Symbole": row["Flag"], "Description du Symbole": row["Flags"]} for row in body["data"]
+    """FAOSTAT translates the headers and keeps the columns' places, so each value of a row is
+    in the field of the English header at its place."""
+    route = replay_fixture(endpoint, f"{twin}_{lang.value}")
+    result = list_definitions(type_, domain_code=domain, lang=lang)
+    assert route.call_count == 1, "the English answer is not asked for"
+    headers = list(printed(endpoint, twin)[0])
+    rows = printed(endpoint, f"{twin}_{lang.value}")
+    assert rows
+    assert all(list(row) != headers for row in rows), "translated"
+    assert [read_back(row) for row in result.data] == [
+        dict(zip(headers, row.values(), strict=True)) for row in rows
     ]
-    respx_mock.get(f"{BASE_URL}/fr/definitions/types/flag").mock(
+    assert all(row.columns == {} for row in result.data)
+    named = {} if domain is None else {"domain_code": domain}
+    assert result.meta.request == {"lang": lang.value, "type": type_, **named}
+
+
+@pytest.mark.parametrize(
+    ("type_", "domain", "endpoint", "twin", "lang"),
+    [row for row in TRANSLATED if row[0] not in ("abbreviation", "unit")],
+    ids=[
+        f"{twin}_{lang.value}"
+        for type_, *_, twin, lang in TRANSLATED
+        if type_ not in ("abbreviation", "unit")
+    ],
+)
+def test_a_translated_answer_holds_the_codes_of_its_english_twin(
+    replay_fixture: ReplayFixture,
+    type_: str,
+    domain: str | None,
+    endpoint: str,
+    twin: str,
+    lang: Lang,
+) -> None:
+    """A code, a flag, a factor and a year read the same in every language, so equal ones in
+    both answers show that a column's place is the English one. The rows can stand in another
+    order, as the purposes do, so the values are counted. An abbreviation and a unit's name are
+    translated, so their types hold nothing to compare."""
+    replay_fixture(endpoint, twin)
+    replay_fixture(endpoint, f"{twin}_{lang.value}")
+    english = list_definitions(type_, domain_code=domain).data
+    translated = list_definitions(type_, domain_code=domain, lang=lang).data
+    compared = [
+        name
+        for name in sorted(english[0].model_fields_set)
+        if name.endswith("_code") or name in ("flag", "factor", "year")
+    ]
+    assert compared
+    for name in compared:
+        assert Counter(getattr(row, name) for row in translated) == Counter(
+            getattr(row, name) for row in english
+        ), name
+
+
+@pytest.mark.parametrize(
+    ("type_", "domain", "path", "french"),
+    [
+        ("area", "QCL", "domain/QCL/area", FRENCH_AREA),
+        ("element", "QCL", "domain/QCL/element", FRENCH_ELEMENT),
+        ("element", None, "types/element", f"Code Domaine, Domaine, {FRENCH_ELEMENT}"),
+    ],
+    ids=["QCL_area", "QCL_element", "element"],
+)
+def test_a_column_is_read_by_its_place_and_not_by_the_words_of_its_header(
+    respx_mock: respx.MockRouter, type_: str, domain: str | None, path: str, french: str
+) -> None:
+    """NOT RECORDED: QCL's recorded English rows under the French headers of the type, so that
+    each field can be compared with its English value (conventions §10, kind 4). ``area``'s
+    seventh header is in Spanish and names the start year, and its column is the end year's.
+    ``element`` prints the two columns of the domain for all data, added here before QCL's own
+    columns, and leaves them out for a dataset."""
+    body = json.loads(recorded(DOMAIN_BY_TYPE, f"QCL_{type_}").response.body)
+    named = {"Domain Code": "QCL", "Domain": "Production: Crops and livestock products"}
+    english = [{**({} if domain else named), **row} for row in body["data"]]
+    headers = french.split(", ")
+    rows = [dict(zip(headers, row.values(), strict=True)) for row in english]
+    respx_mock.get(f"{BASE_URL}/fr/definitions/{path}").mock(
         return_value=httpx.Response(200, json={**body, "data": rows})
     )
-    assert [row.columns for row in list_definitions("flag", lang=Lang.FR).data] == rows
-    found = list_definitions("flag", lang=Lang.FR, search="official").data
+    result = list_definitions(type_, domain_code=domain, lang=Lang.FR)
+    assert [read_back(row) for row in result.data] == english
+    assert all(row.columns == {} for row in result.data)
+
+
+def one_column_more(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [{"Autre colonne": "son texte", **row} for row in rows]
+
+
+def one_column_fewer(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [{"Description": row["Description"]} for row in rows]
+
+
+def one_row_of_other_columns(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [*rows[:-1], {"Description": "son texte", "Autre colonne": "un autre"}]
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [one_column_more, one_column_fewer, one_row_of_other_columns],
+    ids=lambda f: f.__name__,
+)
+def test_a_translated_answer_of_other_columns_stays_in_columns_whole(
+    respx_mock: respx.MockRouter, changed: Callable[[list[dict[str, Any]]], list[dict[str, Any]]]
+) -> None:
+    """NOT RECORDED: the recorded French units, their columns changed in memory to a form that
+    FAOSTAT was not seen to send (conventions §10, kind 4). A place then says nothing, so no
+    field is guessed: each column stays under the header that FAOSTAT printed, ``Description``
+    too, whose French header is the English one, and ``search`` finds it there."""
+    body = json.loads(recorded(BY_TYPE, "unit_fr").response.body)
+    rows = changed(body["data"])
+    respx_mock.get(f"{BASE_URL}/fr/definitions/types/unit").mock(
+        return_value=httpx.Response(200, json={**body, "data": rows})
+    )
+    result = list_definitions("unit", lang=Lang.FR)
+    assert [row.columns for row in result.data] == rows
+    assert all(row.model_dump() == {"columns": row.columns} for row in result.data)
+    found = list_definitions("unit", lang=Lang.FR, search="pour cent").data
     assert [row.columns for row in found] == [
-        row for row in rows if "official" in row["Description du Symbole"].casefold()
+        row for row in rows if "pour cent" in row["Description"].casefold()
     ]
     assert found
+
+
+def test_an_english_answer_with_one_column_more_keeps_its_fields(
+    respx_mock: respx.MockRouter,
+) -> None:
+    """NOT RECORDED: the recorded English units with a column added in memory (conventions §10,
+    kind 4). An English header names its column, so the fields are read by their headers, and
+    the added column alone stays in ``columns``."""
+    body = json.loads(recorded(BY_TYPE, "unit").response.body)
+    rows = [{"Another Column": "its text", **row} for row in body["data"]]
+    respx_mock.get(f"{BASE_URL}/en/definitions/types/unit").mock(
+        return_value=httpx.Response(200, json={**body, "data": rows})
+    )
+    result = list_definitions("unit")
+    assert [read_back(row) for row in result.data] == rows
+    assert all(row.columns == {"Another Column": "its text"} for row in result.data)
+
+
+def test_a_translated_type_that_no_recording_holds_stays_in_columns(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """NOT RECORDED: the recorded French units, served as a type that no recording holds
+    (conventions §10, kind 3), whose columns the package does not know."""
+    url = f"{BASE_URL}/fr/definitions/types/method"
+    replay_fixture(BY_TYPE, "unit_fr", url=url)
+    result = list_definitions("method", lang=Lang.FR)
+    assert [row.columns for row in result.data] == printed(BY_TYPE, "unit_fr")
+    assert all(row.model_dump() == {"columns": row.columns} for row in result.data)
+
+
+@pytest.mark.parametrize(
+    ("type_", "domain", "endpoint", "case"), RECORDED, ids=[case for *_, case in RECORDED]
+)
+def test_the_headers_by_place_are_those_that_each_english_answer_prints(
+    type_: str, domain: str | None, endpoint: str, case: str
+) -> None:
+    """The columns by which a French or Spanish row is read, held to the English recordings."""
+    headers = models.definition_headers(type_, dataset=domain is not None)
+    assert {tuple(row) for row in printed(endpoint, case)} == {headers}
+
+
+def test_the_headers_by_place_cover_every_type_that_was_recorded() -> None:
+    """``HEADERS`` holds the types whose answers are in no fixture. A dataset's own answer lacks
+    the two columns of the domain, and a type that no recording holds has no headers."""
+    for type_, printed_headers in HEADERS.items():
+        headers = models.definition_headers(type_, dataset=False)
+        assert headers == tuple(printed_headers.split(", "))
+        own = [header for header in headers if header not in ("Domain Code", "Domain")]
+        assert models.definition_headers(type_, dataset=True) == tuple(own)
+    listed = {row["code"] for case in ("all", "all_fr") for row in printed(TYPES, case)}
+    listed |= {row["code"] for case in ("QCL", "QCL_fr") for row in printed(DOMAIN, case)}
+    assert all(models.definition_headers(type_, dataset=True) for type_ in listed)
+    assert models.definition_headers("method", dataset=False) == ()
 
 
 def test_a_code_of_a_country_or_a_donor_is_named_by_the_text_beside_it() -> None:
@@ -598,6 +801,8 @@ async def test_the_descriptions_tell_the_definitions_from_the_codes_and_the_dime
     assert "list_definition_types" in described["list_definitions"]
     assert "eight requests at most" in described["list_definition_types"]
     assert "twelve requests at most" in described["list_definitions"]
+    assert "French" in described["list_definitions"]
+    assert "Spanish" in described["list_definitions"]
     for text in described.values():
         assert "refuses with 401 or 403" in text
         assert "NotFoundError" in text
@@ -629,6 +834,20 @@ async def test_list_definitions_tool_serves_the_columns_that_the_type_prints(
         {**{FIELDS[header]: value for header, value in row.items()}, "columns": {}} for row in rows
     ]
     assert payload["meta"]["request"] == {"lang": "en", **arguments}
+
+
+@pytest.mark.anyio
+async def test_list_definitions_tool_serves_the_same_fields_in_french(
+    replay_fixture: ReplayFixture,
+) -> None:
+    replay_fixture(BY_TYPE, "flag_fr")
+    arguments = {"type": "flag", "lang": "fr"}
+    payload = await mcp_call(server, "faostat_list_definitions", arguments)
+    assert payload["data"] == [
+        {"flag": row["Symbole"], "flags": row["Symboles"], "columns": {}}
+        for row in printed(BY_TYPE, "flag_fr")
+    ]
+    assert payload["meta"]["request"] == arguments
 
 
 @pytest.mark.anyio

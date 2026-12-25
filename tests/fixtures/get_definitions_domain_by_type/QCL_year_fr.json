@@ -1,0 +1,45 @@
+{
+  "recorded_at": "2026-12-25T09:13:31.000535Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/fr/definitions/domain/QCL/year"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 22,\"datasource\": \"PRODUCTION\",\"output_type\": \"OBJECTS\"},\"data\": [{\"Code ann\u00e9e\":\"1961\",\"Ann\u00e9e\":\"1961\"},{\"Code ann\u00e9e\":\"1962\",\"Ann\u00e9e\":\"1962\"},{\"Code ann\u00e9e\":\"1963\",\"Ann\u00e9e\":\"1963\"},{\"Code ann\u00e9e\":\"1964\",\"Ann\u00e9e\":\"1964\"},{\"Code ann\u00e9e\":\"1965\",\"Ann\u00e9e\":\"1965\"},{\"Code ann\u00e9e\":\"1966\",\"Ann\u00e9e\":\"1966\"},{\"Code ann\u00e9e\":\"1967\",\"Ann\u00e9e\":\"1967\"},{\"Code ann\u00e9e\":\"1968\",\"Ann\u00e9e\":\"1968\"},{\"Code ann\u00e9e\":\"1969\",\"Ann\u00e9e\":\"1969\"},{\"Code ann\u00e9e\":\"1970\",\"Ann\u00e9e\":\"1970\"},{\"Code ann\u00e9e\":\"1971\",\"Ann\u00e9e\":\"1971\"},{\"Code ann\u00e9e\":\"1972\",\"Ann\u00e9e\":\"1972\"},{\"Code ann\u00e9e\":\"1973\",\"Ann\u00e9e\":\"1973\"},{\"Code ann\u00e9e\":\"1974\",\"Ann\u00e9e\":\"1974\"},{\"Code ann\u00e9e\":\"1975\",\"Ann\u00e9e\":\"1975\"},{\"Code ann\u00e9e\":\"1976\",\"Ann\u00e9e\":\"1976\"},{\"Code ann\u00e9e\":\"1977\",\"Ann\u00e9e\":\"1977\"},{\"Code ann\u00e9e\":\"1978\",\"Ann\u00e9e\":\"1978\"},{\"Code ann\u00e9e\":\"1979\",\"Ann\u00e9e\":\"1979\"},{\"Code ann\u00e9e\":\"1980\",\"Ann\u00e9e\":\"1980\"},{\"Code ann\u00e9e\":\"1981\",\"Ann\u00e9e\":\"1981\"},{\"Code ann\u00e9e\":\"1982\",\"Ann\u00e9e\":\"1982\"},{\"Code ann\u00e9e\":\"1983\",\"Ann\u00e9e\":\"1983\"},{\"Code ann\u00e9e\":\"1984\",\"Ann\u00e9e\":\"1984\"},{\"Code ann\u00e9e\":\"1985\",\"Ann\u00e9e\":\"1985\"},{\"Code ann\u00e9e\":\"1986\",\"Ann\u00e9e\":\"1986\"},{\"Code ann\u00e9e\":\"1987\",\"Ann\u00e9e\":\"1987\"},{\"Code ann\u00e9e\":\"1988\",\"Ann\u00e9e\":\"1988\"},{\"Code ann\u00e9e\":\"1989\",\"Ann\u00e9e\":\"1989\"},{\"Code ann\u00e9e\":\"1990\",\"Ann\u00e9e\":\"1990\"},{\"Code ann\u00e9e\":\"1991\",\"Ann\u00e9e\":\"1991\"},{\"Code ann\u00e9e\":\"1992\",\"Ann\u00e9e\":\"1992\"},{\"Code ann\u00e9e\":\"1993\",\"Ann\u00e9e\":\"1993\"},{\"Code ann\u00e9e\":\"1994\",\"Ann\u00e9e\":\"1994\"},{\"Code ann\u00e9e\":\"1995\",\"Ann\u00e9e\":\"1995\"},{\"Code ann\u00e9e\":\"1996\",\"Ann\u00e9e\":\"1996\"},{\"Code ann\u00e9e\":\"1997\",\"Ann\u00e9e\":\"1997\"},{\"Code ann\u00e9e\":\"1998\",\"Ann\u00e9e\":\"1998\"},{\"Code ann\u00e9e\":\"1999\",\"Ann\u00e9e\":\"1999\"},{\"Code ann\u00e9e\":\"2000\",\"Ann\u00e9e\":\"2000\"},{\"Code ann\u00e9e\":\"2001\",\"Ann\u00e9e\":\"2001\"},{\"Code ann\u00e9e\":\"2002\",\"Ann\u00e9e\":\"2002\"},{\"Code ann\u00e9e\":\"2003\",\"Ann\u00e9e\":\"2003\"},{\"Code ann\u00e9e\":\"2004\",\"Ann\u00e9e\":\"2004\"},{\"Code ann\u00e9e\":\"2005\",\"Ann\u00e9e\":\"2005\"},{\"Code ann\u00e9e\":\"2006\",\"Ann\u00e9e\":\"2006\"},{\"Code ann\u00e9e\":\"2007\",\"Ann\u00e9e\":\"2007\"},{\"Code ann\u00e9e\":\"2008\",\"Ann\u00e9e\":\"2008\"},{\"Code ann\u00e9e\":\"2009\",\"Ann\u00e9e\":\"2009\"},{\"Code ann\u00e9e\":\"2010\",\"Ann\u00e9e\":\"2010\"},{\"Code ann\u00e9e\":\"2011\",\"Ann\u00e9e\":\"2011\"},{\"Code ann\u00e9e\":\"2012\",\"Ann\u00e9e\":\"2012\"},{\"Code ann\u00e9e\":\"2013\",\"Ann\u00e9e\":\"2013\"},{\"Code ann\u00e9e\":\"2014\",\"Ann\u00e9e\":\"2014\"},{\"Code ann\u00e9e\":\"2015\",\"Ann\u00e9e\":\"2015\"},{\"Code ann\u00e9e\":\"2016\",\"Ann\u00e9e\":\"2016\"},{\"Code ann\u00e9e\":\"2017\",\"Ann\u00e9e\":\"2017\"},{\"Code ann\u00e9e\":\"2018\",\"Ann\u00e9e\":\"2018\"},{\"Code ann\u00e9e\":\"2019\",\"Ann\u00e9e\":\"2019\"},{\"Code ann\u00e9e\":\"2020\",\"Ann\u00e9e\":\"2020\"},{\"Code ann\u00e9e\":\"2021\",\"Ann\u00e9e\":\"2021\"},{\"Code ann\u00e9e\":\"2022\",\"Ann\u00e9e\":\"2022\"},{\"Code ann\u00e9e\":\"2023\",\"Ann\u00e9e\":\"2023\"},{\"Code ann\u00e9e\":\"2024\",\"Ann\u00e9e\":\"2024\"}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Fri, 25 Dec 2026 09:13:31 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Miss from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 b0b28ec8da60bdc40e5fb6dc8ad8eae8.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 200
+  }
+}

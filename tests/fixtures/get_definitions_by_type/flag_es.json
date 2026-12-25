@@ -1,0 +1,45 @@
+{
+  "recorded_at": "2026-12-25T09:10:21.960651Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/es/definitions/types/flag"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 68,\"datasource\": \"PRODUCTION\",\"output_type\": \"OBJECTS\"},\"data\": [{\"S\u00edmbolo\":\"A\",\"S\u00edmbolos\":\"Cifra oficial\"},{\"S\u00edmbolo\":\"A\",\"S\u00edmbolos\":\"Valor oficial\"},{\"S\u00edmbolo\":\"B\",\"S\u00edmbolos\":\"Interrupci\u00f3n de la serie cronol\u00f3gica\"},{\"S\u00edmbolo\":\"E\",\"S\u00edmbolos\":\"Valor estimado\"},{\"S\u00edmbolo\":\"F\",\"S\u00edmbolos\":\"Valor previsto\"},{\"S\u00edmbolo\":\"I\",\"S\u00edmbolos\":\"Valor imputado por una agencia receptora\"},{\"S\u00edmbolo\":\"L\",\"S\u00edmbolos\":\"Valor ausente; los datos existen pero no fueron recopilados\"},{\"S\u00edmbolo\":\"M\",\"S\u00edmbolos\":\"Valor ausente; los datos no pueden existir\"},{\"S\u00edmbolo\":\"O\",\"S\u00edmbolos\":\"Valor ausente\"},{\"S\u00edmbolo\":\"P\",\"S\u00edmbolos\":\"Valor provisional\"},{\"S\u00edmbolo\":\"Q\",\"S\u00edmbolos\":\"Valor ausente; suprimido\"},{\"S\u00edmbolo\":\"U\",\"S\u00edmbolos\":\"Baja confiabilidad\"},{\"S\u00edmbolo\":\"X\",\"S\u00edmbolos\":\"Cifra de fuente externa\"},{\"S\u00edmbolo\":\"X\",\"S\u00edmbolos\":\"Valor de fuente externa\"}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Fri, 25 Dec 2026 09:10:24 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Miss from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 2df3825a2dc874fe2f6a21536c6d8f72.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 200
+  }
+}

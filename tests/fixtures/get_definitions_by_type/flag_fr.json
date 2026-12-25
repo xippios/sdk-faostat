@@ -1,0 +1,45 @@
+{
+  "recorded_at": "2026-12-25T09:10:16.314917Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://faostatservices.fao.org/api/v1/fr/definitions/types/flag"
+  },
+  "response": {
+    "body": "{\"metadata\": {\"processing_time\": 27,\"datasource\": \"PRODUCTION\",\"output_type\": \"OBJECTS\"},\"data\": [{\"Symbole\":\"A\",\"Symboles\":\"Chiffre officiel\"},{\"Symbole\":\"A\",\"Symboles\":\"Valeur officielle\"},{\"Symbole\":\"B\",\"Symboles\":\"Rupture dans les s\u00e9ries chronologiques\"},{\"Symbole\":\"E\",\"Symboles\":\"Valeur estim\u00e9e\"},{\"Symbole\":\"F\",\"Symboles\":\"Valeur pr\u00e9vue\"},{\"Symbole\":\"I\",\"Symboles\":\"Valeur imput\u00e9e par une agence r\u00e9ceptrice\"},{\"Symbole\":\"L\",\"Symboles\":\"Valeur manquante; les donn\u00e9es existent mais n\\u0027ont pas \u00e9t\u00e9 collect\u00e9es\"},{\"Symbole\":\"M\",\"Symboles\":\"Valeur manquante; les donn\u00e9es ne peuvent exister\"},{\"Symbole\":\"O\",\"Symboles\":\"Valeur manquante\"},{\"Symbole\":\"P\",\"Symboles\":\"Valeur provisoire\"},{\"Symbole\":\"Q\",\"Symboles\":\"Valeur manquante; supprim\u00e9e\"},{\"Symbole\":\"U\",\"Symboles\":\"Faible fiabilit\u00e9\"},{\"Symbole\":\"X\",\"Symboles\":\"Chiffre de source externe\"},{\"Symbole\":\"X\",\"Symboles\":\"Valeur de source externe\"}]}",
+    "body_base64": false,
+    "headers": [
+      [
+        "content-type",
+        "application/json;charset=utf-8"
+      ],
+      [
+        "date",
+        "Fri, 25 Dec 2026 09:10:17 GMT"
+      ],
+      [
+        "server",
+        "nginx/1.28.0"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "x-cache",
+        "Miss from cloudfront"
+      ],
+      [
+        "via",
+        "1.1 2df3825a2dc874fe2f6a21536c6d8f72.cloudfront.net (CloudFront)"
+      ],
+      [
+        "x-amz-cf-pop",
+        "ZRH52-P1"
+      ]
+    ],
+    "status": 200
+  }
+}

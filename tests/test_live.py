@@ -30,10 +30,11 @@ from the client's cache, which lives for the run, and each ``get_data`` test's c
 every column the answer prints is named or kept in ``columns`` reads its data request from
 the cache as well. ``list_bulk_downloads`` has one, QCL's files, one request with the
 account. ``list_definition_types`` has two, the types of all data and QCL's, and
-``list_definitions`` two, the flags of all data and QCL's units, one request each, so that each
-of the four operations of the definitions is sent once, for a small answer. ``get_metadata``
-has one, QCL's metadata, one request. The two tasks over the bulk host have one each, without
-the account: ``list_bulk_datasets``'s fetches the catalogue, one request, and
+``list_definitions`` three, the flags of all data in English and in French and QCL's units, one
+request each, so that each of the four operations of the definitions is sent for a small
+answer, one of them in French too, whose headers are translated. ``get_metadata`` has one,
+QCL's metadata, one request. The two tasks over the bulk host have one each, without the
+account: ``list_bulk_datasets``'s fetches the catalogue, one request, and
 ``download_dataset``'s downloads MDDW's ZIP, the smallest dataset's, to a temporary file and
 reads its table with ``parse_bulk_csv`` and its code lists with ``parse_bulk_codes``, the live
 parser test of the file kinds ``bulk-csv`` and ``bulk-codes``, which one ZIP holds (sdk-core
@@ -338,16 +339,18 @@ async def test_list_definition_types(domain: str | None, endpoint: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("type_", "domain", "endpoint"),
+    ("type_", "domain", "lang", "endpoint"),
     [
-        ("flag", None, "get_definitions_by_type"),
-        ("unit", "QCL", "get_definitions_domain_by_type"),
+        ("flag", None, Lang.EN, "get_definitions_by_type"),
+        ("flag", None, Lang.FR, "get_definitions_by_type"),
+        ("unit", "QCL", Lang.EN, "get_definitions_domain_by_type"),
     ],
-    ids=["flag", "QCL_unit"],
+    ids=["flag", "flag_fr", "QCL_unit"],
 )
-async def test_list_definitions(type_: str, domain: str | None, endpoint: str) -> None:
-    """A small type, one request: every column that it prints has its field."""
-    result = await tasks.list_definitions_async(type_, domain_code=domain)
+async def test_list_definitions(type_: str, domain: str | None, lang: Lang, endpoint: str) -> None:
+    """A small type, one request: every column that it prints has its field, in French too,
+    whose headers are translated."""
+    result = await tasks.list_definitions_async(type_, domain_code=domain, lang=lang)
     rows = result.data
     assert rows
     assert all(isinstance(row, Definition) for row in rows)
@@ -355,6 +358,7 @@ async def test_list_definitions(type_: str, domain: str | None, endpoint: str) -
     assert all(row.model_fields_set == {*printed, "columns"} for row in rows)
     assert all(row.columns == {} for row in rows), "no column without a field"
     assert result.meta.endpoint == endpoint
+    assert result.meta.request["lang"] == lang.value
     assert result.meta.vintage is None
 
 
